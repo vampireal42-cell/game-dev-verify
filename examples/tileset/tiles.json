@@ -1,0 +1,7 @@
+{
+  "tilesets": ["res://examples/tileset/tileset.tres"],
+  "alpha": 0.5,
+  "area_slack": 0.25,
+  "solid_share": 0.9,
+  "skip": []
+}
