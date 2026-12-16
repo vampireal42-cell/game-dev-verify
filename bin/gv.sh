@@ -10,6 +10,8 @@
 #   level CONFIG           level audit                                    (+ --scene, --out)
 #   coop CONFIG            co-op smoke: real host + clients on this PC    (+ --clients, --out)
 #   check                  import + load + test: the full self-check
+#   install PROJECT_DIR    copy the addon, this wrapper (as tools/gv.sh) and the skills
+#                          (.claude/skills/gv-*) into a Godot project
 #
 # Environment:
 #   GODOT       Godot console executable (default: the 4.7.2 console build under C:/Tools/Godot)
@@ -24,6 +26,37 @@ if [ "${1:-}" = "--project" ]; then
 	shift 2
 fi
 GODOT="${GODOT:-C:/Tools/Godot/Godot_v4.7.2-stable_win64_console.exe}"
+
+# install needs no Godot: copy the addon, the wrapper and the skills into a project.
+if [ "${1:-}" = "install" ]; then
+	target="${2:-}"
+	if [ -z "$target" ] || [ ! -f "$target/project.godot" ]; then
+		echo "usage: bin/gv.sh install PROJECT_DIR   (a folder with a project.godot)" >&2
+		exit 2
+	fi
+	target="$(cd "$target" && pwd)"
+	src="$HERE"
+	[ -d "$target/addons/godot_verify" ] && echo "replacing addons/godot_verify (was there)"
+	rm -rf "$target/addons/godot_verify"
+	mkdir -p "$target/addons" "$target/tools" "$target/.claude/skills"
+	cp -r "$src/addons/godot_verify" "$target/addons/godot_verify"
+	echo "copied addons/godot_verify"
+	if [ -f "$target/tools/gv.sh" ] && ! cmp -s "$src/bin/gv.sh" "$target/tools/gv.sh"; then
+		cp "$src/bin/gv.sh" "$target/tools/gv.sh.new"
+		echo "tools/gv.sh exists and differs: wrote tools/gv.sh.new instead (compare and replace by hand)"
+	else
+		cp "$src/bin/gv.sh" "$target/tools/gv.sh"
+		echo "copied tools/gv.sh"
+	fi
+	for skill in "$src"/skills/gv-*; do
+		name="$(basename "$skill")"
+		rm -rf "$target/.claude/skills/$name"
+		cp -r "$skill" "$target/.claude/skills/$name"
+		echo "copied .claude/skills/$name"
+	done
+	echo "next: tools/gv.sh import, then tools/gv.sh load --skip res://addons (see the gv-setup skill)"
+	exit 0
+fi
 TIMEOUT="${GV_TIMEOUT:-600}"
 ADDON="res://addons/godot_verify"
 
@@ -89,7 +122,7 @@ case "$command" in
 		godot "$ADDON/load_check/run_tests.tscn"
 		;;
 	*)
-		sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+		sed -n '2,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 		exit 2
 		;;
 esac

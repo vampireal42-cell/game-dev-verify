@@ -1,0 +1,26 @@
+---
+name: gv-verify
+description: Pick and run the right godot-verify checks for what just changed (load check, tests, piece check, level audit, co-op smoke), and report exactly what was looked at. Use after any change to a Godot project, before saying work is done.
+---
+
+Checks pick themselves by what changed. Running everything after every small edit wastes minutes; running nothing ships broken files. `tools/gv.sh` is the wrapper (`bin/gv.sh` inside the godot-verify repo itself).
+
+1. See what changed: `git status --short` and `git diff --name-only HEAD` (or since the ref the user gives).
+2. Always run the fast check: `tools/gv.sh changed HEAD`. It loads the changed scripts, scenes and resources plus everything that uses them. Quote its "Looked at" line.
+3. Add checks by what changed:
+   | Changed | Also run |
+   |---|---|
+   | only docs or art source files | nothing more |
+   | game rules, scripts with tests | `tools/gv.sh test` (or `--only <name>`) |
+   | kit pieces (scenes under the piece folders, or the script that builds them) | `/gv-piece-check` |
+   | a level scene or its config | `/gv-level-audit` |
+   | network, spawning, anything replicated | `/gv-coop-smoke` |
+   | end of a work phase, or before handing a build to players | `tools/gv.sh check`, then every check above that applies |
+4. If a check needs an import first (new files, "class not found" errors), run `tools/gv.sh import` once and retry.
+5. Report a table: each check run, its verdict, and what it looked at. Name every check skipped and why.
+
+Rules:
+- A check that looked at nothing is **NOT RUN**, never a pass ("0 files", "no pieces matched", "no tests found").
+- Never edit a config's limits to make a check pass. A limit change is the user's decision: say which limit and why.
+- Every run has a timeout (`GV_TIMEOUT`, default 600 s). If something runs past a few minutes, stop it and say so rather than waiting silently.
+- If another session may be running heavy Godot jobs on this machine, run one check at a time.

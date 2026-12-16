@@ -46,14 +46,14 @@ Status: **P1** = this first pass (ported, tested), **P2/P3** = later phases, in 
 | 4 | **Piece check** | For modular kit pieces: correct structure, collision covers the mesh, no z-fighting (inside a piece and against its neighbour in a run), which bodies fit through a doorway, walls really block, walkable tops have no holes or steep spots, a real character can climb the stairs. | P1 ✅ |
 | 5 | **Level audit core** | Bakes a navmesh **per area** and checks: markers reachable, door clearance for each body, longest stretch of route with no cover, a goal with only one way out. A/B/C grade per area and a "who fixes" per finding. | P1 ✅ |
 | 6 | Piece grade sheet | Roll piece-check results into A/B/C per piece with a numbered checklist, like the level grades. | P2 |
-| 7 | Level audit, more checks | Sightlines (open vs tight areas), light leaks through walls, collision vs looks mismatch (invisible walls, ghost meshes), navmesh snags for a thinner body, camera room, mesh cost budgets (tris, draw calls, lights, shapes), z-fighting between pieces in a level, floating and doubled pieces, grid snap. | P2 |
+| 7 | Level audit, more checks | Done: sightlines (open vs tight areas), collision vs looks (invisible walls, ghost meshes), cost budgets (tris, meshes, lights, shadow lights, shapes), z-fighting between pieces, floating, doubled and off-grid pieces. Still to do: light leaks through walls, navmesh snags for a thinner body, camera room. | P2 ✅ (most) |
 | 8 | Grades page generator | JSON findings → a markdown/HTML table per area, sorted by fixer. | P2 |
 | 9 | Rule-based placer | Fill an area from a plain layout (rects + doors + kinds) with kit pieces by rules in data, then run the audit on the result. Generator + checker in one loop. | P3 |
 | 10 | **Headless co-op smoke test** | Host + N clients as separate headless processes on one machine (real ENet, random port per run). The host drives steps in sync (no fixed sleeps); every peer reports its state and the host checks expectations, so "client 2 sees client 1 move" is one line of config. A game plugs in with a small adapter (`smoke_step`, `smoke_state`). Engine errors on any peer fail the run; failing runs keep every peer's log. | P2 ✅ |
 | 11 | Scenario runner | Run every `tests/scenarios/*.tscn` in parallel jobs, each exits 0/1, with a timeout per scene and a results history file. | P2 |
 | 12 | Soak and flakiness | Repeat scenarios N times; read the history to call tests "proven flaky" vs "suspected" with honest counts. | P2 |
 | 13 | Perf probes | Per-frame cost of a feature (with/without, N frames), a camera tour that measures frame time at points and what each switch-off saves, hitch log while walking a route. | P2 |
-| 14 | Agent skills | Claude Code skills that call the tools and explain the results: `/verify`, `/piece-check`, `/level-audit`, `/flaky`, `/perf`. Some adapted from Claude-Code-Game-Studios (MIT, attribution kept). | P2 |
+| 14 | Agent skills | Done: `gv-verify` (pick checks by what changed), `gv-piece-check`, `gv-level-audit`, `gv-coop-smoke`, `gv-setup`, installed with `bin/gv.sh install`. Still to do: `gv-flaky`, `gv-perf` once those tools exist (some may adapt Claude-Code-Game-Studios, MIT, with attribution). | P2 ✅ (most) |
 | 15 | Pre-commit check | Blocks untyped `var`, missing return types, Godot 3 syntax, `@warning_ignore` on typing, conflict markers, committed secrets. Looks only at added lines. | P2 |
 | 16 | Credits audit (Steam AI disclosure) | Every asset file on disk has a row in `CREDITS.md` saying where it came from (made by hand, licensed, AI-generated with which tool), so the Steam "AI content" form can be filled honestly. | P2 |
 | 17 | Template project | A new Godot 4.7 project with the addon, a `CLAUDE.md`, the skills, hooks and a CI workflow already wired. | P3 |
@@ -100,7 +100,8 @@ godot-verify/
     load_check/              load_all.tscn, run_tests.tscn
     piece_check/             piece_check.tscn and its library
     level_audit/             level_audit.tscn and its library
-  bin/gv.sh                  one wrapper: import, load, changed, test, pieces, level
+  bin/gv.sh                  one wrapper: import, load, changed, test, pieces, level, coop, install
+  skills/                    Claude Code skills (gv-*), copied into a project by bin/gv.sh install
   examples/                  tiny neutral sample pieces and a sample level + configs
   tests/                     the tools' own tests (test_*.gd), and fixtures
   docs/                      PLAN.md, LESSONS.md, one page per tool (later)
@@ -150,7 +151,7 @@ Another reason to choose a different public name.
 
 - **P1 (this pass):** plan, lessons, test project, ported tools 1–5 with passing headless tests on
   4.7.2 and 4.8.
-- **P2:** co-op smoke harness (done), level audit extra checks, piece grades, grades page, co-op smoke harness, scenario runner +
+- **P2:** co-op smoke harness (done), level audit extra checks (done, except light leaks, snags and camera room), skills (done for the existing tools), piece grades, grades page, co-op smoke harness, scenario runner +
   flakiness, perf probes, pre-commit check, credits audit, skills.
 - **P3:** rule-based placer, template project, docs site, CI workflow (GitHub Actions with a Godot
   image) once the owner decides to publish.

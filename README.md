@@ -16,7 +16,7 @@ for why each check exists.
 | Changed only | `bin/gv.sh changed [REF]` | Same, for files changed since a git ref plus everything that uses them. |
 | Tests | `bin/gv.sh test` | Runs `test_*.gd` (extends `GVTest`) under `res://tests`. `await` allowed. |
 | Piece check | `bin/gv.sh pieces CONFIG` | Kit pieces: structure, collision vs mesh, z-fighting (alone and in a run), who fits through, walls block, walkable tops, real climbs. |
-| Level audit | `bin/gv.sh level CONFIG` | Per-area navmesh: reach, door clearance per body, longest stretch without cover, one way out. A/B/C grade per area, "who fixes" per finding. |
+| Level audit | `bin/gv.sh level CONFIG` | Per-area navmesh: reach, door clearance per body, longest stretch without cover, one way out. Plus floating, doubled and off-grid pieces, z-fighting between pieces, invisible walls and ghost meshes, cost budgets and sightlines. A/B/C grade per area, "who fixes" per finding. |
 | Co-op smoke | `bin/gv.sh coop CONFIG` | Starts a real host and N clients on this PC, runs your steps (spawn, move...) in sync and checks what every peer sees, e.g. "each client sees the other client move". Your game plugs in through a small adapter script. |
 
 Your game's rules (body sizes, door pieces, cover limits, grade rules, who fixes what) live in a
@@ -27,9 +27,10 @@ JSON config. See [examples/pieces/pieces.json](examples/pieces/pieces.json) and
 
 ## Use it in your project
 
-1. Copy `addons/godot_verify/` into your project's `addons/` folder.
-2. Import once: `bin/gv.sh --project /path/to/game import`.
-3. Run a tool: `bin/gv.sh --project /path/to/game load`, or call Godot directly:
+1. Install: `bin/gv.sh install /path/to/game`. This copies the addon to `addons/godot_verify/`, the wrapper
+   to `tools/gv.sh` and the agent skills to `.claude/skills/gv-*`.
+2. In the project: `tools/gv.sh import`, then `tools/gv.sh load --skip res://addons`.
+3. Write configs from the examples (the `gv-setup` skill walks an agent through it), or call Godot directly:
 
 ```
 godot --headless --path /path/to/game res://addons/godot_verify/load_check/load_all.tscn -- --skip res://addons
@@ -37,6 +38,20 @@ godot --headless --path /path/to/game res://addons/godot_verify/load_check/load_
 
 `GODOT` sets the console executable, `GV_TIMEOUT` the time limit in seconds (default 600).
 Godot 4.7 or newer (tested on 4.7.2 and 4.8). Scripts are fully statically typed.
+
+## Agent skills
+
+Claude Code skills in [skills/](skills/), installed by `bin/gv.sh install`:
+
+| Skill | When |
+|-------|------|
+| `gv-verify` | After any change: picks the checks that fit what changed, runs them, reports what was looked at. |
+| `gv-piece-check` | After making or changing kit pieces: adds rules for new pieces, fixes faults at the source. |
+| `gv-level-audit` | After building or changing a level: reads the grades and routes each finding to its fixer. |
+| `gv-coop-smoke` | After changing networking: runs the smoke, extends the adapter, reads kept logs. |
+| `gv-setup` | First time in a project: installs and writes the first configs from the project's real sizes. |
+
+The skills never let an agent relax a limit to make a check pass; that stays the user's call.
 
 ## This repo's own tests
 
