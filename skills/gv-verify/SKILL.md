@@ -15,7 +15,10 @@ Checks pick themselves by what changed. Running everything after every small edi
    | kit pieces (scenes under the piece folders, or the script that builds them) | `/gv-piece-check` |
    | a level scene or its config | `/gv-level-audit` |
    | network, spawning, anything replicated | `/gv-coop-smoke` |
-   | end of a work phase, or before handing a build to players | `tools/gv.sh check`, then every check above that applies |
+   | anything a scenario scene covers (`tests/scenarios/`) | `tools/gv.sh scenarios --only <name>` |
+   | something that runs every frame | `/gv-perf` |
+   | spawning or loading over time, before a long-session build | `/gv-soak` |
+   | end of a work phase, or before handing a build to players | `tools/gv.sh check`, `tools/gv.sh scenarios`, then every check above that applies; `/gv-flaky` if anything passed only on a retry |
 4. If a check needs an import first (new files, "class not found" errors), run `tools/gv.sh import` once and retry.
 5. Report a table: each check run, its verdict, and what it looked at. Name every check skipped and why.
 

@@ -1,0 +1,10 @@
+{
+  "scene": "res://examples/perf/perf_scene.tscn",
+  "seconds": 600,
+  "min_seconds": 600,
+  "sample_every": 10,
+  "warmup": 30,
+  "warn_share": 0.2,
+  "hitch_ms": 33.0,
+  "max_hitches": 0
+}

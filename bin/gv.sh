@@ -10,6 +10,9 @@
 #   level CONFIG           level audit                                    (+ --scene, --out)
 #   coop CONFIG            co-op smoke: real host + clients on this PC    (+ --clients, --out)
 #   perf CONFIG            frame cost, toggles, per-script cost, hitches (+ --scene, --out)
+#   scenarios              run scenario scenes with retry, record history (+ --dir, --repeat, --jobs)
+#   flaky                  flakiness report from the scenario history     (+ --history, --only)
+#   soak CONFIG            long run: leaks, orphans, late hitches         (+ --seconds, --out)
 #   check                  import + load + test: the full self-check
 #   install PROJECT_DIR    copy the addon, this wrapper (as tools/gv.sh) and the skills
 #                          (.claude/skills/gv-*) into a Godot project
@@ -121,6 +124,13 @@ case "$command" in
 		# --fixed-fps 60: every frame steps physics once, so frame times compare
 		godot --fixed-fps 60 "$ADDON/perf/perf_probe.tscn" -- --config "$config" "$@"
 		;;
+	scenarios) godot "$ADDON/scenarios/scenarios.tscn" -- "$@" ;;
+	flaky) godot "$ADDON/scenarios/flaky.tscn" -- "$@" ;;
+	soak)
+		[ $# -ge 1 ] || { echo "usage: bin/gv.sh soak CONFIG [--seconds N] [--out FILE]" >&2; exit 2; }
+		config="$1"; shift
+		godot "$ADDON/soak/soak_probe.tscn" -- --config "$config" "$@"
+		;;
 	check)
 		do_import || exit 1
 		echo "== Load everything =="
@@ -129,7 +139,7 @@ case "$command" in
 		godot "$ADDON/load_check/run_tests.tscn"
 		;;
 	*)
-		sed -n '2,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+		sed -n '2,26p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 		exit 2
 		;;
 esac

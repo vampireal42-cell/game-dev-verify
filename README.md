@@ -19,6 +19,9 @@ for why each check exists.
 | Level audit | `bin/gv.sh level CONFIG` | Per-area navmesh: reach, door clearance per body, longest stretch without cover, one way out. Plus floating, doubled and off-grid pieces, z-fighting between pieces, invisible walls and ghost meshes, cost budgets and sightlines. A/B/C grade per area, "who fixes" per finding. |
 | Co-op smoke | `bin/gv.sh coop CONFIG` | Starts a real host and N clients on this PC, runs your steps (spawn, move...) in sync and checks what every peer sees, e.g. "each client sees the other client move". Your game plugs in through a small adapter script. |
 | Perf probe | `bin/gv.sh perf CONFIG` | Average and worst frame, what switching each group or class off saves (median of alternating rounds), the costliest per-frame scripts, hitches along a camera tour, object and memory growth. Headless measures CPU; run windowed for GPU. |
+| Scenarios | `bin/gv.sh scenarios` | Runs every scenario scene (quits 0 or 1) as its own process, a few at a time, with a time limit each. A failure gets one retry on its own: passing then is recorded as flaky, never as a pass. Every result goes into a history file with its commit. `--repeat N` is a flakiness soak. |
+| Flakiness | `bin/gv.sh flaky` | Reads the history: proven flaky, suspected (under 3 runs), fixed or flaky (read that commit), failing, stable. No history is NOT ASSESSED, never "stable". |
+| Soak | `bin/gv.sh soak CONFIG` | Runs one scene for minutes, sampling objects, orphan nodes, resources, memory and frame time. Steady orphan climbs fail; other climbs and late hitches are concerns. A run shorter than `min_seconds` is never a pass. |
 
 Your game's rules (body sizes, door pieces, cover limits, grade rules, who fixes what) live in a
 JSON config. See [examples/pieces/pieces.json](examples/pieces/pieces.json) and
@@ -51,9 +54,12 @@ Claude Code skills in [skills/](skills/), installed by `bin/gv.sh install`:
 | `gv-level-audit` | After building or changing a level: reads the grades and routes each finding to its fixer. |
 | `gv-coop-smoke` | After changing networking: runs the smoke, extends the adapter, reads kept logs. |
 | `gv-perf` | After adding per-frame work, or when slow: measures, ranks what to fix by ms saved. |
+| `gv-flaky` | After several scenario runs: sorts flaky from broken, finds causes, rules out real bugs first. |
+| `gv-soak` | Before long-session builds: long run, reads leak trends, checklist for what headless can't see. |
 | `gv-setup` | First time in a project: installs and writes the first configs from the project's real sizes. |
 
-The skills never let an agent relax a limit to make a check pass; that stays the user's call.
+The skills never let an agent relax a limit to make a check pass; that stays the user's call. `gv-flaky` and
+`gv-soak` are adapted from [Claude-Code-Game-Studios](https://github.com/Donchitos/Claude-Code-Game-Studios) (MIT).
 
 ## This repo's own tests
 
@@ -66,6 +72,8 @@ bin/gv.sh pieces res://examples/pieces/pieces.json
 bin/gv.sh level res://examples/level/level.json   # exits 1 on purpose: the sample has a one-way-out room
 bin/gv.sh coop res://examples/coop/smoke.json     # host + 2 clients, about 2 s
 bin/gv.sh perf res://examples/perf/perf.json      # finds the example's deliberately slow script
+bin/gv.sh scenarios --dir res://examples/scenarios # one example scenario
+bin/gv.sh soak res://examples/soak/soak.json --seconds 20   # short, so NOT ASSESSED by design
 ```
 
 ## License
