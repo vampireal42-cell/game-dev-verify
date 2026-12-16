@@ -54,6 +54,8 @@ var _tree: AnimationTree
 var _segments: Array[Dictionary] = []
 ## Capsule radius per bone name, from "radii" (a table or "auto") and "body_radius".
 var radii: Dictionary = {}
+## The worst value each held check saw over all clips: {"held_support": 0.03, ...} (metres or degrees).
+var worst: Dictionary = {}
 var _pairs: Array[Dictionary] = []
 
 
@@ -376,6 +378,44 @@ static func _triangles(mesh: Mesh) -> Array[PackedVector3Array]:
 	return tris
 
 
+## One frame's measurements as the game shows them. Skeleton modifiers (IK, look-at, springs) change
+## the pose only during the skeleton's update and put it back afterwards, so a pose read at any other
+## time is the animation without them. Read inside skeleton_updated, after moving the bone attachments.
+func _capture() -> Dictionary:
+	var got: Array[Dictionary] = []
+	var grab := func() -> void:
+		if got.is_empty():
+			for a: Node in _skeleton.find_children("*", "BoneAttachment3D", true, false):
+				(a as BoneAttachment3D).on_skeleton_update()
+			got.append(_sample())
+	_skeleton.skeleton_updated.connect(grab)
+	for k: int in 3:
+		await host.get_tree().process_frame
+		if not got.is_empty():
+			break
+	_skeleton.skeleton_updated.disconnect(grab)
+	return got[0] if not got.is_empty() else _sample()
+
+
+## Bone poses in world space as the game shows them (see _capture).
+static func capture_poses(skeleton: Skeleton3D, tree: SceneTree) -> Array[Transform3D]:
+	var got: Array[Transform3D] = []
+	var grab := func() -> void:
+		if got.is_empty():
+			for i: int in skeleton.get_bone_count():
+				got.append(skeleton.global_transform * skeleton.get_bone_global_pose(i))
+	skeleton.skeleton_updated.connect(grab)
+	for k: int in 3:
+		await tree.process_frame
+		if not got.is_empty():
+			break
+	skeleton.skeleton_updated.disconnect(grab)
+	if got.is_empty():
+		for i: int in skeleton.get_bone_count():
+			got.append(skeleton.global_transform * skeleton.get_bone_global_pose(i))
+	return got
+
+
 func _settle() -> void:
 	await host.get_tree().process_frame
 	await host.get_tree().process_frame
@@ -397,8 +437,7 @@ func check_clip(clip: String) -> void:
 	for i: int in count:
 		var t: float = minf(last, i / fps)
 		_player.seek(t, true)
-		await _settle()
-		samples.append(_sample())
+		samples.append(await _capture())
 		times.append(t)
 	_check_feet(clip, samples, times, loops, anim)
 	_check_held(clip, samples, times)
@@ -419,8 +458,7 @@ func check_runtime(seconds: float) -> void:
 	var times: PackedFloat32Array = []
 	var started: int = Time.get_ticks_msec()
 	while (Time.get_ticks_msec() - started) / 1000.0 < seconds:
-		await host.get_tree().process_frame
-		samples.append(_sample())
+		samples.append(await _capture())
 		times.append((Time.get_ticks_msec() - started) / 1000.0)
 	clips_seen[clips_seen.size() - 1]["frames"] = samples.size()
 	_check_feet(clip, samples, times, false, null)
@@ -575,6 +613,9 @@ func _check_held(clip: String, samples: Array[Dictionary], times: PackedFloat32A
 			_add("held_through_body", GVFinding.FAIL, "%s goes %.2f m into the body at %s" % [item.get_file(), depth, bone], clip, depth_t, depth)
 		if under > _lim("floor_item"):
 			_add("held_in_floor", GVFinding.FAIL, "%s goes %.2f m into the floor" % [item.get_file(), under], clip, under_t, under)
+		for key: String in ["held_grip", "held_through_body", "held_support", "held_aim", "held_roll"]:
+			var v: float = {"held_grip": gap, "held_through_body": depth, "held_support": support, "held_aim": aim, "held_roll": roll}[key]
+			worst[key] = maxf(float(worst.get(key, 0.0)), v if v < INF else 99.0)
 		var sup: Dictionary = spec.get("support", {}) as Dictionary
 		if not sup.is_empty() and support > float(sup.get("max_gap", 0.05)):
 			_add("held_support", GVFinding.FAIL, "%s's %s is %s from %s" % [item.get_file(), sup.get("point", "?"), "%.2f m" % support if support < INF else "not found", sup.get("hand", "?")], clip, support_t, minf(support, 10.0))

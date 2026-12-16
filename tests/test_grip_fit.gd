@@ -196,3 +196,67 @@ func test_fit_each_clip() -> void:
 		var r: Dictionary = row as Dictionary
 		if r["clip"] == "hold":
 			assert_true(float((r["alone"] as Dictionary)["support"]) < 0.03, "hold fits on its own: %s" % r["alone"])
+
+
+func _ik_spec(with_ik: bool) -> Array:
+	var spec: Dictionary = _spec()
+	var held: Dictionary = ((spec["held"] as Array)[0] as Dictionary).duplicate(true)
+	held["fit"] = {"clips": ["hold_short"]}
+	held["support_clips"] = ["hold_short"]
+	held["aim_clips"] = ["hold_short"]
+	if with_ik:
+		held["support_ik"] = true
+	spec["held"] = [held]
+	return [spec, held]
+
+
+func test_short_arm_without_ik_is_the_clips_fault() -> void:
+	var sh: Array = _ik_spec(false)
+	var fitter := GVGripFit.new(sh[0], sh[1], stage)
+	var res: Dictionary = await fitter.fit(_root())
+	assert_false(res.has("ik"))
+	assert_true(float((res["after"] as Dictionary)["support"]) > 0.05 or float((res["after"] as Dictionary)["aim"]) > 8.0,
+		"a fixed placement can't both aim and meet a hand 12 cm short: %s" % res["after"])
+
+
+func test_support_ik_puts_the_hand_on_the_foregrip() -> void:
+	var sh: Array = _ik_spec(true)
+	var root: Node3D = _root()
+	var fitter := GVGripFit.new(sh[0], sh[1], stage)
+	var res: Dictionary = await fitter.fit(root)
+	var after: Dictionary = res["after"]
+	assert_true(float(after["reach"]) < 0.01, "within the arm's reach: %s" % after)
+	assert_true(float(after["aim"]) < 6.0 and float(after["depth"]) < 0.005, "and still aimed and clear: %s" % after)
+	var ik: Dictionary = res["ik"]
+	assert_eq(ik["bones"], ["LeftArm", "LeftForeArm", "LeftHand"])
+	assert_true(str(ik["tscn"]).contains('[node name="SupportIK" type="TwoBoneIK3D" parent="Skeleton3D"]'))
+	assert_true(root.get_node_or_null("Skeleton3D/SupportIK") is TwoBoneIK3D)
+	# Measured for real, with the IK running: the hand is on the foregrip and the elbow stays out of the body.
+	var spec: Dictionary = (sh[0] as Dictionary).merged({"clips": ["hold_short"]}, true)
+	var checker := GVAnimCheck.new(spec, stage)
+	await checker.check(root)
+	assert_true(float(checker.worst["held_support"]) < 0.02, "hand on the foregrip with IK: %s" % checker.worst)
+	assert_eq(_texts(checker.findings, "held_support"), PackedStringArray())
+	for f: GVFinding in checker.findings:
+		assert_false(f.check == "limb_clip" and f.text.contains("LeftForeArm"), f.text)
+
+
+func test_ik_nodes_written_to_the_scene() -> void:
+	var copy: String = "user://tests/holder_ik.tscn"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(copy).get_base_dir())
+	var f := FileAccess.open(copy, FileAccess.WRITE)
+	f.store_string(FileAccess.get_file_as_string("res://examples/fit/holder.tscn"))
+	f.close()
+	var sh: Array = _ik_spec(true)
+	var fitter := GVGripFit.new(sh[0], sh[1], stage)
+	var res: Dictionary = await fitter.fit(_root())
+	var GripFit: GDScript = load("res://addons/godot_verify/anim/grip_fit.gd")
+	assert_true(str(GripFit.call("write_nodes", copy, ["SupportIKPole", "SupportIK"], (res["ik"] as Dictionary)["tscn"])).begins_with("added"))
+	assert_true(str(GripFit.call("write_nodes", copy, ["SupportIKPole", "SupportIK"], (res["ik"] as Dictionary)["tscn"])).contains("already has"))
+	var scene := ResourceLoader.load(copy, "", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+	var loaded: Node = scene.instantiate()
+	var ik := loaded.get_node_or_null("Skeleton3D/SupportIK") as TwoBoneIK3D
+	assert_true(ik != null, "the written scene loads with the IK in it")
+	assert_eq(ik.get_end_bone_name(0), "LeftHand")
+	assert_true(ik.get_target_node(0) != NodePath(""))
+	loaded.free()

@@ -8,6 +8,10 @@ extends RefCounted
 ## check (GVAnimCheck) before it is reported, so a "fixed" is measured, not assumed.
 ## Uses the character config of GVAnimCheck; per held item, optional "fit":
 ##   {"clips": ["aim*"], "frames": 12, "points": 120, "max_evals": 2500}
+## and "support_ik": true, or {"root": "LeftArm", "middle": "LeftForeArm", "end": "LeftHand", "slack": 0.97}
+## (bones default to the support hand, its parent and grandparent): the other hand needn't already be on
+## the foregrip, only able to reach it, and a TwoBoneIK3D puts it there. The fit then adds that IK
+## (palm on the foregrip, elbow down and out) and the held and limb checks run again with it.
 ## clips default to the item's aim_clips and support_clips, else every clip.
 
 const W_GRIP: float = 4.0
@@ -30,6 +34,11 @@ var _has_fore: bool = false
 var _barrel: Vector3
 var _up: Vector3
 var _evals: int = 0
+## Support-hand IK: bones [root, middle, end], their reach (upper + lower + palm), the palm length.
+var _ik: PackedInt32Array = []
+var _reach: float = 0.0
+var _palm_len: float = 0.0
+var _palm_dir: int = SkeletonModifier3D.BONE_DIRECTION_FROM_PARENT
 
 
 func _init(character_config: Dictionary, held_spec: Dictionary, host_node: Node) -> void:
@@ -66,6 +75,8 @@ func fit(root: Node3D) -> Dictionary:
 	_fore = to_item * fore_node.global_position if fore_node != null else Vector3.ZERO
 	_barrel = GVAnimCheck.axis(str(spec.get("barrel", "+z")))
 	_up = GVAnimCheck.axis(str(spec.get("up", "+y")))
+	if _has_fore and spec.has("support_ik"):
+		_setup_ik(support)
 	var opts: Dictionary = spec.get("fit", {}) as Dictionary
 	var world_pts: PackedVector3Array = GVAnimCheck.item_points(_item, 0.04, int(opts.get("points", 120)))
 	_pts = PackedVector3Array()
@@ -82,7 +93,102 @@ func fit(root: Node3D) -> Dictionary:
 	result = {"before": before, "after": after, "hand_space": best, "evals": _evals, "frames": _frames.size(),
 		"per_clip": each_clip(best, int(opts.get("max_evals_per_clip", 800)))}
 	_apply(best)
+	if not _ik.is_empty():
+		result["ik"] = add_ik(root)
+		(result["ik"] as Dictionary)["span"] = _fore.distance_to(_grip)
+		(result["ik"] as Dictionary)["max_span"] = reachable_span(best)
 	return result
+
+
+## How far from the grip, along the grip-to-foregrip line, the support arm can reach in every hold
+## frame with the item placed at `t`: where a foregrip could be. 0 if not even next to the grip.
+func reachable_span(t: Transform3D) -> float:
+	var dir: Vector3 = (_fore - _grip).normalized()
+	var slack: float = float((spec["support_ik"] as Dictionary).get("slack", 0.97)) if spec["support_ik"] is Dictionary else 0.97
+	var s: float = _fore.distance_to(_grip)
+	while s > 0.0:
+		var ok: bool = true
+		for f: Dictionary in _frames:
+			if bool(f["hold"]) and ((f["hand"] as Transform3D) * t * (_grip + dir * s)).distance_to(f["shoulder"] as Vector3) > _reach * slack:
+				ok = false
+				break
+		if ok:
+			return s
+		s -= 0.01
+	return 0.0
+
+
+## The support arm's bones (from "support_ik" or the support hand and its two parents), its reach and
+## the palm: how far past the wrist the holding point is, and along which of the hand's axes.
+func _setup_ik(support: Dictionary) -> void:
+	var cfg: Dictionary = spec["support_ik"] as Dictionary if spec["support_ik"] is Dictionary else {}
+	var end: int = _skeleton.find_bone(str(cfg.get("end", support.get("hand", ""))))
+	var middle: int = _skeleton.find_bone(str(cfg["middle"])) if cfg.has("middle") else (_skeleton.get_bone_parent(end) if end >= 0 else -1)
+	var top: int = _skeleton.find_bone(str(cfg["root"])) if cfg.has("root") else (_skeleton.get_bone_parent(middle) if middle >= 0 else -1)
+	if end < 0 or middle < 0 or top < 0:
+		return
+	_ik = PackedInt32Array([top, middle, end])
+	var rest: Array[Transform3D] = []
+	for i: int in _skeleton.get_bone_count():
+		rest.append(_skeleton.global_transform * _skeleton.get_bone_global_rest(i))
+	var palm: Vector3 = GVAnimCheck.palm_point(_skeleton, rest, end, support.get("palm", {}) as Dictionary)
+	_palm_len = rest[end].origin.distance_to(palm)
+	_reach = rest[top].origin.distance_to(rest[middle].origin) + rest[middle].origin.distance_to(rest[end].origin) + _palm_len
+	if _palm_len > 0.001:
+		# The hand axis that points at the palm, as TwoBoneIK3D names it.
+		var local: Vector3 = (rest[end].basis.inverse() * (palm - rest[end].origin)).normalized()
+		var axes: Array[Vector3] = [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]
+		var best: int = 0
+		for k: int in axes.size():
+			if local.dot(axes[k]) > local.dot(axes[best]):
+				best = k
+		_palm_dir = [SkeletonModifier3D.BONE_DIRECTION_PLUS_X, SkeletonModifier3D.BONE_DIRECTION_MINUS_X, SkeletonModifier3D.BONE_DIRECTION_PLUS_Y,
+			SkeletonModifier3D.BONE_DIRECTION_MINUS_Y, SkeletonModifier3D.BONE_DIRECTION_PLUS_Z, SkeletonModifier3D.BONE_DIRECTION_MINUS_Z][best]
+
+
+## Adds a TwoBoneIK3D for the support arm with the foregrip as its target and a pole below and outside
+## the shoulder (elbow down and out), to the live scene. Returns the nodes and the .tscn text for them.
+func add_ik(root: Node3D) -> Dictionary:
+	var support: Dictionary = spec.get("support", {}) as Dictionary
+	var fore_node := _item.get_node_or_null(str(support.get("point", ""))) as Node3D
+	var shoulder: Vector3 = root.to_local((_skeleton.global_transform * _skeleton.get_bone_global_rest(_ik[0])).origin)
+	var side: float = signf(shoulder.x) if absf(shoulder.x) > 0.001 else 1.0
+	var arm: float = _reach - _palm_len
+	var pole := Marker3D.new()
+	pole.name = "SupportIKPole"
+	root.add_child(pole)
+	pole.position = shoulder + Vector3(side * 0.6 * arm, -1.0 * arm, 0.0)
+	var ik := TwoBoneIK3D.new()
+	ik.name = "SupportIK"
+	_skeleton.add_child(ik)
+	ik.setting_count = 1
+	ik.set_root_bone(0, _ik[0])
+	ik.set_middle_bone(0, _ik[1])
+	ik.set_end_bone(0, _ik[2])
+	ik.set_target_node(0, ik.get_path_to(fore_node))
+	ik.set_pole_node(0, ik.get_path_to(pole))
+	if _palm_len > 0.001:
+		ik.set_extend_end_bone(0, true)
+		ik.set_end_bone_direction(0, _palm_dir)
+		ik.set_end_bone_length(0, _palm_len)
+	var sk_path: String = str(root.get_path_to(_skeleton))
+	var target: String = str(ik.get_path_to(fore_node))
+	var text: PackedStringArray = [
+		'[node name="SupportIKPole" type="Marker3D" parent="."]',
+		"transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, %s, %s, %s)" % [snappedf(pole.position.x, 0.0001), snappedf(pole.position.y, 0.0001), snappedf(pole.position.z, 0.0001)],
+		"",
+		'[node name="SupportIK" type="TwoBoneIK3D" parent="%s"]' % sk_path,
+		"setting_count = 1",
+		'settings/0/target_node = NodePath("%s")' % target,
+		'settings/0/pole_node = NodePath("%s")' % str(ik.get_path_to(pole)),
+		'settings/0/root_bone_name = "%s"' % _skeleton.get_bone_name(_ik[0]),
+		'settings/0/middle_bone_name = "%s"' % _skeleton.get_bone_name(_ik[1]),
+		'settings/0/end_bone_name = "%s"' % _skeleton.get_bone_name(_ik[2]),
+	]
+	if _palm_len > 0.001:
+		text.append_array(["settings/0/extend_end_bone = true", "settings/0/end_bone/direction = %d" % _palm_dir, "settings/0/end_bone/length = %s" % snappedf(_palm_len, 0.0001)])
+	return {"bones": [_skeleton.get_bone_name(_ik[0]), _skeleton.get_bone_name(_ik[1]), _skeleton.get_bone_name(_ik[2])],
+		"pole": pole.position, "palm_length": _palm_len, "reach": _reach, "tscn": "\n".join(text)}
 
 
 ## Each fit clip on its own, starting from the joint answer: if every clip fits alone but not
@@ -132,11 +238,7 @@ func _sample(root: Node3D, per_clip: int) -> void:
 		for k: int in per_clip:
 			var t: float = anim.length * k / maxf(per_clip - (0 if loops else 1), 1)
 			_player.seek(minf(t, anim.length - (0.0005 if loops else 0.0)), true)
-			await host.get_tree().process_frame
-			await host.get_tree().process_frame
-			var poses: Array[Transform3D] = []
-			for i: int in _skeleton.get_bone_count():
-				poses.append(_skeleton.global_transform * _skeleton.get_bone_global_pose(i))
+			var poses: Array[Transform3D] = await GVAnimCheck.capture_poses(_skeleton, host.get_tree())
 			var bones: Array[Vector3] = []
 			for p: Transform3D in poses:
 				bones.append(p.origin)
@@ -146,7 +248,8 @@ func _sample(root: Node3D, per_clip: int) -> void:
 					continue
 				for child: int in _skeleton.get_bone_children(i):
 					segs.append([bones[i], bones[child], float(radii.get(_skeleton.get_bone_name(i), config.get("body_radius", 0.07))), _skeleton.get_bone_name(i)])
-			_frames.append({"clip": clip, "t": t, "hand": _hand_world(_skeleton), "segs": segs,
+			_frames.append({"clip": clip, "t": t, "hand": poses[_hand], "poses": poses, "segs": segs,
+				"shoulder": poses[_ik[0]].origin if not _ik.is_empty() else Vector3.ZERO,
 				"support": GVAnimCheck.palm_point(_skeleton, poses, support_bone, support_palm) if support_bone >= 0 else Vector3.INF,
 				"palm": GVAnimCheck.palm_point(_skeleton, poses, _hand, palm),
 				"aim": GVAnimCheck._any_match(clip, spec.get("aim_clips", []) as Array),
@@ -174,6 +277,7 @@ func measure(t: Transform3D, pts: PackedVector3Array = PackedVector3Array()) -> 
 	var support_n: int = 0
 	var aim: float = 0.0
 	var roll: float = 0.0
+	var reach: float = 0.0
 	for f: Dictionary in _frames:
 		var w: Transform3D = (f["hand"] as Transform3D) * t
 		gap = maxf(gap, (w * _grip).distance_to(f["palm"] as Vector3))
@@ -194,12 +298,17 @@ func measure(t: Transform3D, pts: PackedVector3Array = PackedVector3Array()) -> 
 		if _has_fore and bool(f["hold"]):
 			support += (w * _fore).distance_to(f["support"] as Vector3)
 			support_n += 1
+			if not _ik.is_empty():
+				# Can the arm reach? Too far (past a slightly bent elbow) or folded tight both count.
+				var d: float = (w * _fore).distance_to(f["shoulder"] as Vector3)
+				var slack: float = float((spec["support_ik"] as Dictionary).get("slack", 0.97)) if spec["support_ik"] is Dictionary else 0.97
+				reach = maxf(reach, maxf(d - _reach * slack, _reach * 0.3 - d))
 		if bool(f["aim"]):
 			aim = maxf(aim, rad_to_deg((w.basis * _barrel).angle_to(f["forward"] as Vector3)))
 		if bool(f["aim"]) or (_has_fore and bool(f["hold"])):
 			roll = maxf(roll, GVAnimCheck.roll_deg(w.basis * _barrel, w.basis * _up))
 	return {"grip": gap, "depth": depth, "depth_mean": depth_sum / _frames.size(), "bone": depth_bone, "at": depth_at,
-		"floor": under, "support": support / support_n if support_n > 0 else 0.0, "aim": aim, "roll": roll}
+		"floor": under, "support": support / support_n if support_n > 0 else 0.0, "aim": aim, "roll": roll, "reach": maxf(reach, 0.0)}
 
 
 func cost(m: Dictionary) -> float:
@@ -209,7 +318,10 @@ func cost(m: Dictionary) -> float:
 	var sup: Dictionary = spec.get("support", {}) as Dictionary
 	var c: float = W_GRIP * pow(float(m["grip"]) / float(spec.get("max_gap", 0.04)), 2)
 	c += pow(float(m["depth"]) / body, 2) + pow(float(m["depth_mean"]) / body, 2) + pow(float(m["floor"]) / body, 2)
-	if _has_fore:
+	if _has_fore and not _ik.is_empty():
+		# IK will move the hand: it only has to be reachable; staying near the clip's hand is a mild wish.
+		c += pow(float(m["reach"]) / float(sup.get("max_gap", 0.05)), 2) + pow(float(m["support"]) / 0.3, 2) * 0.1
+	elif _has_fore:
 		c += pow(float(m["support"]) / float(sup.get("max_gap", 0.05)), 2)
 	c += pow(float(m["aim"]) / float(spec.get("max_aim_deg", 10.0)), 2)
 	c += pow(float(m["roll"]) / float(spec.get("max_roll_deg", 20.0)), 2)

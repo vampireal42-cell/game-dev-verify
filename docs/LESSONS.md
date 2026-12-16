@@ -176,3 +176,17 @@ Fitting each clip alone showed two separate facts: the clips want placements up 
 alone the left hand stays 13-16 cm off (the same 8-14 cm a hand-built placement in a real game had
 measured before adding left-hand IK). The first is the attachment's problem, the second the clip's.
 The fit now reports both, so the fix goes to the right place.
+
+## 36. Skeleton modifiers only show inside skeleton_updated
+
+A TwoBoneIK3D put the palm exactly on its target, yet bone poses read a frame later showed the arm
+at rest: Godot applies modifiers (IK, look-at, springs) during the skeleton's update and puts the pose
+back afterwards. Every pose the animation check read was the animation without the project's IK. It
+now reads inside `skeleton_updated` (moving bone attachments first), so what it checks is what shows.
+
+## 37. IK can't fix proportions
+
+On a real rig the support-hand IK placed the hand and the picture looked like a person holding a rifle,
+but the palm still stopped 12-25 cm short: the foregrip was 0.63 m from the grip and the character's
+arm reached 0.29 m along the gun in every hold frame. The fit now reports that span, so the fix goes to
+the gun's markers or the body, not to more IK settings.

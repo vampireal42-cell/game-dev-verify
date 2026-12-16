@@ -49,7 +49,7 @@ func run_tool() -> Dictionary:
 				findings.append(GVFinding.new("fit", GVFinding.FAIL, "", "%s: %s" % [item_path.get_file(), res["error"]]))
 				root.queue_free()
 				continue
-			var after: Array[GVFinding] = await _held_findings(cspec, hspec, fitter.fit_clips(), root)
+			var after: Array[GVFinding] = await _held_findings(cspec, hspec, fitter.fit_clips(), root, res.get("ik", {}) as Dictionary)
 			count += 1
 			tries += int(res["evals"])
 			var name: String = item_path.get_file()
@@ -60,6 +60,14 @@ func run_tool() -> Dictionary:
 			lines.append("  into the body    %.3f -> %.3f m%s" % [b["depth"], a["depth"], "  (was at %s, %s)" % [b["bone"], b["at"]] if float(b["depth"]) > 0.0 else ""])
 			if fitter._has_fore:
 				lines.append("  %-16s %.3f -> %.3f m from %s" % [str((hspec["support"] as Dictionary).get("point", "support")), b["support"], a["support"], (hspec["support"] as Dictionary).get("hand", "")])
+			if res.has("ik"):
+				var ik: Dictionary = res["ik"]
+				lines.append("  support IK       %s (pole %s, palm %.3f m); out of reach %.3f -> %.3f m; with the IK on: %s %.3f m from the palm" % [
+					" -> ".join(ik["bones"] as Array), (ik["pole"] as Vector3).snapped(Vector3.ONE * 0.01), ik["palm_length"], b["reach"], a["reach"],
+					(hspec["support"] as Dictionary).get("point", "support"), float(_last_worst.get("held_support", 0.0))])
+				if float(ik["max_span"]) < float(ik["span"]) - 0.005:
+					lines.append("  reach            the %s is %.2f m from the grip; this arm reaches %.2f m along the gun in every hold frame. Move the %s within that, or use a longer-armed rig or a clip with the shoulders turned in." % [
+						(hspec["support"] as Dictionary).get("point", "support point"), ik["span"], ik["max_span"], (hspec["support"] as Dictionary).get("point", "support point")])
 			if not (hspec.get("aim_clips", []) as Array).is_empty():
 				lines.append("  aim off facing   %.1f -> %.1f°" % [b["aim"], a["aim"]])
 			if not (hspec.get("aim_clips", []) as Array).is_empty() or fitter._has_fore:
@@ -87,7 +95,11 @@ func run_tool() -> Dictionary:
 			for f: GVFinding in after:
 				f.text += " (after the fit)"
 				var clip: String = f.text.get_slice(" @ ", 0)
-				if verdicts.get(clip, "") == "alone":
+				if res.has("ik") and f.check == "held_support":
+					var ikd: Dictionary = res["ik"]
+					f.text += ": with the IK on, the hand stops short: the %s is %.2f m from the grip and the arm reaches %.2f m along the gun" % [(hspec["support"] as Dictionary).get("point", "support point"), ikd["span"], ikd["max_span"]] \
+						if float(ikd["max_span"]) < float(ikd["span"]) - 0.005 else ": with the IK on, the hand still misses (pole or palm direction? see the sheets)"
+				elif verdicts.get(clip, "") == "alone":
 					f.text += ": this clip fits on its own, so the clips hold it differently and one fixed placement can't suit them all; use a placement per clip group (per_clip in the report json) or hand IK"
 				elif verdicts.get(clip, "") == "pose" or f.check == "held_support":
 					f.text += ": even placed for this clip alone it doesn't fit; the clip's pose is the problem (the other hand can't reach, or the arm folds in), or the item's markers are off"
@@ -96,9 +108,13 @@ func run_tool() -> Dictionary:
 				lines.append("  sheets: %s" % await _sheets(root, item, start_local, local, b, name))
 			if args.has("--write"):
 				lines.append("  write: %s" % write_transform(path, item_path, value))
+				if res.has("ik"):
+					lines.append("  write: %s" % write_nodes(path, ["SupportIKPole", "SupportIK"], str((res["ik"] as Dictionary)["tscn"])))
 			var per_clip: Dictionary = {}
 			for row: Variant in res["per_clip"] as Array:
 				per_clip[(row as Dictionary)["clip"]] = {"alone": _plain((row as Dictionary)["alone"] as Dictionary), "transform": GVGripFit.transform_text((row as Dictionary)["hand_space"] as Transform3D)}
+			if res.has("ik"):
+				data[item_path + ":ik"] = {"tscn": (res["ik"] as Dictionary)["tscn"], "worst_with_ik": _last_worst.duplicate()}
 			data[item_path] = {"scene": path, "before": _plain(b), "after": _plain(a), "transform": value, "attached": res["attached"], "per_clip": per_clip,
 				"held_findings_before": before.size(), "held_findings_after": after.size()}
 			root.queue_free()
@@ -106,20 +122,46 @@ func run_tool() -> Dictionary:
 		"looked_at": "Looked at %d held item(s); %d placements tried." % [count, tries]}
 
 
-## The held checks alone, over the fit clips, on the scene as it stands.
-func _held_findings(cspec: Dictionary, hspec: Dictionary, clips: Array, root: Node3D) -> Array[GVFinding]:
+var _last_worst: Dictionary = {}
+
+
+## The held checks alone, over the fit clips, on the scene as it stands. With support IK, also the limb
+## check for the IK'd arm (an elbow pulled into the ribs is a new problem the IK made).
+func _held_findings(cspec: Dictionary, hspec: Dictionary, clips: Array, root: Node3D, ik: Dictionary = {}) -> Array[GVFinding]:
 	var spec: Dictionary = cspec.duplicate(true)
 	spec["held"] = [hspec]
 	spec["clips"] = clips
 	spec.erase("runtime")
-	spec.erase("limb_clip")
+	if ik.is_empty():
+		spec.erase("limb_clip")
 	var checker := GVAnimCheck.new(spec, self)
 	await checker.check(root)
+	_last_worst = checker.worst
 	var out: Array[GVFinding] = []
 	for f: GVFinding in checker.findings:
 		if HELD_CHECKS.has(f.check):
 			out.append(f)
+		elif f.check == "limb_clip" and not ik.is_empty():
+			for bone: Variant in ik["bones"] as Array:
+				if f.text.contains(str(bone) + " against") or f.text.contains("against " + str(bone)):
+					f.text += " (the support IK's arm)"
+					out.append(f)
+					break
 	return out
+
+
+## Appends nodes to the scene file unless one with that name already exists there.
+static func write_nodes(scene_path: String, names: PackedStringArray, text: String) -> String:
+	var body: String = FileAccess.get_file_as_string(scene_path)
+	for n: String in names:
+		if body.contains('[node name="%s"' % n):
+			return "%s already has a node named %s: not added" % [scene_path, n]
+	var f := FileAccess.open(scene_path, FileAccess.WRITE)
+	if f == null:
+		return "could not write %s" % scene_path
+	f.store_string(body.rstrip("\n") + "\n\n" + text + "\n")
+	f.close()
+	return "added %s to %s" % [", ".join(names), scene_path]
 
 
 static func _plain(m: Dictionary) -> Dictionary:

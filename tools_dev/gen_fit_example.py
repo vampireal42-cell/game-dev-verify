@@ -61,6 +61,7 @@ L_SHOULDER, R_SHOULDER = (0.18, 1.55, 0.0), (-0.18, 1.55, 0.0)
 GRIP, FOREGRIP = (-0.05, 1.35, 0.3), (-0.05, 1.35, 0.55)
 rq1, rq2 = two_bone(R_SHOULDER, (-1, 0, 0), GRIP, (-1, -1, 0))
 lq1, lq2 = two_bone(L_SHOULDER, (1, 0, 0), FOREGRIP, (1, -1, 0))
+sq1, sq2 = two_bone(L_SHOULDER, (1, 0, 0), sub(FOREGRIP, (0, 0, 0.12)), (1, -1, 0))  # left hand 12 cm short
 cq1, cq2 = two_bone(L_SHOULDER, (1, 0, 0), (-0.04, 1.42, 0.06), (1, -1, 0.3))  # left hand into the chest
 IDENT = (0.0, 0.0, 0.0, 1.0)
 
@@ -93,6 +94,9 @@ clips = [
     Clip("idle", 1.0, True).rot("Spine", [(0, IDENT), (1, IDENT)]),
     # right: both hands on the rifle, a slight sway of the upper body
     hold(Clip("hold", 1.0, True)).rot("Spine", [(0, IDENT), (0.5, qaxis((0, 1, 0), 5)), (1, IDENT)]),
+    # the left hand stops 12 cm short of the foregrip: a clip made for another gun (support-hand IK fixes it)
+    Clip("hold_short", 1.0, True).rot("RightArm", [(0, rq1), (1, rq1)]).rot("RightForeArm", [(0, rq2), (1, rq2)])
+        .rot("LeftArm", [(0, sq1), (1, sq1)]).rot("LeftForeArm", [(0, sq2), (1, sq2)]),
     # wrong on purpose: the left hand reaches into the chest; the left leg swings through the right
     Clip("arm_through_chest", 1.0, False).rot("LeftArm", [(0, IDENT), (1, cq1)]).rot("LeftForeArm", [(0, IDENT), (1, cq2)]),
     Clip("legs_cross", 1.0, False).rot("LeftUpLeg", [(0, IDENT), (1, qaxis((0, 0, 1), -25))]),
