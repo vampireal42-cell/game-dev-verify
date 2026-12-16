@@ -39,6 +39,7 @@ for why each check exists.
 | 2D level | `bin/gv.sh level2d CONFIG` | Platformer: can a chain of jumps (height, distance, falls) reach every goal? Top-down: a navmesh path for the body's size. Both: does the body fit through every door, does anything spawn inside a wall, node/light/shape budgets. |
 | TileSet | `bin/gv.sh tiles CONFIG` | Each tile's collision against its drawn pixels: invisible walls, collision over empty space or missing under a solid drawing, polygons sticking out of the tile, sheets that don't divide into tiles. |
 | 2D animation | `bin/gv.sh anim2d CONFIG` | Sprite frames whose feet move between frames or whose sizes differ (`--sheets` writes a frame strip); Skeleton2D clips with feet below or never on the floor, one-frame pops, loops that don't close, held items drifting from the hand. |
+| Design brief | `bin/gv.sh brief FILE.md` | Grades each line of a design brief as built, broken (quoting the finding), missing or unchecked, from a tag naming the check that proves it: `- Every door fits <!-- gv: level verify/level.json \| check=door_clearance -->`. Each check runs once. |
 | Soak | `bin/gv.sh soak CONFIG` | Runs one scene for minutes, sampling objects, orphan nodes, resources, memory and frame time. Steady orphan climbs fail; other climbs and late hitches are concerns. A run shorter than `min_seconds` is never a pass. |
 
 The co-op smoke also runs through a bad network (latency, jitter, loss), measures each peer's
@@ -105,6 +106,7 @@ Claude Code skills in [skills/](skills/), installed by `bin/gv.sh install`:
 | `gv-health` | Before guessing names (PROJECT_MAP.md), after renames, after editing data. |
 | `gv-eyes` | To see and drive the running game: confirm a change, reproduce a bug, show the user. |
 | `gv-2d` | After changing a 2D level, TileSet or 2D character animation. |
+| `gv-brief` | "How far along is it?": tags the brief's lines with checks and grades them. |
 | `gv-setup` | First time in a project: installs, picks a preset, measures the real sizes, asks the rest. |
 
 The skills never let an agent relax a limit to make a check pass; that stays the user's call. `gv-flaky` and
@@ -137,6 +139,7 @@ bin/gv.sh level2d res://examples/level2d/platformer.json   # a jump too far, a g
 bin/gv.sh level2d res://examples/level2d/topdown.json      # a sealed room, a slit too narrow
 bin/gv.sh tiles res://examples/tileset/tiles.json          # one right tile, one wrong tile per check
 bin/gv.sh anim2d res://examples/anim2d/anim2d.json --sheets
+bin/gv.sh brief res://examples/brief/brief.md   # 5 built, 4 broken, 1 missing, 1 unchecked
 python3 tests/mcp/test_mcp.py                     # the MCP server end to end
 ```
 

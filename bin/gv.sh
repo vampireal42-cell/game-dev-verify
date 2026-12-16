@@ -27,6 +27,7 @@
 #   tiles CONFIG           TileSets: collision vs what's drawn, invisible walls, bounds, grid
 #   anim2d CONFIG          2D animation: sprite frames (sizes, jitter), Skeleton2D clips (feet, pops, loops, held items)
 #   fit CONFIG             where each held item should sit in the hand (anim config); --write, --sheets
+#   brief FILE             grade a design brief's tagged lines: built / broken / missing / unchecked
 #   check                  import + load + test: the full self-check
 #   init PRESET            write starting configs into verify/ from presets/PRESET.json (never overwrites;
 #                          presets: action-3d, coop-3d, topdown-3d); then the gv-setup skill fills them in
@@ -227,6 +228,7 @@ case "$command" in
 	tiles) need_config tiles "$@"; config="$1"; shift; godot "$ADDON/tileset/tileset_check.tscn" -- --config "$config" "$@" ;;
 	anim2d) need_config anim2d "$@"; config="$1"; shift; godot "$ADDON/anim2d/anim_check_2d.tscn" -- --config "$config" "$@" ;;
 	fit) need_config fit "$@"; config="$1"; shift; godot "$ADDON/anim/grip_fit.tscn" -- --config "$config" "$@" ;;
+	brief) [ -n "$1" ] || { echo "usage: gv.sh brief res://docs/brief.md" >&2; exit 2; }; file="$1"; shift; godot "$ADDON/brief/brief.tscn" -- --brief "$file" "$@" ;;
 	check)
 		do_import || exit 1
 		echo "== Load everything =="
