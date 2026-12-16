@@ -1,0 +1,13 @@
+{
+  "files": ["res://examples/audio/sounds/*"],
+  "roots": ["res://examples/audio"],
+  "skip": [],
+  "categories": {
+    "ui": {"match": ["*click*"], "lufs": [-26, -14], "peak_db": -1.0},
+    "sfx": {"match": ["*"], "lufs": [-30, -12], "peak_db": -1.0}
+  },
+  "bus_for": {"*click*": "Master"},
+  "range_3d": [5, 120],
+  "audible_db": -40,
+  "cues": [{"scene": "res://examples/audio/door.tscn", "call": {"node": ".", "method": "open"}, "expect": ["*door_open*"], "within": 0.5}]
+}

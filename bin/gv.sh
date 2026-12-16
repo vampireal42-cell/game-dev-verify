@@ -21,6 +21,7 @@
 #   data CONFIG            data resources: ranges, required, unique, balance table
 #   assets CONFIG          models and textures: size, pivot, axis, budgets, collision, credits + AI use
 #   ui CONFIG              UI at several sizes: off-screen, cut text, overlap, font px, contrast, focus
+#   audio CONFIG           loudness, peaks, missing/unused sounds, buses, 3D range, sounds on cue
 #   check                  import + load + test: the full self-check
 #   install PROJECT_DIR    copy the addon, this wrapper (as tools/gv.sh) and the skills
 #                          (.claude/skills/gv-*) into a Godot project
@@ -160,6 +161,7 @@ case "$command" in
 	data) need_config data "$@"; config="$1"; shift; godot "$ADDON/health/data_check.tscn" -- --config "$config" "$@" ;;
 	assets) need_config assets "$@"; config="$1"; shift; godot "$ADDON/assets/asset_audit.tscn" -- --config "$config" "$@" ;;
 	ui) need_config ui "$@"; config="$1"; shift; godot "$ADDON/ui/ui_check.tscn" -- --config "$config" "$@" ;;
+	audio) need_config audio "$@"; config="$1"; shift; godot "$ADDON/audio/audio_audit.tscn" -- --config "$config" "$@" ;;
 	check)
 		do_import || exit 1
 		echo "== Load everything =="
