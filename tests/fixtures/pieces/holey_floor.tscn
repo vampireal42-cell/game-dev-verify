@@ -1,0 +1,31 @@
+[gd_scene format=3]
+
+[sub_resource type="BoxMesh" id="m0"]
+size = Vector3(4, 0.2, 1.8)
+
+[sub_resource type="BoxShape3D" id="s0"]
+size = Vector3(4, 0.2, 1.8)
+
+[sub_resource type="BoxMesh" id="m1"]
+size = Vector3(4, 0.2, 1.8)
+
+[sub_resource type="BoxShape3D" id="s1"]
+size = Vector3(4, 0.2, 1.8)
+
+[node name="holey_floor" type="StaticBody3D"]
+
+[node name="SlabA" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.1, 1.1)
+mesh = SubResource("m0")
+
+[node name="SlabAShape" type="CollisionShape3D" parent="."]
+position = Vector3(0, -0.1, 1.1)
+shape = SubResource("s0")
+
+[node name="SlabB" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.1, -1.1)
+mesh = SubResource("m1")
+
+[node name="SlabBShape" type="CollisionShape3D" parent="."]
+position = Vector3(0, -0.1, -1.1)
+shape = SubResource("s1")

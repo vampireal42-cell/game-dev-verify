@@ -1,0 +1,19 @@
+[gd_scene format=3]
+
+[sub_resource type="BoxMesh" id="m0"]
+size = Vector3(2, 0.1, 3.6056)
+
+[sub_resource type="BoxShape3D" id="s0"]
+size = Vector3(2, 0.1, 3.6056)
+
+[node name="steep_ramp" type="StaticBody3D"]
+
+[node name="Slab" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.4723, -0.0416)
+rotation = Vector3(0.98279, 0, 0)
+mesh = SubResource("m0")
+
+[node name="SlabShape" type="CollisionShape3D" parent="."]
+position = Vector3(0, 1.4723, -0.0416)
+rotation = Vector3(0.98279, 0, 0)
+shape = SubResource("s0")

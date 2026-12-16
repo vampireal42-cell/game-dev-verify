@@ -1,0 +1,20 @@
+{
+  "pieces": ["res://examples/pieces"],
+  "mask": 1,
+  "bodies": {
+    "small": [0.3, 1.0],
+    "medium": [0.5, 1.6],
+    "large": [0.75, 1.95]
+  },
+  "must_fit": ["small", "medium"],
+  "max_slope": 40,
+  "rules": {
+    "wall_*": {"blocks": [[0, 0, 1], [0, 0, -1]], "run": 4.0},
+    "doorway_*": {"passes": [[0, 0, 1.5], [0, 0, -1.5]], "run": 4.0},
+    "floor_4x4": {"top": {"rect": [-1.9, -1.9, 1.9, 1.9], "low": 0.0, "high": 0.0}, "run": 4.0},
+    "ramp_4m": {
+      "top": {"rect": [-0.9, -1.9, 0.9, 1.9], "low": 0.0, "high": 1.0},
+      "climb": {"from": [0, 0, 2.5], "to": [0, 1, -2.5], "grounds": [{"min": [-1, 0, -6], "max": [1, 1, -2]}]}
+    }
+  }
+}

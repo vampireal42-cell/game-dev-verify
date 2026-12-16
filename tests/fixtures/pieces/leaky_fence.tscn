@@ -1,0 +1,31 @@
+[gd_scene format=3]
+
+[sub_resource type="BoxMesh" id="m0"]
+size = Vector3(0.2, 1.5, 0.2)
+
+[sub_resource type="BoxShape3D" id="s0"]
+size = Vector3(0.2, 1.5, 0.2)
+
+[sub_resource type="BoxMesh" id="m1"]
+size = Vector3(0.2, 1.5, 0.2)
+
+[sub_resource type="BoxShape3D" id="s1"]
+size = Vector3(0.2, 1.5, 0.2)
+
+[node name="leaky_fence" type="StaticBody3D"]
+
+[node name="PostLeft" type="MeshInstance3D" parent="."]
+position = Vector3(-0.6, 0.75, 0)
+mesh = SubResource("m0")
+
+[node name="PostLeftShape" type="CollisionShape3D" parent="."]
+position = Vector3(-0.6, 0.75, 0)
+shape = SubResource("s0")
+
+[node name="PostRight" type="MeshInstance3D" parent="."]
+position = Vector3(0.6, 0.75, 0)
+mesh = SubResource("m1")
+
+[node name="PostRightShape" type="CollisionShape3D" parent="."]
+position = Vector3(0.6, 0.75, 0)
+shape = SubResource("s1")
