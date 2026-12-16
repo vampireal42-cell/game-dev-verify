@@ -224,7 +224,12 @@ case "$command" in
 		echo "== Load everything =="
 		godot "$ADDON/load_check/load_all.tscn" -- "$@" || exit 1
 		echo "== Tests =="
-		godot "$ADDON/load_check/run_tests.tscn"
+		godot "$ADDON/load_check/run_tests.tscn" || exit 1
+		if [ -f "$PROJECT/tests/mcp/test_mcp.py" ]; then
+			echo "== MCP server =="
+			GV_PROJECT="$PROJECT" GODOT="$GODOT" python3 -I "$PROJECT/tests/mcp/test_mcp.py" 2>&1 | tail -3
+			[ "${PIPESTATUS[0]}" -eq 0 ] || exit 1
+		fi
 		;;
 	*)
 		sed -n '2,/^set -uo/p' "${BASH_SOURCE[0]}" | grep '^#' | sed 's/^# \{0,1\}//'

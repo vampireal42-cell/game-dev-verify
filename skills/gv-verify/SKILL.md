@@ -1,6 +1,6 @@
 ---
 name: gv-verify
-description: Pick and run the right godot-verify checks for what just changed (load check, tests, piece check, level audit, co-op smoke), and report exactly what was looked at. Use after any change to a Godot project, before saying work is done.
+description: Pick and run the right godot-verify checks for what just changed (load check, tests, pieces, levels, animation, UI, audio, assets, data, network, perf), and report exactly what was looked at. Use after any change to a Godot project, before saying work is done.
 ---
 
 Checks pick themselves by what changed. Running everything after every small edit wastes minutes; running nothing ships broken files. `tools/gv.sh` is the wrapper (`bin/gv.sh` inside the godot-verify repo itself).
@@ -17,6 +17,13 @@ Checks pick themselves by what changed. Running everything after every small edi
    | network, spawning, anything replicated | `/gv-coop-smoke` |
    | anything a scenario scene covers (`tests/scenarios/`) | `tools/gv.sh scenarios --only <name>` |
    | something that runs every frame | `/gv-perf` |
+   | a character, its clips, rig, held items or AnimationTree | `/gv-anim` |
+   | a menu, HUD or dialog | `/gv-ui` |
+   | sounds, buses, or what triggers a sound | `/gv-audio` |
+   | imported models, textures or sounds | `/gv-assets` |
+   | renamed or moved nodes, methods, signals; data resources | `/gv-health` (`health`, `data`; refresh `map`) |
+   | RPCs | `tools/gv.sh rpc` (see `/gv-coop-smoke`) |
+   | anything a player sees or does, when the numbers aren't enough | `/gv-eyes`: run it and look |
    | spawning or loading over time, before a long-session build | `/gv-soak` |
    | end of a work phase, or before handing a build to players | `tools/gv.sh check`, `tools/gv.sh scenarios`, then every check above that applies; `/gv-flaky` if anything passed only on a retry |
 4. If a check needs an import first (new files, "class not found" errors), run `tools/gv.sh import` once and retry.

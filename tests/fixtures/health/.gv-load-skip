@@ -1,0 +1,1 @@
+Broken on purpose for test_health.gd: the load check skips this folder.

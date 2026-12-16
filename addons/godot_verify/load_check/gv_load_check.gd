@@ -9,13 +9,14 @@ const DEPENDENCY_EXTENSIONS: PackedStringArray = ["tscn", "scn", "tres", "res"]
 
 
 ## Every checkable file under `root`, skipping folders in `skips` (res:// paths), folders with a
-## .gdignore, and folders starting with a dot.
+## .gdignore, folders with a .gv-load-skip file (broken on purpose, loaded only by the tests that use
+## them), and folders starting with a dot.
 static func collect(root: String, skips: PackedStringArray, out: PackedStringArray, extensions: PackedStringArray = CHECKED_EXTENSIONS) -> void:
 	var trimmed: String = root.trim_suffix("/") if root != "res://" else root
 	for skip: String in skips:
 		if trimmed == skip.trim_suffix("/"):
 			return
-	if FileAccess.file_exists(root.path_join(".gdignore")):
+	if FileAccess.file_exists(root.path_join(".gdignore")) or FileAccess.file_exists(root.path_join(".gv-load-skip")):
 		return
 	for file: String in DirAccess.get_files_at(root):
 		if file.get_extension() in extensions:
