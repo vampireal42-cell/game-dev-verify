@@ -19,6 +19,7 @@
 #   map                    project map for agents -> PROJECT_MAP.md        (+ --root, --skip, --out)
 #   health [CONFIG]        broken connections and node paths, unused files (+ --changed REF --owner NAME)
 #   data CONFIG            data resources: ranges, required, unique, balance table
+#   assets CONFIG          models and textures: size, pivot, axis, budgets, collision, credits + AI use
 #   check                  import + load + test: the full self-check
 #   install PROJECT_DIR    copy the addon, this wrapper (as tools/gv.sh) and the skills
 #                          (.claude/skills/gv-*) into a Godot project
@@ -156,6 +157,7 @@ case "$command" in
 		if [ $# -ge 1 ] && [ "${1#-}" = "$1" ]; then config="$1"; shift; set -- --config "$config" "$@"; fi
 		godot "$ADDON/health/health.tscn" -- "$@" ;;
 	data) need_config data "$@"; config="$1"; shift; godot "$ADDON/health/data_check.tscn" -- --config "$config" "$@" ;;
+	assets) need_config assets "$@"; config="$1"; shift; godot "$ADDON/assets/asset_audit.tscn" -- --config "$config" "$@" ;;
 	check)
 		do_import || exit 1
 		echo "== Load everything =="

@@ -1,0 +1,75 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "godot-verify example"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "name": "Pole",
+   "mesh": 0
+  }
+ ],
+ "meshes": [
+  {
+   "name": "Pole",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0
+     },
+     "indices": 1
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 24,
+   "type": "VEC3",
+   "min": [
+    -0.1,
+    0.0,
+    -1.0
+   ],
+   "max": [
+    0.1,
+    0.2,
+    1.0
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5123,
+   "count": 36,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 288
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 288,
+   "byteLength": 72
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 360,
+   "uri": "data:application/octet-stream;base64,zczMvQAAAAAAAIA/zczMPQAAAAAAAIA/zczMPc3MTD4AAIA/zczMvc3MTD4AAIA/zczMPQAAAAAAAIC/zczMvQAAAAAAAIC/zczMvc3MTD4AAIC/zczMPc3MTD4AAIC/zczMPQAAAAAAAIA/zczMPQAAAAAAAIC/zczMPc3MTD4AAIC/zczMPc3MTD4AAIA/zczMvQAAAAAAAIC/zczMvQAAAAAAAIA/zczMvc3MTD4AAIA/zczMvc3MTD4AAIC/zczMvc3MTD4AAIA/zczMPc3MTD4AAIA/zczMPc3MTD4AAIC/zczMvc3MTD4AAIC/zczMvQAAAAAAAIC/zczMPQAAAAAAAIC/zczMPQAAAAAAAIA/zczMvQAAAAAAAIA/AAABAAIAAAACAAMABAAFAAYABAAGAAcACAAJAAoACAAKAAsADAANAA4ADAAOAA8AEAARABIAEAASABMAFAAVABYAFAAWABcA"
+  }
+ ]
+}

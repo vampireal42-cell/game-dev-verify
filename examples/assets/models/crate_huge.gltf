@@ -1,0 +1,75 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "godot-verify example"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "name": "Crate",
+   "mesh": 0
+  }
+ ],
+ "meshes": [
+  {
+   "name": "Crate",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0
+     },
+     "indices": 1
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 24,
+   "type": "VEC3",
+   "min": [
+    -50.0,
+    0.0,
+    -50.0
+   ],
+   "max": [
+    50.0,
+    100.0,
+    50.0
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5123,
+   "count": 36,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 288
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 288,
+   "byteLength": 72
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 360,
+   "uri": "data:application/octet-stream;base64,AABIwgAAAAAAAEhCAABIQgAAAAAAAEhCAABIQgAAyEIAAEhCAABIwgAAyEIAAEhCAABIQgAAAAAAAEjCAABIwgAAAAAAAEjCAABIwgAAyEIAAEjCAABIQgAAyEIAAEjCAABIQgAAAAAAAEhCAABIQgAAAAAAAEjCAABIQgAAyEIAAEjCAABIQgAAyEIAAEhCAABIwgAAAAAAAEjCAABIwgAAAAAAAEhCAABIwgAAyEIAAEhCAABIwgAAyEIAAEjCAABIwgAAyEIAAEhCAABIQgAAyEIAAEhCAABIQgAAyEIAAEjCAABIwgAAyEIAAEjCAABIwgAAAAAAAEjCAABIQgAAAAAAAEjCAABIQgAAAAAAAEhCAABIwgAAAAAAAEhCAAABAAIAAAACAAMABAAFAAYABAAGAAcACAAJAAoACAAKAAsADAANAA4ADAAOAA8AEAARABIAEAASABMAFAAVABYAFAAWABcA"
+  }
+ ]
+}
