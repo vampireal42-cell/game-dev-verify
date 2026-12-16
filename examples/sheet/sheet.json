@@ -1,0 +1,7 @@
+{
+  "subjects": [
+    {"scene": "res://examples/anim/stick.tscn", "clip": "walk", "time": 0.25,
+     "points": {"grip": "Skeleton3D/HandAttachment/Gun/Grip"}},
+    {"scene": "res://examples/pieces/doorway_4m.tscn"}
+  ]
+}

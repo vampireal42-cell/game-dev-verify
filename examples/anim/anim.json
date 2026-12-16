@@ -1,0 +1,20 @@
+{
+  "characters": [
+    {
+      "scene": "res://examples/anim/stick.tscn",
+      "fps": 30,
+      "floor_y": 0.0,
+      "forward": "+z",
+      "feet": [{"bone": "LeftFoot", "sole": 0.05}, {"bone": "RightFoot", "sole": 0.05}],
+      "speeds": {"walk": 1.0},
+      "airborne": ["jump*"],
+      "footstep_method": "footstep",
+      "held": [{"item": "Skeleton3D/HandAttachment/Gun", "grip": "Grip", "hand": "RightHand", "max_gap": 0.04,
+                "ignore_bones": ["RightHand", "RightForeArm", "RightArm"]}],
+      "body_radius": 0.07,
+      "radii": {"Spine": 0.15, "Hips": 0.15},
+      "rig": {"bones": ["Hips", "Spine", "Head", "LeftFoot", "RightFoot", "RightHand"], "height": [1.4, 2.0],
+              "left": "LeftFoot", "right": "RightFoot"}
+    }
+  ]
+}

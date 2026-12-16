@@ -1,0 +1,516 @@
+class_name GVAnimCheck
+extends RefCounted
+## Checks a character's animations by sampling every clip frame by frame (or, for animation done in
+## code, by letting the scene run): held items, feet, loops, pops, the AnimationTree and the rig.
+## Works on any Skeleton3D + AnimationPlayer, whatever made the clips. Config for one character:
+##   "scene": "res://char.tscn", "player": "AnimationPlayer", "skeleton": "Skeleton3D", "tree": "AnimationTree"
+##                                   (paths are optional: the first of each type is used)
+##   "clips": ["*"], "skip_clips": ["RESET"], "fps": 30, "floor_y": 0.0, "forward": "+z"
+##   "feet": [{"bone": "LeftFoot", "sole": 0.05}]   sole = height of the bone above the sole at rest
+##   "speeds": {"walk": 1.0}                         m/s the character moves while a clip plays (in-place clips)
+##   "airborne": ["jump*"]                           clips allowed to leave the floor
+##   "footstep_method": "footstep"                   method-track calls that should land on touchdowns
+##   "held": [{"item": "Skeleton3D/HandAttachment/Gun", "grip": "Grip", "hand": "RightHand",
+##             "max_gap": 0.04, "ignore_bones": ["RightHand", "RightForeArm", "RightArm"]}]
+##   "body_radius": 0.07, "radii": {"Spine": 0.15}  capsules along each bone to its child, for "through the body"
+##   "rig": {"bones": ["Hips", ...], "height": [1.4, 2.0], "left": "LeftFoot", "right": "RightFoot"}
+##   "runtime": {"seconds": 3}                       also sample the scene running on its own (code animation)
+##   "limits": {"contact": 0.02, "sink": 0.02, "float": 0.05, "slide": 0.05, "loop_m": 0.02,
+##              "loop_deg": 5, "pop_deg": 45, "event_window": 0.1, "body_depth": 0.01, "floor_item": 0.0}
+
+const DEFAULT_LIMITS: Dictionary = {"contact": 0.02, "sink": 0.02, "float": 0.05, "slide": 0.05, "loop_m": 0.02,
+	"loop_deg": 5.0, "pop_deg": 45.0, "event_window": 0.1, "body_depth": 0.01, "floor_item": 0.0}
+
+var config: Dictionary
+var host: Node
+var limits: Dictionary = {}
+var findings: Array[GVFinding] = []
+## Per clip: {"clip", "frames", "worst": {"check", "t", "amount"}}.
+var clips_seen: Array[Dictionary] = []
+
+var _root: Node3D
+var _player: AnimationPlayer
+var _skeleton: Skeleton3D
+var _tree: AnimationTree
+
+
+func _init(character_config: Dictionary, host_node: Node) -> void:
+	config = character_config
+	host = host_node
+	limits = DEFAULT_LIMITS.duplicate()
+	limits.merge(config.get("limits", {}) as Dictionary, true)
+
+
+func _lim(key: String) -> float:
+	return float(limits[key])
+
+
+func _add(check: String, level: String, text: String, clip: String = "", t: float = -1.0, amount: float = 0.0) -> void:
+	var where: String = ""
+	if not clip.is_empty():
+		where = "%s%s: " % [clip, (" @ %.2f s" % t) if t >= 0.0 else ""]
+	findings.append(GVFinding.new(check, level, "animation" if check != "rig" else "rig", where + text))
+	if clip.is_empty():
+		return
+	for row: Dictionary in clips_seen:
+		if row["clip"] == clip and (row["worst"] as Dictionary).is_empty() or row["clip"] == clip and amount > float((row["worst"] as Dictionary).get("amount", 0.0)):
+			row["worst"] = {"check": check, "t": t, "amount": amount}
+
+
+## Instantiates the character under host and checks it. Returns the findings.
+func check_scene(scene: PackedScene) -> Array[GVFinding]:
+	var root := scene.instantiate() as Node3D
+	if root == null:
+		findings.append(GVFinding.new("setup", GVFinding.FAIL, "", "the scene's root is not a Node3D"))
+		return findings
+	host.add_child(root)
+	await check(root)
+	root.queue_free()
+	return findings
+
+
+func check(root: Node3D) -> Array[GVFinding]:
+	_root = root
+	_player = _find(root, str(config.get("player", "")), "AnimationPlayer") as AnimationPlayer
+	_skeleton = _find(root, str(config.get("skeleton", "")), "Skeleton3D") as Skeleton3D
+	_tree = _find(root, str(config.get("tree", "")), "AnimationTree") as AnimationTree
+	if _skeleton == null:
+		findings.append(GVFinding.new("setup", GVFinding.FAIL, "", "no Skeleton3D found"))
+		return findings
+	check_rig()
+	if _tree != null:
+		check_tree()
+	if _player != null:
+		if _tree != null:
+			_tree.active = false
+		var mode: int = _player.callback_mode_process
+		_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		for clip: String in clip_names():
+			await check_clip(clip)
+		_player.stop()
+		_player.callback_mode_process = mode as AnimationMixer.AnimationCallbackModeProcess
+	if config.has("runtime"):
+		await check_runtime(float((config["runtime"] as Dictionary).get("seconds", 3.0)))
+	return findings
+
+
+static func _find(root: Node, path: String, type: String) -> Node:
+	if not path.is_empty():
+		return root.get_node_or_null(path)
+	var all: Array[Node] = root.find_children("*", type, true, false)
+	return all[0] if not all.is_empty() else null
+
+
+func clip_names() -> PackedStringArray:
+	var out: PackedStringArray = []
+	var want: Array = config.get("clips", ["*"]) as Array
+	var skip: Array = config.get("skip_clips", ["RESET"]) as Array
+	for clip: StringName in _player.get_animation_list():
+		var name: String = str(clip)
+		if _any_match(name, want) and not _any_match(name, skip):
+			out.append(name)
+	return out
+
+
+static func _any_match(text: String, globs: Array) -> bool:
+	for g: Variant in globs:
+		if text.match(str(g)):
+			return true
+	return false
+
+
+# --- sampling --------------------------------------------------------------------------------------
+
+## One frame's measurements: bone globals, feet soles, held item state.
+func _sample() -> Dictionary:
+	var bones: Array[Transform3D] = []
+	var to_world: Transform3D = _skeleton.global_transform
+	for i: int in _skeleton.get_bone_count():
+		bones.append(to_world * _skeleton.get_bone_global_pose(i))
+	var locals: Array[Transform3D] = []
+	for i: int in _skeleton.get_bone_count():
+		locals.append(_skeleton.get_bone_pose(i))
+	var soles: Array[Vector3] = []
+	for foot: Variant in config.get("feet", []) as Array:
+		var spec: Dictionary = foot as Dictionary
+		var idx: int = _skeleton.find_bone(str(spec.get("bone", "")))
+		soles.append(bones[idx].origin - Vector3(0, float(spec.get("sole", 0.0)), 0) if idx >= 0 else Vector3(INF, INF, INF))
+	var held: Array[Dictionary] = []
+	for item_spec: Variant in config.get("held", []) as Array:
+		held.append(_held_sample(item_spec as Dictionary, bones))
+	return {"bones": bones, "locals": locals, "soles": soles, "held": held}
+
+
+func _held_sample(spec: Dictionary, bones: Array[Transform3D]) -> Dictionary:
+	var item := _root.get_node_or_null(str(spec.get("item", ""))) as Node3D
+	if item == null:
+		return {"missing": true}
+	var out: Dictionary = {"missing": false}
+	var grip_path: String = str(spec.get("grip", ""))
+	var grip: Node3D = item.get_node_or_null(grip_path) as Node3D if not grip_path.is_empty() else item
+	var hand: int = _skeleton.find_bone(str(spec.get("hand", "")))
+	out["gap"] = grip.global_position.distance_to(bones[hand].origin) if grip != null and hand >= 0 else 0.0
+	var points: PackedVector3Array = item_points(item)
+	var lowest: float = INF
+	for p: Vector3 in points:
+		lowest = minf(lowest, p.y)
+	out["lowest"] = lowest
+	var ignore: Array = spec.get("ignore_bones", [spec.get("hand", "")]) as Array
+	var depth: float = 0.0
+	var bone_hit: String = ""
+	for i: int in _skeleton.get_bone_count():
+		var name: String = _skeleton.get_bone_name(i)
+		if ignore.has(name):
+			continue
+		for child: int in _skeleton.get_bone_children(i):
+			if ignore.has(_skeleton.get_bone_name(child)) and ignore.has(name):
+				continue
+			var radius: float = float((config.get("radii", {}) as Dictionary).get(name, config.get("body_radius", 0.07)))
+			var a: Vector3 = bones[i].origin
+			var b: Vector3 = bones[child].origin
+			for p: Vector3 in points:
+				var d: float = radius - p.distance_to(Geometry3D.get_closest_point_to_segment(p, a, b))
+				if d > depth:
+					depth = d
+					bone_hit = name
+	out["depth"] = depth
+	out["bone"] = bone_hit
+	return out
+
+
+## World-space points on the item's meshes (vertices, at most 300 per mesh).
+static func item_points(item: Node3D) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var meshes: Array[Node] = item.find_children("*", "MeshInstance3D", true, false)
+	if item is MeshInstance3D:
+		meshes.append(item)
+	for found: Node in meshes:
+		var mi := found as MeshInstance3D
+		if mi.mesh == null or not mi.visible:
+			continue
+		var verts := PackedVector3Array()
+		for s: int in mi.mesh.get_surface_count():
+			verts.append_array(mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+		var step: int = maxi(1, verts.size() / 300)
+		for i: int in range(0, verts.size(), step):
+			out.append(mi.global_transform * verts[i])
+	return out
+
+
+func _settle() -> void:
+	await host.get_tree().process_frame
+	await host.get_tree().process_frame
+
+
+func check_clip(clip: String) -> void:
+	var anim: Animation = _player.get_animation(clip)
+	var fps: float = float(config.get("fps", 30.0))
+	var count: int = maxi(2, ceili(anim.length * fps) + 1)
+	var row: Dictionary = {"clip": clip, "frames": count, "worst": {}}
+	clips_seen.append(row)
+	_skeleton.reset_bone_poses()
+	_player.play(clip)
+	var samples: Array[Dictionary] = []
+	var times: PackedFloat32Array = []
+	var loops: bool = anim.loop_mode != Animation.LOOP_NONE
+	# Seeking a looping clip to its length wraps to 0, so its last sample is taken just before the end.
+	var last: float = anim.length - (0.0005 if loops else 0.0)
+	for i: int in count:
+		var t: float = minf(last, i / fps)
+		_player.seek(t, true)
+		await _settle()
+		samples.append(_sample())
+		times.append(t)
+	_check_feet(clip, samples, times, loops, anim)
+	_check_held(clip, samples, times)
+	_check_pops(clip, samples, times)
+	if loops:
+		_check_loop(clip, samples)
+
+
+func check_runtime(seconds: float) -> void:
+	if _tree != null and config.get("runtime_tree", true):
+		_tree.active = true
+	if _player != null:
+		_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+	var clip: String = "(running)"
+	clips_seen.append({"clip": clip, "frames": 0, "worst": {}})
+	var samples: Array[Dictionary] = []
+	var times: PackedFloat32Array = []
+	var started: int = Time.get_ticks_msec()
+	while (Time.get_ticks_msec() - started) / 1000.0 < seconds:
+		await host.get_tree().process_frame
+		samples.append(_sample())
+		times.append((Time.get_ticks_msec() - started) / 1000.0)
+	clips_seen[clips_seen.size() - 1]["frames"] = samples.size()
+	_check_feet(clip, samples, times, false, null)
+	_check_held(clip, samples, times)
+	_check_pops(clip, samples, times)
+
+
+# --- checks ----------------------------------------------------------------------------------------
+
+func _forward() -> Vector3:
+	match str(config.get("forward", "+z")):
+		"-z":
+			return Vector3.FORWARD
+		"+x":
+			return Vector3.RIGHT
+		"-x":
+			return Vector3.LEFT
+	return Vector3.BACK
+
+
+func _check_feet(clip: String, samples: Array[Dictionary], times: PackedFloat32Array, loops: bool, anim: Animation) -> void:
+	var feet: Array = config.get("feet", []) as Array
+	if feet.is_empty():
+		return
+	var floor_y: float = float(config.get("floor_y", 0.0))
+	var contact: float = floor_y + _lim("contact")
+	var speed: float = float((config.get("speeds", {}) as Dictionary).get(clip, 0.0))
+	var expected_v: Vector3 = -_forward() * speed
+	var airborne: bool = _any_match(clip, config.get("airborne", []) as Array)
+	var lowest_all: float = INF
+	var touchdowns: Array[float] = []
+	for f: int in feet.size():
+		var foot_name: String = str((feet[f] as Dictionary).get("bone", ""))
+		var worst_sink: float = 0.0
+		var sink_t: float = 0.0
+		var span_start: int = -1
+		var worst_slide: float = 0.0
+		var slide_t: float = 0.0
+		for i: int in samples.size():
+			var sole: Vector3 = (samples[i]["soles"] as Array[Vector3])[f]
+			lowest_all = minf(lowest_all, sole.y)
+			if floor_y - sole.y > worst_sink:
+				worst_sink = floor_y - sole.y
+				sink_t = times[i]
+			var planted: bool = sole.y <= contact
+			var was: bool = i > 0 and (samples[i - 1]["soles"] as Array[Vector3])[f].y <= contact
+			if planted and not was and i > 0:
+				touchdowns.append(times[i])
+			if planted and span_start < 0:
+				span_start = i
+			if span_start >= 0 and (not planted or i == samples.size() - 1):
+				var end: int = i if planted else i - 1
+				var first: int = span_start + 1  # leave out touchdown and toe-off frames, where a foot still moves
+				end -= 1
+				var a: Vector3 = (samples[mini(first, samples.size() - 1)]["soles"] as Array[Vector3])[f]
+				for k: int in range(first + 1, end + 1):
+					var b: Vector3 = (samples[k]["soles"] as Array[Vector3])[f]
+					var off: float = (Vector3(b.x - a.x, 0, b.z - a.z) - expected_v * (times[k] - times[first])).length()
+					if off > worst_slide:
+						worst_slide = off
+						slide_t = times[k]
+				span_start = -1
+		if worst_sink > _lim("sink"):
+			_add("foot_sink", GVFinding.FAIL, "%s goes %.2f m into the floor" % [foot_name, worst_sink], clip, sink_t, worst_sink)
+		if worst_slide > _lim("slide") and not airborne:
+			_add("foot_slide", GVFinding.FAIL, "%s slides %.2f m while planted (clip speed %.2f m/s; set \"speeds\" if it moves)" % [foot_name, worst_slide, speed], clip, slide_t, worst_slide)
+		if loops and samples.size() > 1:
+			var first: bool = (samples[0]["soles"] as Array[Vector3])[f].y <= contact
+			var last: bool = (samples[samples.size() - 2]["soles"] as Array[Vector3])[f].y <= contact
+			if first and not last:
+				touchdowns.append(0.0)
+	if not airborne and lowest_all - floor_y > _lim("float"):
+		_add("foot_float", GVFinding.FAIL, "no foot touches the floor in the whole clip: lowest sole %.2f m above it" % (lowest_all - floor_y), clip, -1.0, lowest_all - floor_y)
+	if anim == null or str(config.get("footstep_method", "")).is_empty():
+		return
+	var events: Array[float] = []
+	for tr: int in anim.get_track_count():
+		if anim.track_get_type(tr) != Animation.TYPE_METHOD:
+			continue
+		for k: int in anim.track_get_key_count(tr):
+			if str(anim.method_track_get_name(tr, k)) == str(config["footstep_method"]):
+				events.append(anim.track_get_key_time(tr, k))
+	if events.is_empty():
+		return
+	var window: float = _lim("event_window")
+	for e: float in events:
+		if not _near(e, touchdowns, window, anim.length):
+			_add("footstep_event", GVFinding.WARN, "footstep event at %.2f s with no foot landing within %.2f s" % [e, window], clip, e, 1.0)
+	for td: float in touchdowns:
+		if not _near(td, events, window, anim.length):
+			_add("footstep_event", GVFinding.WARN, "a foot lands at %.2f s with no footstep event" % td, clip, td, 0.5)
+
+
+static func _near(t: float, list: Array[float], window: float, length: float) -> bool:
+	for other: float in list:
+		var d: float = absf(t - other)
+		if d <= window or (length > 0.0 and absf(d - length) <= window):
+			return true
+	return false
+
+
+func _check_held(clip: String, samples: Array[Dictionary], times: PackedFloat32Array) -> void:
+	var specs: Array = config.get("held", []) as Array
+	var floor_y: float = float(config.get("floor_y", 0.0))
+	for h: int in specs.size():
+		var spec: Dictionary = specs[h] as Dictionary
+		var item: String = str(spec.get("item", ""))
+		var gap: float = 0.0
+		var gap_t: float = 0.0
+		var depth: float = 0.0
+		var depth_t: float = 0.0
+		var bone: String = ""
+		var under: float = 0.0
+		var under_t: float = 0.0
+		for i: int in samples.size():
+			var s: Dictionary = (samples[i]["held"] as Array[Dictionary])[h]
+			if bool(s.get("missing", false)):
+				_add("held_item", GVFinding.FAIL, "held item '%s' not found" % item, clip)
+				return
+			if float(s["gap"]) > gap:
+				gap = float(s["gap"])
+				gap_t = times[i]
+			if float(s["depth"]) > depth:
+				depth = float(s["depth"])
+				depth_t = times[i]
+				bone = str(s["bone"])
+			if floor_y - float(s["lowest"]) > under:
+				under = floor_y - float(s["lowest"])
+				under_t = times[i]
+		if gap > float(spec.get("max_gap", 0.04)):
+			_add("held_grip", GVFinding.FAIL, "%s's grip is %.2f m from the hand" % [item.get_file(), gap], clip, gap_t, gap)
+		if depth > _lim("body_depth"):
+			_add("held_through_body", GVFinding.FAIL, "%s goes %.2f m into the body at %s" % [item.get_file(), depth, bone], clip, depth_t, depth)
+		if under > _lim("floor_item"):
+			_add("held_in_floor", GVFinding.FAIL, "%s goes %.2f m into the floor" % [item.get_file(), under], clip, under_t, under)
+
+
+func _check_pops(clip: String, samples: Array[Dictionary], times: PackedFloat32Array) -> void:
+	var limit: float = _lim("pop_deg") * (30.0 / maxf(float(config.get("fps", 30.0)), 1.0))
+	var worst: float = 0.0
+	var worst_t: float = 0.0
+	var worst_bone: String = ""
+	for i: int in range(1, samples.size()):
+		var a: Array[Transform3D] = samples[i - 1]["locals"] as Array[Transform3D]
+		var b: Array[Transform3D] = samples[i]["locals"] as Array[Transform3D]
+		for bi: int in a.size():
+			var deg: float = rad_to_deg(a[bi].basis.get_rotation_quaternion().angle_to(b[bi].basis.get_rotation_quaternion()))
+			if deg > worst:
+				worst = deg
+				worst_t = times[i]
+				worst_bone = _skeleton.get_bone_name(bi)
+	if worst > limit:
+		_add("pop", GVFinding.WARN, "%s turns %.0f° in one frame (limit %.0f°): a snap" % [worst_bone, worst, limit], clip, worst_t, worst / 360.0)
+
+
+func _check_loop(clip: String, samples: Array[Dictionary]) -> void:
+	var a: Array[Transform3D] = samples[0]["locals"] as Array[Transform3D]
+	var b: Array[Transform3D] = samples[samples.size() - 1]["locals"] as Array[Transform3D]
+	var moved: Array[Array] = []
+	var worst: float = 0.0
+	for i: int in a.size():
+		var m: float = a[i].origin.distance_to(b[i].origin)
+		var deg: float = rad_to_deg(a[i].basis.get_rotation_quaternion().angle_to(b[i].basis.get_rotation_quaternion()))
+		if m > _lim("loop_m") or deg > _lim("loop_deg"):
+			moved.append([maxf(m / _lim("loop_m"), deg / _lim("loop_deg")), "%s %s" % [_skeleton.get_bone_name(i), ("%.2f m" % m) if m > _lim("loop_m") else ("%.0f°" % deg)]])
+			worst = maxf(worst, m + deg / 360.0)
+	if moved.is_empty():
+		return
+	moved.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) > float(y[0]))
+	var parts: PackedStringArray = []
+	for row: Array in moved.slice(0, 4):
+		parts.append(str(row[1]))
+	_add("loop", GVFinding.WARN, "loops with a jump: the last frame is off from the first by %s" % ", ".join(parts), clip, -1.0, worst)
+
+
+## The AnimationTree's state machines: states that can't be reached from Start, dead ends, cuts with
+## no cross-fade, and clips that don't exist.
+func check_tree() -> void:
+	var root_node := _tree.tree_root as AnimationNodeStateMachine
+	if root_node == null:
+		return
+	_check_machine(root_node, "")
+
+
+func _check_machine(sm: AnimationNodeStateMachine, prefix: String) -> void:
+	var states: PackedStringArray = []
+	for prop: Dictionary in sm.get_property_list():
+		var n: String = str(prop["name"])
+		if n.begins_with("states/") and n.ends_with("/node"):
+			states.append(n.get_slice("/", 1))
+	var edges: Dictionary[String, PackedStringArray] = {}
+	for i: int in sm.get_transition_count():
+		var from: String = str(sm.get_transition_from(i))
+		var to: String = str(sm.get_transition_to(i))
+		if not edges.has(from):
+			edges[from] = PackedStringArray()
+		edges[from].append(to)
+		var tr: AnimationNodeStateMachineTransition = sm.get_transition(i)
+		if from != "Start" and to != "End" and tr.xfade_time <= 0.0 and tr.switch_mode != AnimationNodeStateMachineTransition.SWITCH_MODE_AT_END:
+			_add("tree_snap", GVFinding.WARN, "%s%s -> %s cuts with no cross-fade (xfade_time 0)" % [prefix, from, to])
+	var seen: Dictionary[String, bool] = {"Start": true}
+	var queue: PackedStringArray = ["Start"]
+	while not queue.is_empty():
+		var s: String = queue[0]
+		queue.remove_at(0)
+		for to: String in edges.get(s, PackedStringArray()):
+			if not seen.has(to):
+				seen[to] = true
+				queue.append(to)
+	for s: String in states:
+		if s == "Start" or s == "End":
+			continue
+		if not seen.has(s):
+			_add("tree_unreachable", GVFinding.FAIL, "state %s%s can't be reached from Start" % [prefix, s])
+		elif not edges.has(s) and sm.get_state_machine_type() != AnimationNodeStateMachine.STATE_MACHINE_TYPE_NESTED:
+			_add("tree_dead_end", GVFinding.WARN, "state %s%s has no way out" % [prefix, s])
+		var node: AnimationNode = sm.get_node(s)
+		if node is AnimationNodeAnimation and _player != null:
+			var clip: String = str((node as AnimationNodeAnimation).animation)
+			if not _player.has_animation(clip):
+				_add("tree_clip", GVFinding.FAIL, "state %s%s plays '%s', which the AnimationPlayer doesn't have" % [prefix, s, clip])
+		elif node is AnimationNodeStateMachine:
+			_check_machine(node as AnimationNodeStateMachine, prefix + s + "/")
+
+
+## The rig at rest: required bones, standing height, facing and scale.
+func check_rig() -> void:
+	var rig: Dictionary = config.get("rig", {}) as Dictionary
+	if rig.is_empty():
+		return
+	var missing: PackedStringArray = []
+	for b: Variant in rig.get("bones", []) as Array:
+		if _skeleton.find_bone(str(b)) < 0:
+			missing.append(str(b))
+	if not missing.is_empty():
+		_add("rig", GVFinding.FAIL, "missing bones: %s (retargeted with a different bone map?)" % ", ".join(missing))
+	var to_world: Transform3D = _skeleton.global_transform
+	var top: float = -INF
+	var bottom: float = INF
+	for i: int in _skeleton.get_bone_count():
+		var y: float = (to_world * _skeleton.get_bone_global_rest(i)).origin.y
+		top = maxf(top, y)
+		bottom = minf(bottom, y)
+	for foot: Variant in config.get("feet", []) as Array:
+		var spec: Dictionary = foot as Dictionary
+		var idx: int = _skeleton.find_bone(str(spec.get("bone", "")))
+		if idx >= 0:
+			bottom = minf(bottom, (to_world * _skeleton.get_bone_global_rest(idx)).origin.y - float(spec.get("sole", 0.0)))
+	var height: float = top - bottom
+	if rig.has("height"):
+		var range_h: Array = rig["height"] as Array
+		if height < float(range_h[0]) or height > float(range_h[1]):
+			_add("rig", GVFinding.FAIL, "stands %.2f m tall at rest (expected %s-%s m): wrong import scale?" % [height, range_h[0], range_h[1]])
+	var s: Vector3 = _skeleton.global_transform.basis.get_scale()
+	if not s.is_equal_approx(Vector3.ONE):
+		_add("rig", GVFinding.NOTE, "the skeleton is scaled %s: clips made for scale 1 move %s times as far" % [GVProbe.vec_text(s), snappedf(s.y, 0.01)])
+	var left: int = _skeleton.find_bone(str(rig.get("left", "")))
+	var right: int = _skeleton.find_bone(str(rig.get("right", "")))
+	if left >= 0 and right >= 0:
+		var side: Vector3 = (to_world * _skeleton.get_bone_global_rest(left)).origin - (to_world * _skeleton.get_bone_global_rest(right)).origin
+		var fwd: Vector3 = _forward()
+		var expected_left: Vector3 = Vector3.UP.cross(fwd)
+		if side.dot(expected_left) < 0.0:
+			_add("rig", GVFinding.FAIL, "faces the wrong way: its left side is on the right for forward %s (rotate 180° on import)" % str(config.get("forward", "+z")))
+
+
+## Short text lines: one per clip with its frame count and worst problem.
+func lines() -> PackedStringArray:
+	var out: PackedStringArray = []
+	for row: Dictionary in clips_seen:
+		var worst: Dictionary = row["worst"] as Dictionary
+		out.append("%-22s %4d frames  %s" % [row["clip"], row["frames"], ("worst: %s%s" % [worst["check"], (" @ %.2f s" % worst["t"]) if float(worst["t"]) >= 0.0 else ""]) if not worst.is_empty() else "ok"])
+	return out

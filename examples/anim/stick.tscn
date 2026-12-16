@@ -1,0 +1,275 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/anim/stick.gd" id="script"]
+
+[sub_resource type="BoxMesh" id="gun_mesh"]
+size = Vector3(0.06, 0.12, 0.4)
+
+[sub_resource type="Animation" id="anim_idle"]
+resource_name = "idle"
+length = 1
+loop_mode = 1
+tracks/0/type = "position_3d"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Skeleton3D:Hips")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = PackedFloat32Array(0, 1, 0, 1, 0, 1, 1, 0, 1, 0)
+
+[sub_resource type="Animation" id="anim_walk"]
+resource_name = "walk"
+length = 1
+loop_mode = 1
+tracks/0/type = "position_3d"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Skeleton3D:LeftFoot")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = PackedFloat32Array(0, 1, 0, -0.45, 0.25, 0, 1, 0, -0.45, 0.25, 0.5, 1, 0, -0.45, -0.25, 0.75, 1, 0, -0.35, 0, 0.95, 1, 0, -0.42, 0.25, 1, 1, 0, -0.45, 0.25)
+tracks/1/type = "position_3d"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Skeleton3D:RightFoot")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = PackedFloat32Array(0, 1, 0, -0.45, -0.25, 0.25, 1, 0, -0.35, 0, 0.45, 1, 0, -0.42, 0.25, 0.5, 1, 0, -0.45, 0.25, 0.5, 1, 0, -0.45, 0.25, 1, 1, 0, -0.45, -0.25)
+tracks/2/type = "method"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath(".")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {"times": PackedFloat32Array(0, 0.5), "transitions": PackedFloat32Array(1, 1), "values": [{"args": [], "method": &"footstep"}, {"args": [], "method": &"footstep"}]}
+
+[sub_resource type="Animation" id="anim_walk_sink"]
+resource_name = "walk_sink"
+length = 1
+loop_mode = 1
+tracks/0/type = "position_3d"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Skeleton3D:LeftFoot")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = PackedFloat32Array(0, 1, 0, -0.45, 0, 0.5, 1, 0, -0.53, 0, 1, 1, 0, -0.45, 0)
+tracks/1/type = "method"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {"times": PackedFloat32Array(0.3), "transitions": PackedFloat32Array(1), "values": [{"args": [], "method": &"footstep"}]}
+
+[sub_resource type="Animation" id="anim_slide"]
+resource_name = "slide"
+length = 1
+loop_mode = 1
+tracks/0/type = "position_3d"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Skeleton3D:LeftFoot")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = PackedFloat32Array(0, 1, 0, -0.45, 0, 0.5, 1, 0.3, -0.45, 0, 1, 1, 0, -0.45, 0)
+
+[sub_resource type="Animation" id="anim_hover"]
+resource_name = "hover"
+length = 1
+loop_mode = 1
+tracks/0/type = "position_3d"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Skeleton3D:Hips")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = PackedFloat32Array(0, 1, 0, 1.3, 0, 1, 1, 0, 1.3, 0)
+
+[sub_resource type="Animation" id="anim_pop"]
+resource_name = "pop"
+length = 1
+loop_mode = 1
+tracks/0/type = "rotation_3d"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Skeleton3D:Spine")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = PackedFloat32Array(0, 1, 0, 0, 0, 1, 1, 1, 0, 0.25882, 0, 0.96593)
+tracks/1/type = "rotation_3d"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Skeleton3D:Head")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = PackedFloat32Array(0, 1, 0, 0, 0, 1, 0.49, 1, 0, 0, 0, 1, 0.5, 1, 0, 0.70711, 0, 0.70711, 1, 1, 0, 0.70711, 0, 0.70711)
+
+[sub_resource type="Animation" id="anim_aim_through_body"]
+resource_name = "aim_through_body"
+length = 1
+loop_mode = 0
+tracks/0/type = "rotation_3d"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Skeleton3D:RightArm")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = PackedFloat32Array(0, 1, 0, 0, 0, 1, 1, 1, 0, 0.70711, 0, 0.70711)
+tracks/1/type = "rotation_3d"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Skeleton3D:RightForeArm")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = PackedFloat32Array(0, 1, 0, 0, 0, 1, 1, 1, 0, 0.70711, 0, 0.70711)
+
+[sub_resource type="AnimationLibrary" id="lib"]
+_data = {&"idle": SubResource("anim_idle"), &"walk": SubResource("anim_walk"), &"walk_sink": SubResource("anim_walk_sink"), &"slide": SubResource("anim_slide"), &"hover": SubResource("anim_hover"), &"pop": SubResource("anim_pop"), &"aim_through_body": SubResource("anim_aim_through_body")}
+
+[sub_resource type="AnimationNodeAnimation" id="n_idle"]
+animation = &"idle"
+
+[sub_resource type="AnimationNodeAnimation" id="n_walk"]
+animation = &"walk"
+
+[sub_resource type="AnimationNodeAnimation" id="n_aim"]
+animation = &"aim_through_body"
+
+[sub_resource type="AnimationNodeAnimation" id="n_orphan"]
+animation = &"hover"
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="t0"]
+xfade_time = 0
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="t1"]
+xfade_time = 0.2
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="t2"]
+xfade_time = 0
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="t3"]
+xfade_time = 0.15
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="t4"]
+xfade_time = 0.15
+
+[sub_resource type="AnimationNodeStateMachine" id="sm"]
+states/idle/node = SubResource("n_idle")
+states/idle/position = Vector2(200, 100)
+states/walk/node = SubResource("n_walk")
+states/walk/position = Vector2(350, 100)
+states/aim/node = SubResource("n_aim")
+states/aim/position = Vector2(500, 100)
+states/orphan/node = SubResource("n_orphan")
+states/orphan/position = Vector2(650, 100)
+transitions = ["Start", "idle", SubResource("t0"), "idle", "walk", SubResource("t1"), "walk", "idle", SubResource("t2"), "idle", "aim", SubResource("t3"), "aim", "idle", SubResource("t4")]
+
+[node name="Stick" type="Node3D"]
+script = ExtResource("script")
+
+[node name="Skeleton3D" type="Skeleton3D" parent="."]
+bones/0/name = "Hips"
+bones/0/parent = -1
+bones/0/rest = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+bones/0/enabled = true
+bones/0/position = Vector3(0, 1, 0)
+bones/0/rotation = Quaternion(0, 0, 0, 1)
+bones/0/scale = Vector3(1, 1, 1)
+bones/1/name = "Spine"
+bones/1/parent = 0
+bones/1/rest = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0)
+bones/1/enabled = true
+bones/1/position = Vector3(0, 0.3, 0)
+bones/1/rotation = Quaternion(0, 0, 0, 1)
+bones/1/scale = Vector3(1, 1, 1)
+bones/2/name = "Head"
+bones/2/parent = 1
+bones/2/rest = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0)
+bones/2/enabled = true
+bones/2/position = Vector3(0, 0.3, 0)
+bones/2/rotation = Quaternion(0, 0, 0, 1)
+bones/2/scale = Vector3(1, 1, 1)
+bones/3/name = "LeftUpLeg"
+bones/3/parent = 0
+bones/3/rest = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, -0.05, 0)
+bones/3/enabled = true
+bones/3/position = Vector3(0.1, -0.05, 0)
+bones/3/rotation = Quaternion(0, 0, 0, 1)
+bones/3/scale = Vector3(1, 1, 1)
+bones/4/name = "LeftLeg"
+bones/4/parent = 3
+bones/4/rest = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.45, 0)
+bones/4/enabled = true
+bones/4/position = Vector3(0, -0.45, 0)
+bones/4/rotation = Quaternion(0, 0, 0, 1)
+bones/4/scale = Vector3(1, 1, 1)
+bones/5/name = "LeftFoot"
+bones/5/parent = 4
+bones/5/rest = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.45, 0)
+bones/5/enabled = true
+bones/5/position = Vector3(0, -0.45, 0)
+bones/5/rotation = Quaternion(0, 0, 0, 1)
+bones/5/scale = Vector3(1, 1, 1)
+bones/6/name = "RightUpLeg"
+bones/6/parent = 0
+bones/6/rest = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1, -0.05, 0)
+bones/6/enabled = true
+bones/6/position = Vector3(-0.1, -0.05, 0)
+bones/6/rotation = Quaternion(0, 0, 0, 1)
+bones/6/scale = Vector3(1, 1, 1)
+bones/7/name = "RightLeg"
+bones/7/parent = 6
+bones/7/rest = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.45, 0)
+bones/7/enabled = true
+bones/7/position = Vector3(0, -0.45, 0)
+bones/7/rotation = Quaternion(0, 0, 0, 1)
+bones/7/scale = Vector3(1, 1, 1)
+bones/8/name = "RightFoot"
+bones/8/parent = 7
+bones/8/rest = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.45, 0)
+bones/8/enabled = true
+bones/8/position = Vector3(0, -0.45, 0)
+bones/8/rotation = Quaternion(0, 0, 0, 1)
+bones/8/scale = Vector3(1, 1, 1)
+bones/9/name = "RightArm"
+bones/9/parent = 1
+bones/9/rest = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.2, 0.25, 0)
+bones/9/enabled = true
+bones/9/position = Vector3(-0.2, 0.25, 0)
+bones/9/rotation = Quaternion(0, 0, 0, 1)
+bones/9/scale = Vector3(1, 1, 1)
+bones/10/name = "RightForeArm"
+bones/10/parent = 9
+bones/10/rest = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.25, 0, 0)
+bones/10/enabled = true
+bones/10/position = Vector3(-0.25, 0, 0)
+bones/10/rotation = Quaternion(0, 0, 0, 1)
+bones/10/scale = Vector3(1, 1, 1)
+bones/11/name = "RightHand"
+bones/11/parent = 10
+bones/11/rest = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.25, 0, 0)
+bones/11/enabled = true
+bones/11/position = Vector3(-0.25, 0, 0)
+bones/11/rotation = Quaternion(0, 0, 0, 1)
+bones/11/scale = Vector3(1, 1, 1)
+
+[node name="HandAttachment" type="BoneAttachment3D" parent="Skeleton3D"]
+bone_name = "RightHand"
+bone_idx = 11
+
+[node name="Gun" type="Node3D" parent="Skeleton3D/HandAttachment"]
+
+[node name="Mesh" type="MeshInstance3D" parent="Skeleton3D/HandAttachment/Gun"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.15)
+mesh = SubResource("gun_mesh")
+
+[node name="Grip" type="Marker3D" parent="Skeleton3D/HandAttachment/Gun"]
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {&"": SubResource("lib")}
+
+[node name="AnimationTree" type="AnimationTree" parent="."]
+active = false
+tree_root = SubResource("sm")
+anim_player = NodePath("../AnimationPlayer")

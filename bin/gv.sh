@@ -13,6 +13,9 @@
 #   scenarios              run scenario scenes with retry, record history (+ --dir, --repeat, --jobs)
 #   flaky                  flakiness report from the scenario history     (+ --history, --only)
 #   soak CONFIG            long run: leaks, orphans, late hitches         (+ --seconds, --out)
+#   anim CONFIG            animation check: held items, feet, loops, pops, tree, rig (+ --only)
+#                          (GV_WINDOWED=1 and --sheets: render sheets of each bad clip's worst frame)
+#   sheet CONFIG           render sheets: front/side/top with bounds and points (opens a window)
 #   check                  import + load + test: the full self-check
 #   install PROJECT_DIR    copy the addon, this wrapper (as tools/gv.sh) and the skills
 #                          (.claude/skills/gv-*) into a Godot project
@@ -20,6 +23,7 @@
 # Environment:
 #   GODOT       Godot console executable (default: the 4.7.2 console build under C:/Tools/Godot)
 #   GV_TIMEOUT  seconds before a run is stopped (default 600)
+#   GV_WINDOWED set to 1 to run with a window (needed for images: sheets, screenshots)
 # The addon must be at res://addons/godot_verify in the project.
 set -uo pipefail
 
@@ -71,12 +75,23 @@ fi
 
 # Runs Godot headless with a timeout; drops the engine banner line.
 godot() {
-	timeout "$TIMEOUT" "$GODOT" --headless --path "$PROJECT" "$@" 2>&1 | grep -v "^Godot Engine v"
+	local mode=(--headless)
+	[ -n "${GV_WINDOWED:-}" ] && mode=()
+	timeout "$TIMEOUT" "$GODOT" "${mode[@]}" --path "$PROJECT" "$@" 2>&1 | grep -v "^Godot Engine v"
 	local status=${PIPESTATUS[0]}
 	if [ "$status" -eq 124 ]; then
 		echo "STOPPED: no result after ${TIMEOUT}s (GV_TIMEOUT)" >&2
 	fi
 	return "$status"
+}
+
+# need_config NAME ARGS...: stops with a usage line when the first argument (the config) is missing.
+need_config() {
+	local name="$1"; shift
+	if [ $# -lt 1 ]; then
+		echo "usage: bin/gv.sh $name CONFIG [options]" >&2
+		exit 2
+	fi
 }
 
 do_import() {
@@ -131,6 +146,8 @@ case "$command" in
 		config="$1"; shift
 		godot "$ADDON/soak/soak_probe.tscn" -- --config "$config" "$@"
 		;;
+	anim) need_config anim "$@"; config="$1"; shift; godot "$ADDON/anim/anim_check.tscn" -- --config "$config" "$@" ;;
+	sheet) need_config sheet "$@"; config="$1"; shift; GV_WINDOWED=1 godot "$ADDON/sheet/sheet.tscn" -- --config "$config" "$@" ;;
 	check)
 		do_import || exit 1
 		echo "== Load everything =="
@@ -139,7 +156,7 @@ case "$command" in
 		godot "$ADDON/load_check/run_tests.tscn"
 		;;
 	*)
-		sed -n '2,26p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+		sed -n '2,/^set -uo/p' "${BASH_SOURCE[0]}" | grep '^#' | sed 's/^# \{0,1\}//'
 		exit 2
 		;;
 esac
