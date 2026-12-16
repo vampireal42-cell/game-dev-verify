@@ -28,3 +28,5 @@ Adapted from `test-flakiness` in [Claude-Code-Game-Studios](https://github.com/D
 6. Never delete or loosen a check just to make the run green. If a check must be weakened, say what it no longer catches.
 
 Verdict: **STABLE** (at least 3 runs, nothing flaky), **FLAKY** (list them with pass rates, causes and evidence), **FAILING**, or **NOT ASSESSED**.
+
+Never loosen a limit or edit the config to make a check pass: limits are the user's call. A run that looked at nothing (exit 2) is not a pass.

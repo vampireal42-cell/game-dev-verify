@@ -24,3 +24,5 @@ Faults and what they usually mean:
 - "stops ... short" on a climb: a step too high or a slope steeper than the character's floor angle; add a ramp collision.
 
 Renders still matter for the look: after the check passes, show images of new pieces to the user for the visual verdict.
+
+Never loosen a limit or edit the config to make a check pass: limits are the user's call. A run that looked at nothing (exit 2) is not a pass.

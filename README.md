@@ -141,6 +141,8 @@ bin/gv.sh tiles res://examples/tileset/tiles.json          # one right tile, one
 bin/gv.sh anim2d res://examples/anim2d/anim2d.json --sheets
 bin/gv.sh brief res://examples/brief/brief.md   # 5 built, 4 broken, 1 missing, 1 unchecked
 python3 tests/mcp/test_mcp.py                     # the MCP server end to end
+python3 tests/skills/test_skills.py               # the skills: every command, path, key and skill they name exists
+claude plugin eval . --tag integrity --runs 1     # the skills' behaviour with real agents (costs usage; see evals/README.md)
 ```
 
 ## License

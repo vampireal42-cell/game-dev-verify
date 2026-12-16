@@ -15,3 +15,5 @@ Adapted from `soak-test` in [Claude-Code-Game-Studios](https://github.com/Donchi
 5. Headless can't see GPU memory, the HUD, sound, or how a long session feels. Give the user a short checklist for the next long playtest: frame rate at the start and the end, audio dropouts, anything that only breaks late.
 
 Verdict, as the probe gives it: **PASS** (at least `min_seconds` on a quiet machine, flat orphans, no steady climb), **PASS WITH CONCERNS**, **FAIL**, or **NOT ASSESSED** (shorter run). A short run is never a PASS, and a soak nobody ran isn't a result.
+
+Never loosen a limit or edit the config to make a check pass: limits are the user's call. A run that looked at nothing (exit 2) is not a pass.

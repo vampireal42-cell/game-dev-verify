@@ -273,3 +273,9 @@ clip whose arms can't reach a two-handed hold is reported, not re-animated.
 
 Not in this pass: LOD counting (not exposed to scripts), and design-doc contradiction checks, which stay a
 human or skill job.
+
+## Briefs and skill tests (done)
+
+- `gv.sh brief FILE.md`: grades a design brief's tagged lines built / broken / missing / unchecked from the checks; skill `gv-brief`.
+- `tests/skills/test_skills.py` (in `gv.sh check`): the skills' text against the repo. It found 7 skills with no "don't loosen limits" rule on its first run.
+- `evals/`: 5 behaviour cases (routing, integrity) for `claude plugin eval`; not run in CI (they cost usage).

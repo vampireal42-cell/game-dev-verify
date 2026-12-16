@@ -24,3 +24,5 @@ Rules:
 - Engine errors on any peer fail the run. Don't hide them; find where they come from.
 - If a step fails only sometimes, rerun it alone 3 times before calling it flaky, and report the counts.
 - Keep it short: a few seconds per run. Long play sessions belong in a separate soak test.
+
+Never loosen a limit or edit the config to make a check pass: limits are the user's call. A run that looked at nothing (exit 2) is not a pass.

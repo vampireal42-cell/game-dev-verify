@@ -11,3 +11,5 @@ description: Keep a Godot project's map and wiring honest with godot-verify. Reg
 3. **Ownership** (projects split into owners or lanes): `tools/gv.sh health verify/health.json --changed main --owner <name>` fails on files changed outside that owner's folders. Run it before handing work back.
 4. **Data:** `tools/gv.sh data verify/data.json` checks required fields, ranges, allowed values, existing paths and unique ids. It also prints every value side by side, so read the balance table for outliers: a value ten times its neighbours is worth asking about even when it's in range. Compare the values with the design doc yourself; the tool can't read intent.
 5. Report what was looked at (the "Looked at" lines) and each finding with its file. Don't widen ranges or add `entry` globs just to silence findings; that's the user's call.
+
+Never loosen a limit or edit the config to make a check pass: limits are the user's call. A run that looked at nothing (exit 2) is not a pass.

@@ -12,3 +12,5 @@ description: Audit a Godot project's sound with godot-verify (loudness in LUFS a
    - `sound_range`: how far a 3D sound carries at `audible_db`. "Any distance" means no max_distance; set one.
 4. Fired on cue: add a cue (scene, method to call, sound globs expected) to the config, or in a scenario add a `GVAudioSpy` node, trigger the event, then check `spy.starts("*door*", since)`. Use this for "a footstep per foot that lands", "the alarm sounds when the laser is crossed".
 5. Headless can't judge how a sound *feels* in the mix. After fixes, list the sounds for the user to listen to.
+
+Never loosen a limit or edit the config to make a check pass: limits are the user's call. A run that looked at nothing (exit 2) is not a pass.

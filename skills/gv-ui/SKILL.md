@@ -14,3 +14,5 @@ description: Check Godot UI screens with godot-verify at several window sizes (1
 4. Screens whose content appears in code at runtime (lists filled from data) need that data. Run the screen from a small scenario that fills it, or say the check couldn't see those controls.
 5. Over a 3D view the contrast can't be judged headless. Take a screenshot with eyes (`gv-eyes`) and let the user judge.
 6. Report findings per screen and size; never raise `overlap_share` or lower the minimums to pass.
+
+Never loosen a limit or edit the config to make a check pass: limits are the user's call. A run that looked at nothing (exit 2) is not a pass.
