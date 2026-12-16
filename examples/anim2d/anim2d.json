@@ -1,0 +1,11 @@
+{
+  "scene": "res://examples/anim2d/walker.tscn",
+  "player": "AnimationPlayer",
+  "skeleton": "Rig",
+  "fps": 30,
+  "floor_y": 0,
+  "feet": ["LeftFoot", "RightFoot"],
+  "airborne": [],
+  "held": [{"item": "Rig/Hip/Chest/RightHand/Cup", "grip": "Grip", "hand": "RightHand", "max_gap": 3}],
+  "limits": {"sink": 2, "float": 4, "pop_deg": 30, "loop_px": 2, "loop_deg": 5, "baseline_px": 1}
+}
