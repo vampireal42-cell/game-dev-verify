@@ -37,6 +37,7 @@ func test_skeleton_clips() -> void:
 	assert_any_contains(t, "pop \"snap\": Chest turns 90° in one frame")
 	assert_any_contains(t, "loop \"snap\" loops but its end doesn't meet its start: Chest 90°")
 	assert_none_contains(t, "\"stand\"")
+	assert_none_contains(t, "foot_float \"snap\"", "snap doesn't key the hip: it stands at rest, not where hover left it")
 	assert_none_contains(t, "held_grip", "the cup's grip sits on the hand")
 
 

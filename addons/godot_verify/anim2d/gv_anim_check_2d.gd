@@ -154,6 +154,9 @@ func check_clips(root: Node) -> void:
 			continue
 		clips_seen += 1
 		var anim: Animation = player.get_animation(clip)
+		# A clip that doesn't key a bone must not inherit the last clip's pose.
+		for b: Bone2D in bones:
+			b.apply_rest()
 		player.play(clip)
 		var steps: int = maxi(1, ceili(anim.length * fps))
 		var looping: bool = anim.loop_mode != Animation.LOOP_NONE

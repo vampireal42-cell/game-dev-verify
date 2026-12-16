@@ -124,3 +124,10 @@ end. *(Project map.)*
 every frame, so 4 peers sent ~600 kbps and tripped a 400 kbps budget. The budget was right to fire.
 Set budgets from what the game should send, and treat the first number you measure as a finding,
 not a baseline. *(Co-op smoke bandwidth.)*
+
+## 28. A clip inherits the last clip's pose for every bone it doesn't key
+
+Sampling clips one after another, a clip that only turns the chest kept the hip where the previous
+clip ("hover") had left it, and was reported as floating. In the game the same thing happens when an
+AnimationPlayer switches clips without a RESET track. The 2D animation check now puts every bone back
+at rest before each clip, so each clip is judged on its own.
