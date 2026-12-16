@@ -149,3 +149,30 @@ allows; every way it can look wrong needs a term.
 `Transform3D(a, b, c, ...)` in a scene file is the basis rows, then the origin. Writing columns gives the
 transposed rotation, which can look almost plausible. Tools that write transforms format them in one
 place and a test reads them back with `str_to_var`.
+
+## 32. On a real body, tubes overlap wherever flesh squashes
+
+The limb check was clean on a stick figure and failed all 20 clips of a real 58-bone Mixamo character:
+a knee folding into a thick hip, a forearm resting on a round belly. Capsules don't deform; bodies do.
+The fix is a baseline: clips the user has looked at and accepted set how much each bone pair may
+overlap, and other clips are judged against them (11 flagged instead of 20, and a frame checked by eye
+showed a hand really sinking into the belly). Thickness is measured from the skinned mesh, not
+guessed, and a lower quantile (the limb's core) leaves room at joints.
+
+## 33. Auto-rigged meshes leave bones with no vertices
+
+On an auto-rigged character no vertex followed the upper chest or the neck most, so measured radii
+had holes exactly where a rifle stock rests. Such bones now take their neighbours' thickness.
+
+## 34. A packed array in a Dictionary is a copy (again)
+
+Lesson 26, a second time: the radius measurement appended to `PackedFloat32Array`s stored in a
+Dictionary and measured nothing. Use a plain Array when collecting values per key.
+
+## 35. "Fits alone" and "fits together" are different answers
+
+On the Mixamo rifle clips the solver's shared placement left the foregrip 20-30 cm from the left hand.
+Fitting each clip alone showed two separate facts: the clips want placements up to 29° apart, and even
+alone the left hand stays 13-16 cm off (the same 8-14 cm a hand-built placement in a real game had
+measured before adding left-hand IK). The first is the attachment's problem, the second the clip's.
+The fit now reports both, so the fix goes to the right place.

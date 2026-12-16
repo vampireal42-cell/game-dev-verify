@@ -107,3 +107,92 @@ func test_transform_text_and_write() -> void:
 	assert_true(saved.contains('[node name="Rifle" type="Node3D" parent="Skeleton3D/HandAttachment"]\ntransform = ' + text), "replaced in place")
 	assert_eq(saved.count("transform = Transform3D("), FileAccess.get_file_as_string("res://examples/fit/holder.tscn").count("transform = Transform3D("))
 	assert_true(str(GripFit.call("write_transform", copy, "Skeleton3D/Nope", text)).begins_with("no [node]"))
+
+
+## A skeleton of two bones with a tube of skin radius 0.1 around the first, built in code.
+func _skinned_tube() -> Skeleton3D:
+	var sk := Skeleton3D.new()
+	sk.add_bone("Root")
+	sk.add_bone("Tip")
+	sk.set_bone_parent(1, 0)
+	sk.set_bone_rest(1, Transform3D(Basis.IDENTITY, Vector3(0, 1, 0)))
+	sk.reset_bone_poses()
+	var verts := PackedVector3Array()
+	var bones := PackedInt32Array()
+	var weights := PackedFloat32Array()
+	for ring: int in 11:
+		for k: int in 12:
+			var a: float = TAU * k / 12.0
+			verts.append(Vector3(cos(a) * 0.1, ring * 0.1, sin(a) * 0.1))
+			bones.append_array([0, 1, 0, 0])
+			weights.append_array([0.9, 0.1, 0.0, 0.0])
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_BONES] = bones
+	arrays[Mesh.ARRAY_WEIGHTS] = weights
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_POINTS, arrays)
+	var skin := Skin.new()
+	skin.add_named_bind("Root", Transform3D.IDENTITY)
+	skin.add_named_bind("Tip", Transform3D(Basis.IDENTITY, Vector3(0, -1, 0)))
+	var holder := Node3D.new()
+	stage.add_child(holder)
+	holder.add_child(sk)
+	sk.owner = holder
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.skin = skin
+	sk.add_child(mi)
+	mi.owner = holder
+	mi.skeleton = NodePath("..")
+	return sk
+
+
+func test_radii_from_the_mesh() -> void:
+	var sk: Skeleton3D = _skinned_tube()
+	var r: Dictionary = GVAnimCheck.measure_radii(sk)
+	assert_almost(float(r["Root"]), 0.1, 0.002, "the tube's radius")
+	assert_almost(float(r["Tip"]), 0.1, 0.002, "a bone no vertex follows takes its neighbours'")
+	var scaled: Dictionary = GVAnimCheck.radii_for({"radii": "auto", "radius_scale": 0.5}, sk)
+	assert_almost(float(scaled["Root"]), 0.05, 0.002)
+	assert_eq(GVAnimCheck.radii_for({"radii": {"Root": 0.2}}, sk), {"Root": 0.2})
+
+
+func test_palm_point() -> void:
+	var sk: Skeleton3D = _skinned_tube()
+	var poses: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D(Basis.IDENTITY, Vector3(0, 1, 0))]
+	assert_eq(GVAnimCheck.palm_point(sk, poses, 0, {}), Vector3.ZERO)
+	assert_almost(GVAnimCheck.palm_point(sk, poses, 0, {"toward": "Tip", "fraction": 0.6}).y, 0.6, 0.0001)
+
+
+func test_baseline_clips_set_the_allowance() -> void:
+	var checker := GVAnimCheck.new(_spec({"limb_clip": {"min_segment": 0.05, "skip_hops": 1, "baseline_clips": ["arm_through_chest"]}}), stage)
+	await checker.check(_root())
+	var limbs: PackedStringArray = _texts(checker.findings, "limb_clip")
+	assert_none_contains(limbs, "arm_through_chest", "an accepted clip is the reference, not a finding")
+	assert_any_contains(limbs, "legs_cross @", "other clips are still judged")
+	assert_eq(checker.clip_names()[0], "arm_through_chest", "baseline clips are sampled first")
+
+
+func test_glob_bone_names() -> void:
+	var spec: Dictionary = _spec({"clips": ["hold"]})
+	((spec["held"] as Array)[0] as Dictionary)["ignore_bones"] = ["*Hand", "*ForeArm"]
+	var checker := GVAnimCheck.new(spec, stage)
+	await checker.check(_root())
+	assert_any_contains(_texts(checker.findings, "held_through_body"), "Rifle goes", "globs still leave the chest checked")
+
+
+func test_fit_each_clip() -> void:
+	var spec: Dictionary = _spec()
+	var held: Dictionary = ((spec["held"] as Array)[0] as Dictionary).duplicate(true)
+	held["fit"] = {"clips": ["hold", "idle"], "max_evals_per_clip": 400}
+	held["support_clips"] = ["hold"]
+	var fitter := GVGripFit.new(spec, held, stage)
+	var res: Dictionary = await fitter.fit(_root())
+	var each: Array = res["per_clip"] as Array
+	assert_eq(each.size(), 2)
+	for row: Variant in each:
+		var r: Dictionary = row as Dictionary
+		if r["clip"] == "hold":
+			assert_true(float((r["alone"] as Dictionary)["support"]) < 0.03, "hold fits on its own: %s" % r["alone"])

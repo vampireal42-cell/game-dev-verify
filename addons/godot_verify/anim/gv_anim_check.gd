@@ -17,9 +17,19 @@ extends RefCounted
 ##             "barrel": "+z", "aim_clips": ["aim*"], "max_aim_deg": 10,  item axis that should point forward
 ##             "up": "+y", "max_roll_deg": 20,     item axis that should point up while aiming (not on its side)
 ##             "fit": {...}}]                     options for the grip-fit solver (see GVGripFit)
-##   "limb_clip": {"min_segment": 0.05, "skip_hops": 1, "skip_pairs": [["LeftHand", "Spine"]], "bones": ["*"]}
+##   "limb_clip": {"min_segment": 0.05, "skip_hops": 1, "skip_pairs": [["LeftHand", "Spine"]], "bones": ["*"],
+##                 "baseline_clips": ["Idle", "Walk"]}
 ##                                   limbs through the body: capsules along bones, measured beyond the rest pose
+##                                   and beyond the most each pair overlaps in the baseline clips (clips the
+##                                   user has looked at and accepted: flesh squashes at joints, tubes don't)
 ##   "body_radius": 0.07, "radii": {"Spine": 0.15}  capsules along each bone to its child, for "through the body"
+##   "radii": "auto", "radius_scale": 1.0, "radius_quantile": 0.5   or measure each bone's radius from the
+##                                   skinned mesh (that quantile of the distances of the vertices it moves most
+##                                   from its bone line; lower = the limb's core)
+##   held "palm": {"toward": "RightHandMiddle1", "fraction": 0.6}  the grip point in the hand: part way from
+##                                   the hand bone toward a knuckle bone (default: the hand bone itself);
+##                                   the support hand takes the same "palm" inside "support"
+##   bone names in ignore_bones, skip_pairs and limb_clip.bones may use * and ? (mixamorig_*Hand*)
 ##   "rig": {"bones": ["Hips", ...], "height": [1.4, 2.0], "left": "LeftFoot", "right": "RightFoot"}
 ##   "runtime": {"seconds": 3}                       also sample the scene running on its own (code animation)
 ##   "limits": {"contact": 0.02, "sink": 0.02, "float": 0.05, "slide": 0.05, "loop_m": 0.02,
@@ -42,6 +52,8 @@ var _skeleton: Skeleton3D
 var _tree: AnimationTree
 ## Limb capsules: {"bone", "child", "radius"} and the pairs checked against each other: {"a", "b", "rest"}.
 var _segments: Array[Dictionary] = []
+## Capsule radius per bone name, from "radii" (a table or "auto") and "body_radius".
+var radii: Dictionary = {}
 var _pairs: Array[Dictionary] = []
 
 
@@ -88,6 +100,7 @@ func check(root: Node3D) -> Array[GVFinding]:
 	if _skeleton == null:
 		findings.append(GVFinding.new("setup", GVFinding.FAIL, "", "no Skeleton3D found"))
 		return findings
+	radii = radii_for(config, _skeleton)
 	check_rig()
 	if config.has("limb_clip"):
 		build_limbs()
@@ -114,14 +127,23 @@ static func _find(root: Node, path: String, type: String) -> Node:
 	return all[0] if not all.is_empty() else null
 
 
+## Baseline clips (limb_clip.baseline_clips) come first: they set the allowances the others are judged by.
 func clip_names() -> PackedStringArray:
 	var out: PackedStringArray = []
+	var base: Array = (config.get("limb_clip", {}) as Dictionary).get("baseline_clips", []) as Array
 	var want: Array = config.get("clips", ["*"]) as Array
 	var skip: Array = config.get("skip_clips", ["RESET"]) as Array
 	for clip: StringName in _player.get_animation_list():
 		var name: String = str(clip)
 		if _any_match(name, want) and not _any_match(name, skip):
 			out.append(name)
+	if not base.is_empty():
+		var first: PackedStringArray = []
+		var rest: PackedStringArray = []
+		for name: String in out:
+			(first if _any_match(name, base) else rest).append(name)
+		first.append_array(rest)
+		return first
 	return out
 
 
@@ -162,12 +184,12 @@ func _held_sample(spec: Dictionary, bones: Array[Transform3D]) -> Dictionary:
 	var grip_path: String = str(spec.get("grip", ""))
 	var grip: Node3D = item.get_node_or_null(grip_path) as Node3D if not grip_path.is_empty() else item
 	var hand: int = _skeleton.find_bone(str(spec.get("hand", "")))
-	out["gap"] = grip.global_position.distance_to(bones[hand].origin) if grip != null and hand >= 0 else 0.0
+	out["gap"] = grip.global_position.distance_to(palm_point(_skeleton, bones, hand, spec.get("palm", {}) as Dictionary)) if grip != null and hand >= 0 else 0.0
 	var support: Dictionary = spec.get("support", {}) as Dictionary
 	if not support.is_empty():
 		var point := item.get_node_or_null(str(support.get("point", ""))) as Node3D
 		var other: int = _skeleton.find_bone(str(support.get("hand", "")))
-		out["support_gap"] = point.global_position.distance_to(bones[other].origin) if point != null and other >= 0 else INF
+		out["support_gap"] = point.global_position.distance_to(palm_point(_skeleton, bones, other, support.get("palm", {}) as Dictionary)) if point != null and other >= 0 else INF
 	out["barrel"] = item.global_basis * axis(str(spec.get("barrel", "+z")))
 	out["up"] = item.global_basis * axis(str(spec.get("up", "+y")))
 	var points: PackedVector3Array = item_points(item)
@@ -180,12 +202,10 @@ func _held_sample(spec: Dictionary, bones: Array[Transform3D]) -> Dictionary:
 	var bone_hit: String = ""
 	for i: int in _skeleton.get_bone_count():
 		var name: String = _skeleton.get_bone_name(i)
-		if ignore.has(name):
+		if _any_match(name, ignore):
 			continue
 		for child: int in _skeleton.get_bone_children(i):
-			if ignore.has(_skeleton.get_bone_name(child)) and ignore.has(name):
-				continue
-			var radius: float = float((config.get("radii", {}) as Dictionary).get(name, config.get("body_radius", 0.07)))
+			var radius: float = float(radii.get(name, config.get("body_radius", 0.07)))
 			var a: Vector3 = bones[i].origin
 			var b: Vector3 = bones[child].origin
 			for p: Vector3 in points:
@@ -207,6 +227,102 @@ static func roll_deg(barrel: Vector3, up: Vector3) -> float:
 	if want.length() < 0.001 or have.length() < 0.001:
 		return 0.0
 	return rad_to_deg(want.angle_to(have))
+
+
+## The point a hand holds with: the hand bone, or part way toward a knuckle bone ("palm").
+static func palm_point(skeleton: Skeleton3D, bones: Array[Transform3D], hand: int, palm: Dictionary) -> Vector3:
+	var toward: int = skeleton.find_bone(str(palm.get("toward", ""))) if not palm.is_empty() else -1
+	if toward < 0:
+		return bones[hand].origin
+	return bones[hand].origin.lerp(bones[toward].origin, float(palm.get("fraction", 0.6)))
+
+
+## Radius per bone name: a "radii" table, or "auto" (measured from the skinned meshes), scaled by
+## "radius_scale"; bones with nothing measured get "body_radius".
+static func radii_for(cfg: Dictionary, skeleton: Skeleton3D) -> Dictionary:
+	var raw: Variant = cfg.get("radii", {})
+	var out: Dictionary = measure_radii(skeleton, float(cfg.get("radius_quantile", 0.5))) if str(raw) == "auto" else (raw as Dictionary).duplicate() if raw is Dictionary else {}
+	var scale: float = float(cfg.get("radius_scale", 1.0))
+	for k: Variant in out:
+		out[k] = float(out[k]) * scale
+	return out
+
+
+## For every bone: the median distance from its bone line (to its nearest child) of the vertices it
+## moves most, at the rest pose. A limb is roughly a tube around its bone, so that's its thickness.
+static func measure_radii(skeleton: Skeleton3D, quantile: float = 0.5, max_vertices: int = 30000) -> Dictionary:
+	var rest: Array[Transform3D] = []
+	for i: int in skeleton.get_bone_count():
+		rest.append(skeleton.global_transform * skeleton.get_bone_global_rest(i))
+	var dists: Dictionary = {}  # bone -> Array of float (an Array, not a packed one: those are copied out of a Dictionary)
+	var owner_node: Node = skeleton.owner if skeleton.owner != null else skeleton.get_parent()
+	for found: Node in owner_node.find_children("*", "MeshInstance3D", true, false):
+		var mi := found as MeshInstance3D
+		if mi.mesh == null or mi.skin == null or mi.get_node_or_null(mi.skeleton) != skeleton:
+			continue
+		var bind_bone: PackedInt32Array = []
+		for b: int in mi.skin.get_bind_count():
+			var bb: int = mi.skin.get_bind_bone(b)
+			bind_bone.append(bb if bb >= 0 else skeleton.find_bone(mi.skin.get_bind_name(b)))
+		for s: int in mi.mesh.get_surface_count():
+			var arrays: Array = mi.mesh.surface_get_arrays(s)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+			if arrays[Mesh.ARRAY_BONES] == null or arrays[Mesh.ARRAY_WEIGHTS] == null:
+				continue
+			var vb: PackedInt32Array = arrays[Mesh.ARRAY_BONES] as PackedInt32Array
+			var vw: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS] as PackedFloat32Array
+			var per: int = vb.size() / maxi(verts.size(), 1)
+			var step: int = maxi(1, verts.size() / max_vertices)
+			for v: int in range(0, verts.size(), step):
+				var top: int = 0
+				for k: int in per:
+					if vw[v * per + k] > vw[v * per + top]:
+						top = k
+				var bind: int = vb[v * per + top]
+				if bind < 0 or bind >= bind_bone.size() or bind_bone[bind] < 0:
+					continue
+				var bone: int = bind_bone[bind]
+				var p: Vector3 = rest[bone] * (mi.skin.get_bind_pose(bind) * verts[v])
+				var d: float = INF
+				var kids: PackedInt32Array = skeleton.get_bone_children(bone)
+				if kids.is_empty():
+					d = p.distance_to(rest[bone].origin)
+				for c: int in kids:
+					d = minf(d, p.distance_to(Geometry3D.get_closest_point_to_segment(p, rest[bone].origin, rest[c].origin)))
+				if not dists.has(bone):
+					dists[bone] = []
+				(dists[bone] as Array).append(d)
+	var out: Dictionary = {}
+	for bone: Variant in dists:
+		var list: Array = dists[bone]
+		if list.size() < 8:
+			continue
+		list.sort()
+		out[skeleton.get_bone_name(int(bone))] = snappedf(float(list[clampi(int(list.size() * quantile), 0, list.size() - 1)]), 0.001)
+	if out.is_empty():
+		return out
+	# Auto-rigged bodies often have bones no vertex follows most (an upper chest, a neck): those take
+	# the mean of their parent's and children's radii, so the body has no hollow parts. Root first.
+	for i: int in skeleton.get_bone_count():
+		var name: String = skeleton.get_bone_name(i)
+		if out.has(name):
+			continue
+		var near: Array[float] = []
+		var parent: int = skeleton.get_bone_parent(i)
+		if parent >= 0 and out.has(skeleton.get_bone_name(parent)):
+			near.append(float(out[skeleton.get_bone_name(parent)]))
+		var kids: Array[float] = []
+		for c: int in skeleton.get_bone_children(i):
+			if dists.has(c) and (dists[c] as Array).size() >= 8:
+				kids.append(float(out[skeleton.get_bone_name(c)]))
+		if not kids.is_empty():
+			var sum: float = 0.0
+			for k: float in kids:
+				sum += k
+			near.append(sum / kids.size())
+		if not near.is_empty():
+			out[name] = snappedf((near[0] + near[near.size() - 1]) / 2.0, 0.001)
+	return out
 
 
 ## A unit axis from "+x", "-y", "+z"...
@@ -513,7 +629,6 @@ func build_limbs() -> void:
 	var spec: Dictionary = config["limb_clip"] as Dictionary
 	var min_len: float = float(spec.get("min_segment", 0.05))
 	var globs: Array = spec.get("bones", ["*"]) as Array
-	var radii: Dictionary = config.get("radii", {}) as Dictionary
 	var rest: Array[Transform3D] = []
 	for i: int in _skeleton.get_bone_count():
 		# World space, like the samples: imported rigs often sit under a scaled root (0.01 for cm rigs).
@@ -540,7 +655,7 @@ func build_limbs() -> void:
 			var skipped: bool = false
 			for pair: Variant in skip:
 				var pr: Array = pair as Array
-				skipped = skipped or (pr.has(na) and pr.has(nb))
+				skipped = skipped or (_any_match(na, [pr[0]]) and _any_match(nb, [pr[1]])) or (_any_match(na, [pr[1]]) and _any_match(nb, [pr[0]]))
 			if skipped:
 				continue
 			_pairs.append({"a": a, "b": b, "rest": _overlap(sa, sb, rest)})
@@ -574,6 +689,13 @@ static func _overlap(sa: Dictionary, sb: Dictionary, bones: Array[Transform3D]) 
 
 func _check_limbs(clip: String, samples: Array[Dictionary], times: PackedFloat32Array) -> void:
 	if _pairs.is_empty():
+		return
+	if _any_match(clip, (config["limb_clip"] as Dictionary).get("baseline_clips", []) as Array):
+		# An accepted clip: what it overlaps becomes allowed, for the clips checked after it.
+		for s: Dictionary in samples:
+			var bones: Array[Transform3D] = s["bones"] as Array[Transform3D]
+			for pair: Dictionary in _pairs:
+				pair["rest"] = maxf(float(pair["rest"]), _overlap(_segments[int(pair["a"])], _segments[int(pair["b"])], bones))
 		return
 	var worst: Dictionary = {}  # pair index -> [excess, t]
 	for i: int in samples.size():

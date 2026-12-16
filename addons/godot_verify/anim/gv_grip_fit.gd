@@ -79,9 +79,32 @@ func fit(root: Node3D) -> Dictionary:
 	var before: Dictionary = measure(t0)
 	var best: Transform3D = search(t0, int(opts.get("max_evals", 2500)))
 	var after: Dictionary = measure(best)
-	result = {"before": before, "after": after, "hand_space": best, "evals": _evals, "frames": _frames.size()}
+	result = {"before": before, "after": after, "hand_space": best, "evals": _evals, "frames": _frames.size(),
+		"per_clip": each_clip(best, int(opts.get("max_evals_per_clip", 800)))}
 	_apply(best)
 	return result
+
+
+## Each fit clip on its own, starting from the joint answer: if every clip fits alone but not
+## together, the clips hold the item differently and one fixed placement can't suit them all; if a
+## clip doesn't fit even alone, its pose can't (the other hand can't reach, the arm folds in).
+func each_clip(joint: Transform3D, evals: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var all: Array[Dictionary] = _frames
+	var names: PackedStringArray = []
+	for f: Dictionary in all:
+		if not names.has(str(f["clip"])):
+			names.append(str(f["clip"]))
+	if names.size() < 2:
+		return out
+	for clip: String in names:
+		_frames = all.filter(func(f: Dictionary) -> bool: return str(f["clip"]) == clip)
+		var limit: int = _evals + evals
+		var alone: Transform3D = search(joint, limit)
+		out.append({"clip": clip, "alone": measure(alone), "joint": measure(joint), "hand_space": alone,
+			"turn_deg": rad_to_deg(alone.basis.get_rotation_quaternion().angle_to(joint.basis.get_rotation_quaternion()))})
+	_frames = all
+	return out
 
 
 func _hand_world(sk: Skeleton3D) -> Transform3D:
@@ -91,7 +114,9 @@ func _hand_world(sk: Skeleton3D) -> Transform3D:
 ## Hand, body capsules, support hand and facing, at evenly spread frames of the fit clips.
 func _sample(root: Node3D, per_clip: int) -> void:
 	var ignore: Array = spec.get("ignore_bones", [spec.get("hand", "")]) as Array
-	var radii: Dictionary = config.get("radii", {}) as Dictionary
+	var radii: Dictionary = GVAnimCheck.radii_for(config, _skeleton)
+	var palm: Dictionary = spec.get("palm", {}) as Dictionary
+	var support_palm: Dictionary = (spec.get("support", {}) as Dictionary).get("palm", {}) as Dictionary
 	var support_bone: int = _skeleton.find_bone(str((spec.get("support", {}) as Dictionary).get("hand", "")))
 	var forward: Vector3 = (root.global_basis * _facing()).normalized()
 	var mode: int = _player.callback_mode_process
@@ -109,17 +134,21 @@ func _sample(root: Node3D, per_clip: int) -> void:
 			_player.seek(minf(t, anim.length - (0.0005 if loops else 0.0)), true)
 			await host.get_tree().process_frame
 			await host.get_tree().process_frame
-			var bones: Array[Vector3] = []
+			var poses: Array[Transform3D] = []
 			for i: int in _skeleton.get_bone_count():
-				bones.append((_skeleton.global_transform * _skeleton.get_bone_global_pose(i)).origin)
+				poses.append(_skeleton.global_transform * _skeleton.get_bone_global_pose(i))
+			var bones: Array[Vector3] = []
+			for p: Transform3D in poses:
+				bones.append(p.origin)
 			var segs: Array[Array] = []
 			for i: int in _skeleton.get_bone_count():
-				if ignore.has(_skeleton.get_bone_name(i)):
+				if GVAnimCheck._any_match(_skeleton.get_bone_name(i), ignore):
 					continue
 				for child: int in _skeleton.get_bone_children(i):
 					segs.append([bones[i], bones[child], float(radii.get(_skeleton.get_bone_name(i), config.get("body_radius", 0.07))), _skeleton.get_bone_name(i)])
 			_frames.append({"clip": clip, "t": t, "hand": _hand_world(_skeleton), "segs": segs,
-				"support": bones[support_bone] if support_bone >= 0 else Vector3.INF,
+				"support": GVAnimCheck.palm_point(_skeleton, poses, support_bone, support_palm) if support_bone >= 0 else Vector3.INF,
+				"palm": GVAnimCheck.palm_point(_skeleton, poses, _hand, palm),
 				"aim": GVAnimCheck._any_match(clip, spec.get("aim_clips", []) as Array),
 				"hold": GVAnimCheck._any_match(clip, spec.get("support_clips", ["*"]) as Array), "forward": forward})
 	_player.stop()
@@ -135,7 +164,7 @@ func measure(t: Transform3D, pts: PackedVector3Array = PackedVector3Array()) -> 
 	if pts.is_empty():
 		pts = _pts
 	var floor_y: float = float(config.get("floor_y", 0.0))
-	var gap: float = (t * _grip).length()
+	var gap: float = 0.0
 	var depth: float = 0.0
 	var depth_sum: float = 0.0
 	var depth_bone: String = ""
@@ -147,6 +176,7 @@ func measure(t: Transform3D, pts: PackedVector3Array = PackedVector3Array()) -> 
 	var roll: float = 0.0
 	for f: Dictionary in _frames:
 		var w: Transform3D = (f["hand"] as Transform3D) * t
+		gap = maxf(gap, (w * _grip).distance_to(f["palm"] as Vector3))
 		var deepest: float = 0.0
 		var segs: Array[Array] = f["segs"] as Array[Array]
 		for p: Vector3 in pts:
@@ -197,10 +227,11 @@ func starts(t0: Transform3D) -> Array[Transform3D]:
 			mid = f
 			break
 	var along_item: Vector3 = (_fore - _grip).normalized() if _has_fore else _barrel
-	var along_world: Vector3 = ((mid["support"] as Vector3) - (mid["hand"] as Transform3D).origin).normalized() if _has_fore and bool(mid["hold"]) else mid["forward"] as Vector3
+	var along_world: Vector3 = ((mid["support"] as Vector3) - (mid["palm"] as Vector3)).normalized() if _has_fore and bool(mid["hold"]) else mid["forward"] as Vector3
 	var world_basis: Basis = _frame(along_world, Vector3.UP) * _frame(along_item, _up).inverse()
 	var aimed: Basis = (mid["hand"] as Transform3D).basis.inverse() * world_basis
-	out.append(Transform3D(aimed, -(aimed * _grip)))
+	var palm_local: Vector3 = (mid["hand"] as Transform3D).affine_inverse() * (mid["palm"] as Vector3)
+	out.append(Transform3D(aimed, palm_local - aimed * _grip))
 	for x: int in 4:
 		for y: int in 4:
 			for z: int in 4:
@@ -209,7 +240,7 @@ func starts(t0: Transform3D) -> Array[Transform3D]:
 				for o: Transform3D in out.slice(2):
 					dup = dup or o.basis.is_equal_approx(b)
 				if not dup:
-					out.append(Transform3D(b, -(b * _grip)))
+					out.append(Transform3D(b, palm_local - b * _grip))
 	return out
 
 

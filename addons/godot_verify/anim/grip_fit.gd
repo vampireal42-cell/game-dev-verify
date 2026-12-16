@@ -65,6 +65,19 @@ func run_tool() -> Dictionary:
 			if not (hspec.get("aim_clips", []) as Array).is_empty() or fitter._has_fore:
 				lines.append("  on its side      %.1f -> %.1f°" % [b["roll"], a["roll"]])
 			lines.append("  held checks      %d -> %d finding(s)" % [before.size(), after.size()])
+			var verdicts: Dictionary = {}  # clip -> "alone" (fits on its own) | "pose" (doesn't even alone)
+			var sup_max: float = float((hspec.get("support", {}) as Dictionary).get("max_gap", 0.05))
+			var each: Array = res["per_clip"] as Array
+			if not each.is_empty():
+				lines.append("  each clip on its own (placed for that clip only):")
+			for row: Variant in each:
+				var r: Dictionary = row as Dictionary
+				var al: Dictionary = r["alone"]
+				var ok: bool = float(al["grip"]) <= float(hspec.get("max_gap", 0.04)) and float(al["depth"]) <= 0.01 \
+					and (not fitter._has_fore or float(al["support"]) <= sup_max)
+				verdicts[r["clip"]] = "alone" if ok else "pose"
+				lines.append("    %-14s grip %.3f m, body %.3f m, %s, aim %.0f°, %.0f° turned from the shared placement -> %s" % [r["clip"], al["grip"], al["depth"],
+					("foregrip %.3f m" % float(al["support"])) if fitter._has_fore else "one hand", al["aim"], r["turn_deg"], "fits alone" if ok else "doesn't fit even alone"])
 			var local: Transform3D = res["local"]
 			var value: String = GVGripFit.transform_text(local)
 			var deg: Vector3 = local.basis.get_euler() * (180.0 / PI)
@@ -73,14 +86,20 @@ func run_tool() -> Dictionary:
 				findings.append(GVFinding.new("fit", GVFinding.WARN, "animation", "%s is not under a BoneAttachment3D on %s: the value fits this pose only. Attach it to the hand bone and run the fit again." % [name, hspec.get("hand", "")]))
 			for f: GVFinding in after:
 				f.text += " (after the fit)"
-				if f.check == "held_support":
-					f.text += ": the other hand can't reach it from where the clip puts it; the clip's arm pose needs changing"
+				var clip: String = f.text.get_slice(" @ ", 0)
+				if verdicts.get(clip, "") == "alone":
+					f.text += ": this clip fits on its own, so the clips hold it differently and one fixed placement can't suit them all; use a placement per clip group (per_clip in the report json) or hand IK"
+				elif verdicts.get(clip, "") == "pose" or f.check == "held_support":
+					f.text += ": even placed for this clip alone it doesn't fit; the clip's pose is the problem (the other hand can't reach, or the arm folds in), or the item's markers are off"
 				findings.append(f)
 			if args.has("--sheets"):
 				lines.append("  sheets: %s" % await _sheets(root, item, start_local, local, b, name))
 			if args.has("--write"):
 				lines.append("  write: %s" % write_transform(path, item_path, value))
-			data[item_path] = {"scene": path, "before": _plain(b), "after": _plain(a), "transform": value, "attached": res["attached"],
+			var per_clip: Dictionary = {}
+			for row: Variant in res["per_clip"] as Array:
+				per_clip[(row as Dictionary)["clip"]] = {"alone": _plain((row as Dictionary)["alone"] as Dictionary), "transform": GVGripFit.transform_text((row as Dictionary)["hand_space"] as Transform3D)}
+			data[item_path] = {"scene": path, "before": _plain(b), "after": _plain(a), "transform": value, "attached": res["attached"], "per_clip": per_clip,
 				"held_findings_before": before.size(), "held_findings_after": after.size()}
 			root.queue_free()
 	return {"count": count, "findings": findings, "lines": lines, "data": data,
