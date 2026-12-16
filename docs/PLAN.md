@@ -171,3 +171,65 @@ Another reason to choose a different public name.
    perf probes → credits audit → placer.
 4. **Config format.** JSON now (agents and Python read it easily). Godot `.tres` resources would give
    an inspector UI. Could support both later.
+
+## Roadmap after P2: a harness, not only tests (owner's answers, 2026-12-16)
+
+The owner wants every area covered: animation, look and style, asset import, UI, audio, gameplay
+data, netcode and code health. They also want "eyes on a running game", a live editor bridge and
+a project map for agents. 3D first, built so a 2D version can follow. Checks must stay general:
+they work on any Skeleton3D, AnimationPlayer or AnimationTree, whatever made the clips (Mixamo,
+Meshy, Blender, code). Visual results are judged with **measured render sheets**: dead-on views with
+real bounds and contact points on them, then the owner decides. Setup is **presets plus interview**.
+
+Order:
+1. **Animation checks**
+   - Held items fit on every frame (grip in the palm, nothing through the body or floor).
+   - Feet: contact, sinking, floating, sliding, and footstep events landing on touchdown.
+   - Loops end where they start, blends don't snap, and every AnimationTree state is reachable.
+   - Rigs and retargets match a bone profile, rest pose, scale and facing.
+   - Code-driven animation is sampled at runtime; clips are sampled by seeking.
+   - The worst frame goes on a render sheet. The render sheet tool is then reused by import and UI.
+2. **Project map + Claude Code plugin + auto gates.** The map lists scenes, classes, autoload APIs,
+   signals and ownership. The plugin bundles the skills, hooks and commands.
+3. **Asset import audit**
+   - Scale, axis and pivot.
+   - Budgets per asset type.
+   - Collision present and simple.
+   - A credits row per file, including the AI tool used, which feeds store AI-content forms.
+4. **Eyes on a running game**, shipped as an MCP server: screenshots from any camera, recorded input
+   and replay, and live state dumps.
+5. **UI**
+   - Layout at 16:9, 16:10, 21:9 and handheld sizes.
+   - Text size and contrast.
+   - Gamepad and keyboard focus paths.
+   - Pseudo-localisation with strings 30-40% longer.
+6. **Audio**
+   - Loudness (LUFS) and peaks per category.
+   - Missing and unused files.
+   - Buses and 3D range.
+   - Expected sounds actually play on cue in a running scene.
+7. **Netcode**
+   - Audit any_peer RPCs for sender checks.
+   - Bandwidth per peer.
+   - Lag, jitter and loss through a UDP relay in the smoke orchestrator.
+   - Drops and late joins.
+8. **Gameplay data and code health:** data values against declared ranges, broken signal connections,
+   autoload API callers, dead files, and ownership boundaries.
+9. **Live editor bridge:** an EditorPlugin dock that lists findings; clicking one selects and frames
+   the node. Then the same checks run from the dock. After that, a GitHub Action and 2D.
+
+How it's called (recommended, owner unsure):
+- The addon and CLI stay the core; everything else wraps them.
+- Next comes a Claude Code plugin, which is cheap because the skills exist.
+- Then a GitHub Action.
+- An MCP server ships with "eyes on a running game", where live calls matter most.
+
+When checks run unasked (recommended, owner unsure):
+- After an agent's edits, a hook runs the changed-only load check. It takes seconds and is time-boxed.
+- Before a commit, the same plus typing rules. It can be skipped.
+- On push, CI runs the full check and tests.
+- Deep audits (level, perf, soak, co-op) only run on request, because they load the machine and
+  other Godot jobs may share it.
+
+Editor (recommended): headless first, so everything works for agents in parallel worktrees and in
+CI. The editor bridge comes later, to *show* findings while the owner watches, not to run them.
