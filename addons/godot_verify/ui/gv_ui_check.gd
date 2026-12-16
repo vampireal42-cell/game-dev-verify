@@ -24,12 +24,16 @@ func _init(ui_config: Dictionary, host_node: Node) -> void:
 	host = host_node
 
 
-func _add(check: String, level: String, text: String, key: String = "") -> void:
+func _add(check: String, level: String, text: String, key: String = "", ctl: Control = null) -> void:
 	var k: String = key if not key.is_empty() else text
 	if _seen.has(k):
 		return
 	_seen[k] = true
-	findings.append(GVFinding.new(check, level, "ui", text))
+	var f := GVFinding.new(check, level, "ui", text)
+	if ctl != null:
+		var path: String = _short_path(ctl)
+		f.on(path.substr(path.find("/") + 1) if path.contains("/") else ".")
+	findings.append(f)
 
 
 ## The canvas size and scale a window of `size` gives under the project's stretch settings.
@@ -150,7 +154,7 @@ func _check_bounds(content: Array[Control], canvas: Vector2, tag: String, path: 
 	for ctl: Control in content:
 		var r: Rect2 = ctl.get_global_rect()
 		if r.has_area() and not screen.encloses(r) and not _in_scroll(ctl):
-			_add("pseudo_offscreen" if pseudo else "offscreen", GVFinding.FAIL, "%s: %s is partly off-screen (%s)" % [tag, _short_path(ctl), _rect_text(r)], "off:%s:%s:%s" % [pseudo, path, _short_path(ctl)])
+			_add("pseudo_offscreen" if pseudo else "offscreen", GVFinding.FAIL, "%s: %s is partly off-screen (%s)" % [tag, _short_path(ctl), _rect_text(r)], "off:%s:%s:%s" % [pseudo, path, _short_path(ctl)], ctl)
 
 
 static func _rect_text(r: Rect2) -> String:
@@ -173,7 +177,7 @@ func _check_text(content: Array[Control], tag: String, path: String, pseudo: boo
 				var margins: float = box.get_margin(SIDE_LEFT) + box.get_margin(SIDE_RIGHT) if box != null else 0.0
 				cut = _text_width(button, button.text) + margins > button.size.x + 1.0
 		if cut:
-			_add("pseudo_text_cut" if pseudo else "text_cut", GVFinding.FAIL, "%s: %s cuts its text off: \"%s\"" % [tag, _short_path(ctl), _text_of(ctl).left(40)], "cut:%s:%s:%s" % [pseudo, path, _short_path(ctl)])
+			_add("pseudo_text_cut" if pseudo else "text_cut", GVFinding.FAIL, "%s: %s cuts its text off: \"%s\"" % [tag, _short_path(ctl), _text_of(ctl).left(40)], "cut:%s:%s:%s" % [pseudo, path, _short_path(ctl)], ctl)
 
 
 static func _text_of(ctl: Control) -> String:
@@ -204,7 +208,7 @@ func _check_overlap(content: Array[Control], tag: String, path: String, pseudo: 
 			var rb: Rect2 = b.get_global_rect()
 			var both: Rect2 = ra.intersection(rb)
 			if both.has_area() and both.get_area() > share * minf(ra.get_area(), rb.get_area()):
-				_add("pseudo_overlap" if pseudo else "overlap", GVFinding.WARN, "%s: %s and %s overlap" % [tag, _short_path(a), _short_path(b)], "ov:%s:%s:%s:%s" % [pseudo, path, _short_path(a), _short_path(b)])
+				_add("pseudo_overlap" if pseudo else "overlap", GVFinding.WARN, "%s: %s and %s overlap" % [tag, _short_path(a), _short_path(b)], "ov:%s:%s:%s:%s" % [pseudo, path, _short_path(a), _short_path(b)], a)
 
 
 func _check_fonts(content: Array[Control], scale: float, tag: String, path: String, size: Vector2) -> void:
@@ -215,7 +219,7 @@ func _check_fonts(content: Array[Control], scale: float, tag: String, path: Stri
 		var font_size: int = ctl.get_theme_font_size("normal_font_size" if ctl is RichTextLabel else "font_size")
 		var px: float = font_size * scale * ctl.get_global_transform().get_scale().y
 		if px < minimum:
-			_add("font_size", GVFinding.FAIL, "%s: %s's text is %.0f px tall at %dx%d (minimum %.0f px)" % [path.get_file(), _short_path(ctl), px, int(size.x), int(size.y), minimum], "font:%s:%s" % [path, _short_path(ctl)])
+			_add("font_size", GVFinding.FAIL, "%s: %s's text is %.0f px tall at %dx%d (minimum %.0f px)" % [path.get_file(), _short_path(ctl), px, int(size.x), int(size.y), minimum], "font:%s:%s" % [path, _short_path(ctl)], ctl)
 
 
 func _check_contrast(content: Array[Control], path: String) -> void:
@@ -231,7 +235,7 @@ func _check_contrast(content: Array[Control], path: String) -> void:
 			continue
 		var ratio: float = contrast(fg, bg as Color)
 		if ratio < minimum:
-			_add("contrast", GVFinding.WARN, "%s: %s's text contrast is %.1f:1 (minimum %.1f:1)" % [path.get_file(), _short_path(ctl), ratio, minimum], "con:%s:%s" % [path, _short_path(ctl)])
+			_add("contrast", GVFinding.WARN, "%s: %s's text contrast is %.1f:1 (minimum %.1f:1)" % [path.get_file(), _short_path(ctl), ratio, minimum], "con:%s:%s" % [path, _short_path(ctl)], ctl)
 
 
 ## The colour behind a control: its own solid style, or the nearest solid panel or ColorRect that covers
@@ -313,10 +317,10 @@ func _check_focus(controls: Array[Control], root: Node, vp: SubViewport, spec: D
 				seen[next] = true
 				queue.append(next)
 		if outs == 0 and focusable.size() > 1:
-			_add("focus_dead_end", GVFinding.WARN, "%s: %s is a focus dead end: no direction leads anywhere" % [path.get_file(), _short_path(at)])
+			_add("focus_dead_end", GVFinding.WARN, "%s: %s is a focus dead end: no direction leads anywhere" % [path.get_file(), _short_path(at)], "", at)
 	for ctl: Control in focusable:
 		if not seen.has(ctl):
-			_add("focus_unreachable", GVFinding.FAIL, "%s: %s can't be reached with a gamepad or arrow keys from %s" % [path.get_file(), _short_path(ctl), _short_path(start)])
+			_add("focus_unreachable", GVFinding.FAIL, "%s: %s can't be reached with a gamepad or arrow keys from %s" % [path.get_file(), _short_path(ctl), _short_path(start)], "", ctl)
 
 
 static func _explicit(from: Control, path: NodePath) -> Control:

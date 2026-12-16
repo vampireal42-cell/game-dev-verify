@@ -15,3 +15,7 @@ config/features=PackedStringArray("4.7")
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/godot_verify/plugin.cfg")
