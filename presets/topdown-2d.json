@@ -1,0 +1,221 @@
+{
+  "description": "A 2D game seen from above (top-down action, twin-stick, RPG): paths on a navmesh decide what can be reached.",
+  "configs": {
+    "level2d": {
+      "scene": "res://REPLACE/level.tscn",
+      "mode": "topdown",
+      "mask": 1,
+      "bodies": {
+        "player": [
+          10,
+          20
+        ]
+      },
+      "must_fit": [
+        "player"
+      ],
+      "markers": {
+        "spawn": "Spawn_",
+        "door": "Door_",
+        "goal": "Goal_"
+      },
+      "checks": {
+        "reach": {
+          "from": "spawn",
+          "to": [
+            "goal"
+          ]
+        },
+        "door_clearance": {
+          "markers": "door",
+          "depth": 32
+        },
+        "stuck": {
+          "markers": [
+            "spawn",
+            "goal"
+          ]
+        },
+        "budget": {
+          "nodes": 5000,
+          "canvas_items": 4000,
+          "lights": 16,
+          "shadow_lights": 4,
+          "shapes": 3000
+        }
+      },
+      "_todo": "Player collision radius in px (a circle: give [radius, 2*radius]); mark spawns, doors (+X through) and goals with Marker2D nodes or 'points'."
+    },
+    "tiles": {
+      "tilesets": [
+        "res://REPLACE/tileset.tres"
+      ],
+      "alpha": 0.5,
+      "area_slack": 0.25,
+      "solid_share": 0.9,
+      "skip": [],
+      "_todo": "List every TileSet; put decoration tiles that look solid on purpose in 'skip' (atlas coords)."
+    },
+    "anim2d": {
+      "scene": "res://REPLACE/player.tscn",
+      "player": "AnimationPlayer",
+      "sprites": [],
+      "fps": 30,
+      "floor_y": 0,
+      "feet": [],
+      "airborne": [
+        "jump",
+        "fall"
+      ],
+      "held": [],
+      "limits": {
+        "sink": 2,
+        "float": 4,
+        "pop_deg": 30,
+        "loop_px": 2,
+        "loop_deg": 5,
+        "baseline_px": 1
+      },
+      "_todo": "For a Skeleton2D rig add 'skeleton' and the foot bone names in 'feet' (floor_y = the feet's y at rest, in the scene's space). For sprite animations only, leave skeleton out. List the clips that leave the ground in 'airborne'."
+    },
+    "ui": {
+      "screens": [
+        {
+          "scene": "res://REPLACE/main_menu.tscn"
+        }
+      ],
+      "sizes": [
+        [
+          1920,
+          1080
+        ],
+        [
+          1280,
+          720
+        ],
+        [
+          1280,
+          800
+        ],
+        [
+          640,
+          360
+        ]
+      ],
+      "min_font_px": 12,
+      "min_contrast": 4.5,
+      "overlap_share": 0.1,
+      "pseudo_stretch": 1.4,
+      "_todo": "List every menu, HUD and dialog scene. For pixel art with a small base resolution, the sizes are window sizes; the check is stretch-aware."
+    },
+    "audio": {
+      "files": [
+        "res://audio/**"
+      ],
+      "roots": [
+        "res://"
+      ],
+      "skip": [
+        "res://addons"
+      ],
+      "categories": {
+        "ui": {
+          "match": [
+            "*/ui/*"
+          ],
+          "lufs": [
+            -24,
+            -16
+          ],
+          "peak_db": -1.0
+        },
+        "music": {
+          "match": [
+            "*/music/*"
+          ],
+          "lufs": [
+            -24,
+            -16
+          ],
+          "peak_db": -1.0
+        },
+        "sfx": {
+          "match": [
+            "*"
+          ],
+          "lufs": [
+            -26,
+            -12
+          ],
+          "peak_db": -1.0
+        }
+      },
+      "bus_for": {
+        "*/ui/*": "UI",
+        "*/music/*": "Music"
+      },
+      "range_2d": [
+        200,
+        3000
+      ],
+      "_todo": "Point 'files' at the sound folders; match the bus names in default_bus_layout.tres; range_2d in px of the game's camera view."
+    },
+    "assets": {
+      "textures": [
+        "res://art/**/*.png"
+      ],
+      "texture_rules": {
+        "max_size": 4096,
+        "pixel_art": [
+          "res://art/**"
+        ],
+        "multiple_of": 16
+      },
+      "credits": {
+        "file": "res://CREDITS.md",
+        "file_column": "File",
+        "ai_column": "AI tool"
+      },
+      "_todo": "Match the art folders. Remove pixel_art (and multiple_of) for painted, smooth-scaled art."
+    },
+    "perf": {
+      "scene": "res://REPLACE/level.tscn",
+      "budget_ms": 16.6,
+      "frames": 90,
+      "rounds": 3,
+      "settle": 30,
+      "toggles": [
+        {
+          "name": "2D shadows",
+          "class": "Light2D",
+          "property": "shadow_enabled",
+          "value": false
+        },
+        {
+          "name": "particles",
+          "class": "GPUParticles2D",
+          "property": "emitting",
+          "value": false
+        }
+      ],
+      "per_script": {
+        "top": 10
+      },
+      "hitch_ms": 33.0,
+      "max_hitches": 0,
+      "_todo": "Add toggles for the game's heavy groups (enemies, bullets, parallax layers)."
+    },
+    "health": {
+      "roots": [
+        "res://"
+      ],
+      "skip": [
+        "res://addons"
+      ],
+      "entry": [
+        "res://tests/**"
+      ],
+      "_todo": "Add owners (folder globs per lane/person) if the project splits work that way."
+    }
+  }
+}

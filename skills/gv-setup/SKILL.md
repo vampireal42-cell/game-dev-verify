@@ -8,7 +8,7 @@ description: Install godot-verify into a Godot 4 project and set up its checks f
    - or without the plugin: `bin/gv.sh install /path/to/project` copies the addon to `addons/godot_verify/`, the wrapper to `tools/gv.sh`, and the skills to `.claude/skills/`.
    It never overwrites an existing `tools/gv.sh` without saying so.
 2. Run `tools/gv.sh import`, then `tools/gv.sh load --skip res://addons`. Fix load errors first: every other check assumes the project loads.
-3. Pick a preset with the user (multiple choice): `action-3d` (single player, third or first person), `coop-3d` (online together: adds the co-op smoke, a bad network, a bandwidth budget), `topdown-3d` (seen from above, many units). Run `tools/gv.sh init <preset>`. It writes `verify/*.json` and never overwrites one that exists.
+3. Pick a preset with the user (multiple choice): `action-3d` (single player, third or first person), `coop-3d` (online together: adds the co-op smoke, a bad network, a bandwidth budget), `topdown-3d` (seen from above, many units), `platformer-2d` (side-on, jumps), `topdown-2d` (2D seen from above). Run `tools/gv.sh init <preset>`. It writes `verify/*.json` and never overwrites one that exists.
 4. Fill in every `_todo`. **Measure first, ask second:**
    - read the player scene for its collision capsule (radius, full height) and the movement code for walk/run speeds;
    - read the rig for bone names and the rest pose for the feet's sole heights; list held items and their grip markers;

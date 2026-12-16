@@ -256,6 +256,14 @@ tool has tests and a tiny neutral example, and gets a skill.
 | 31 | Plugin, gates, CI, presets ✅ | `init PRESET`, `install-hook` | A Claude Code plugin (skills plus a time-boxed after-edit hook), a pre-commit hook, a GitHub Actions template, and presets per kind of 3D game that `gv-setup` starts from before interviewing. |
 
 Status: all of #20-31 are built, tested on Godot 4.7.2 and 4.8, and documented (README, a skill each).
-Not in this pass: 2D versions (each check's 3D logic is kept apart from its geometry so a 2D one can
-follow), LOD counting (not exposed to scripts), and design-doc contradiction checks, which stay a
+2D (done after #20-31): `level2d` (platformer jump graph or top-down navmesh, doors, stuck spawns,
+budgets), `tiles` (TileSet collision vs drawn pixels), `anim2d` (sprite frames and Skeleton2D clips,
+frame strips), and 2D in the shared tools (pixel-art import rules, AudioStreamPlayer2D range, eyes on
+Node2D and Camera2D), with presets `platformer-2d` and `topdown-2d` and the `gv-2d` skill. Not covered
+in 2D: AnimationTree state checks for 2D-only trees beyond what `anim` reads, a rendered sheet of
+Skeleton2D poses (frame strips cover sprite frames), and obstacles in a jump's arc: the jump graph
+compares platform tops by height and gap only, so a ceiling or wall between two platforms is not seen
+(door_clearance and eyes cover those spots).
+
+Not in this pass: LOD counting (not exposed to scripts), and design-doc contradiction checks, which stay a
 human or skill job.

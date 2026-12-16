@@ -18,6 +18,7 @@ Checks pick themselves by what changed. Running everything after every small edi
    | anything a scenario scene covers (`tests/scenarios/`) | `tools/gv.sh scenarios --only <name>` |
    | something that runs every frame | `/gv-perf` |
    | a character, its clips, rig, held items or AnimationTree | `/gv-anim` |
+   | a 2D level, TileSet, or 2D character animation | `/gv-2d` |
    | a menu, HUD or dialog | `/gv-ui` |
    | sounds, buses, or what triggers a sound | `/gv-audio` |
    | imported models, textures or sounds | `/gv-assets` |

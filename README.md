@@ -35,6 +35,9 @@ for why each check exists.
 | Audio | `bin/gv.sh audio CONFIG` | Loudness (LUFS) and peaks per category, missing and unused sounds, buses that don't exist, 3D sounds heard too far, and sounds that must play when something happens (cues; `GVAudioSpy` in scenarios). |
 | RPC audit | `bin/gv.sh rpc` | `any_peer` RPCs that never check the sender, RPCs taking objects, object decoding switched on. |
 | Eyes | MCP `eyes_*`, or `eyes_host.tscn` | The running game, for an agent: scene tree, get/set/call, actions, keys and mouse, hold and wait, snapshots (position, velocity, animation, state-machine state), record and replay input, screenshots from any camera. Localhost only, token protected. |
+| 2D level | `bin/gv.sh level2d CONFIG` | Platformer: can a chain of jumps (height, distance, falls) reach every goal? Top-down: a navmesh path for the body's size. Both: does the body fit through every door, does anything spawn inside a wall, node/light/shape budgets. |
+| TileSet | `bin/gv.sh tiles CONFIG` | Each tile's collision against its drawn pixels: invisible walls, collision over empty space or missing under a solid drawing, polygons sticking out of the tile, sheets that don't divide into tiles. |
+| 2D animation | `bin/gv.sh anim2d CONFIG` | Sprite frames whose feet move between frames or whose sizes differ (`--sheets` writes a frame strip); Skeleton2D clips with feet below or never on the floor, one-frame pops, loops that don't close, held items drifting from the hand. |
 | Soak | `bin/gv.sh soak CONFIG` | Runs one scene for minutes, sampling objects, orphan nodes, resources, memory and frame time. Steady orphan climbs fail; other climbs and late hitches are concerns. A run shorter than `min_seconds` is never a pass. |
 
 The co-op smoke also runs through a bad network (latency, jitter, loss), measures each peer's
@@ -44,7 +47,9 @@ bandwidth per step against a budget, and has clients leave, join late and rejoin
 Your game's rules (body sizes, budgets, limits, who fixes what) live in JSON configs, one per check,
 usually in `verify/`. Every example under [examples/](examples/) is a working config with a tiny neutral
 scene that is right in one place and wrong in others; each tool's full key list is at the top of its
-`gv_*.gd` file. Starting points per kind of game are in [presets/](presets/) (`gv.sh init PRESET`).
+`gv_*.gd` file. Starting points per kind of game are in [presets/](presets/) (`gv.sh init PRESET`: `action-3d`, `coop-3d`,
+`topdown-3d`, `platformer-2d`, `topdown-2d`). 2D games use the 2D level, TileSet and animation checks plus
+every shared one (UI, audio with `range_2d`, assets with `pixel_art`, perf, soak, co-op, health, eyes).
 
 ## Use it in your project
 
@@ -56,7 +61,7 @@ scene that is right in one place and wrong in others; each tool's full key list 
    - **Without the plugin:** `bin/gv.sh install /path/to/game` copies the addon to `addons/godot_verify/`,
      the wrapper to `tools/gv.sh` and the skills to `.claude/skills/gv-*`.
 2. In the project: `tools/gv.sh import`, then `tools/gv.sh load --skip res://addons`.
-3. `tools/gv.sh init action-3d` (or `coop-3d`, `topdown-3d`) writes starting configs into `verify/`; the
+3. `tools/gv.sh init action-3d` (or `coop-3d`, `topdown-3d`, `platformer-2d`, `topdown-2d`) writes starting configs into `verify/`; the
    `gv-setup` skill measures the real sizes and asks you the rest. Or call Godot directly:
 
 ```
@@ -98,6 +103,7 @@ Claude Code skills in [skills/](skills/), installed by `bin/gv.sh install`:
 | `gv-audio` | After adding sounds or changing buses; proves sounds fire on cue. |
 | `gv-health` | Before guessing names (PROJECT_MAP.md), after renames, after editing data. |
 | `gv-eyes` | To see and drive the running game: confirm a change, reproduce a bug, show the user. |
+| `gv-2d` | After changing a 2D level, TileSet or 2D character animation. |
 | `gv-setup` | First time in a project: installs, picks a preset, measures the real sizes, asks the rest. |
 
 The skills never let an agent relax a limit to make a check pass; that stays the user's call. `gv-flaky` and
@@ -124,6 +130,10 @@ bin/gv.sh assets res://examples/assets/assets.json
 bin/gv.sh data res://examples/data/data.json
 bin/gv.sh coop res://examples/coop/smoke_net.json # lag, loss, a leaver, a late joiner, a rejoin
 bin/gv.sh map --out res://reports/PROJECT_MAP.md
+bin/gv.sh level2d res://examples/level2d/platformer.json   # a jump too far, a goal in the floor, a low tunnel
+bin/gv.sh level2d res://examples/level2d/topdown.json      # a sealed room, a slit too narrow
+bin/gv.sh tiles res://examples/tileset/tiles.json          # one right tile, one wrong tile per check
+bin/gv.sh anim2d res://examples/anim2d/anim2d.json --sheets
 python3 tests/mcp/test_mcp.py                     # the MCP server end to end
 ```
 
