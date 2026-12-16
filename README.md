@@ -49,4 +49,4 @@ bin/gv.sh level res://examples/level/level.json   # exits 1 on purpose: the samp
 
 ## License
 
-Not chosen yet (MIT proposed in docs/PLAN.md).
+MIT. See [LICENSE](LICENSE).

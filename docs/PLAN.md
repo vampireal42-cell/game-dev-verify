@@ -101,6 +101,7 @@ godot-verify/
   examples/                  tiny neutral sample pieces and a sample level + configs
   tests/                     the tools' own tests (test_*.gd), and fixtures
   docs/                      PLAN.md, LESSONS.md, one page per tool (later)
+  LICENSE                    MIT
 ```
 
 Tools run as **scenes** (not `--script`), so a user's autoloads are registered like in their game.
@@ -157,9 +158,8 @@ Another reason to choose a different public name.
 
 1. **Name.** Options: `godot-verify` (plain, clashes with a skill name), `godot-checkup`, `plumbline`
    (a builder's tool for "is it true"), `levelproof`, `gdcheck`, `proofkit`, `godot-inspector-general`.
-2. **License.** Suggested **MIT**: the same as Godot, GUT, GdUnit4 and the adapted skills, so anyone can
-   drop it in. Alternative: Apache-2.0 (adds a patent grant). Not finalised. No LICENSE file until you
-   choose.
+2. **License.** MIT, chosen by the owner (LICENSE in the repo). Adapted skills keep their own MIT
+   attribution.
 3. **Next tools.** Suggested order: co-op smoke harness → level audit extra checks → skills →
    perf probes → credits audit → placer.
 4. **Config format.** JSON now (agents and Python read it easily). Godot `.tres` resources would give
