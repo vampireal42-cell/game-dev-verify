@@ -1,6 +1,6 @@
 # Lessons
 
-What two months of building a 3D co-op game with AI agents taught us about checking their work.
+What two months of building a 3D game with AI agents taught us about checking their work.
 Each lesson is the reason one of the tools exists. They are general: none depends on one game.
 
 ## Measuring

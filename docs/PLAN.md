@@ -12,7 +12,7 @@ the exact place that failed, and who should fix it. The game's own rules (body s
 doors, how much open ground is too much) live in **data files**, not in the code, so the same checks
 work for any Godot 4 game.
 
-All of it comes from about two months of building a co-op 3D stealth game with agents, where every
+All of it comes from about two months of building a 3D game with agents, where every
 check below was written because something slipped through without it. None of that game's content
 is in this repo.
 
