@@ -1,0 +1,114 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/ui/menu.gd" id="1"]
+
+[node name="Menu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.08, 0.1, 0.12, 1)
+
+[node name="Box" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -100.0
+offset_top = -80.0
+offset_right = 100.0
+offset_bottom = 80.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Play" type="Button" parent="Box"]
+layout_mode = 2
+focus_neighbor_left = NodePath(".")
+focus_neighbor_top = NodePath("../Quit")
+focus_neighbor_right = NodePath(".")
+focus_neighbor_bottom = NodePath("../Settings")
+text = "Play"
+
+[node name="Settings" type="Button" parent="Box"]
+layout_mode = 2
+focus_neighbor_left = NodePath(".")
+focus_neighbor_top = NodePath("../Play")
+focus_neighbor_right = NodePath(".")
+focus_neighbor_bottom = NodePath("../Quit")
+text = "Settings"
+
+[node name="Quit" type="Button" parent="Box"]
+layout_mode = 2
+focus_neighbor_left = NodePath(".")
+focus_neighbor_top = NodePath("../Settings")
+focus_neighbor_right = NodePath("../../Credits")
+focus_neighbor_bottom = NodePath("../Play")
+text = "Quit"
+
+[node name="Credits" type="Button" parent="."]
+layout_mode = 0
+offset_left = 1700.0
+offset_top = 950.0
+offset_right = 1880.0
+offset_bottom = 1010.0
+focus_neighbor_left = NodePath("../Box/Quit")
+focus_neighbor_top = NodePath("../Box/Quit")
+focus_neighbor_right = NodePath("../Box/Quit")
+focus_neighbor_bottom = NodePath("../Box/Quit")
+text = "Credits"
+
+[node name="Secret" type="Button" parent="."]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 560.0
+offset_right = 160.0
+offset_bottom = 600.0
+text = "Extras"
+
+[node name="Tip" type="Label" parent="."]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 40.0
+offset_right = 120.0
+offset_bottom = 70.0
+text = "Hold the button to open the door"
+clip_text = true
+
+[node name="Score" type="Label" parent="."]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 100.0
+offset_right = 240.0
+offset_bottom = 140.0
+text = "Score 1200"
+
+[node name="Lives" type="Label" parent="."]
+layout_mode = 0
+offset_left = 60.0
+offset_top = 110.0
+offset_right = 260.0
+offset_bottom = 150.0
+text = "Lives 3"
+
+[node name="FinePrint" type="Label" parent="."]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 200.0
+offset_right = 400.0
+offset_bottom = 220.0
+theme_override_colors/font_color = Color(0.25, 0.27, 0.3, 1)
+theme_override_font_sizes/font_size = 10
+text = "Version 0.1, example build"

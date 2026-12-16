@@ -1,0 +1,8 @@
+{
+  "screens": [{"scene": "res://examples/ui/menu.tscn", "focus_start": "Box/Play"}],
+  "sizes": [[1920, 1080], [1280, 720]],
+  "min_font_px": 14,
+  "min_contrast": 4.5,
+  "overlap_share": 0.1,
+  "pseudo_stretch": 1.4
+}
