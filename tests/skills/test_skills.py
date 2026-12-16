@@ -138,7 +138,7 @@ class SkillTests(unittest.TestCase):
 
     def test_evals_name_real_skills(self):
         evals = os.path.join(ROOT, "evals")
-        cases = [c for c in os.listdir(evals) if os.path.isdir(os.path.join(evals, c))]
+        cases = [c for c in os.listdir(evals) if os.path.isdir(os.path.join(evals, c)) and c not in ("results", "mocks")]
         self.assertGreaterEqual(len(cases), 5)
         for case in cases:
             self.assertTrue(os.path.isfile(os.path.join(evals, case, "prompt.md")), "%s has no prompt.md" % case)

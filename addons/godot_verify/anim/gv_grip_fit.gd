@@ -112,27 +112,43 @@ func fit(root: Node3D) -> Dictionary:
 	_apply(best)
 	if not _ik.is_empty():
 		result["ik"] = add_ik(root)
-		(result["ik"] as Dictionary)["span"] = _fore.distance_to(_grip)
-		(result["ik"] as Dictionary)["max_span"] = reachable_span(best)
+		(result["ik"] as Dictionary).merge(reachable_span(best))
 	return result
 
 
 ## How far from the grip, along the grip-to-foregrip line, the support arm can reach in every hold
 ## frame with the item placed at `t`: where a foregrip could be. 0 if not even next to the grip.
-func reachable_span(t: Transform3D) -> float:
+func reachable_span(t: Transform3D) -> Dictionary:
 	var dir: Vector3 = (_fore - _grip).normalized()
 	var slack: float = float((spec["support_ik"] as Dictionary).get("slack", 0.97)) if spec["support_ik"] is Dictionary else 0.97
-	var s: float = _fore.distance_to(_grip)
-	while s > 0.0:
-		var ok: bool = true
-		for f: Dictionary in _frames:
-			if bool(f["hold"]) and ((f["hand"] as Transform3D) * t * (_grip + dir * s)).distance_to(f["shoulder"] as Vector3) > _reach * slack:
-				ok = false
-				break
-		if ok:
-			return s
-		s -= 0.01
-	return 0.0
+	var span: float = _fore.distance_to(_grip)
+	var lo: float = INF
+	var hi: float = -INF
+	var blocker: String = ""
+	var blocker_gap: float = -INF
+	var frame_gap: Dictionary = {}
+	var s: float = 0.0
+	while s <= span + 0.3:
+		var all_ok: bool = true
+		for i: int in _frames.size():
+			var f: Dictionary = _frames[i]
+			if not bool(f["hold"]):
+				continue
+			var gap: float = ((f["hand"] as Transform3D) * t * (_grip + dir * s)).distance_to(f["shoulder"] as Vector3) - _reach * slack
+			frame_gap[i] = minf(float(frame_gap.get(i, INF)), gap)
+			if gap > 0.0:
+				all_ok = false
+		if all_ok:
+			lo = minf(lo, s)
+			hi = maxf(hi, s)
+		s += 0.01
+	for i: Variant in frame_gap:
+		if float(frame_gap[i]) > blocker_gap:
+			blocker_gap = float(frame_gap[i])
+			var f: Dictionary = _frames[int(i)]
+			blocker = "%s @ %.2f s" % [f["clip"], f["t"]]
+	return {"span": span, "lo": lo if lo != INF else -1.0, "hi": hi if hi != -INF else -1.0,
+		"blocker": blocker, "blocker_gap": maxf(blocker_gap, 0.0)}
 
 
 ## The support arm's bones (from "support_ik" or the support hand and its two parents), its reach and

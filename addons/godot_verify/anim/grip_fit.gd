@@ -65,9 +65,9 @@ func run_tool() -> Dictionary:
 				lines.append("  support IK       %s (pole %s, palm %.3f m); out of reach %.3f -> %.3f m; with the IK on: %s %.3f m from the palm" % [
 					" -> ".join(ik["bones"] as Array), (ik["pole"] as Vector3).snapped(Vector3.ONE * 0.01), ik["palm_length"], b["reach"], a["reach"],
 					(hspec["support"] as Dictionary).get("point", "support"), float(_last_worst.get("held_support", 0.0))])
-				if float(ik["max_span"]) < float(ik["span"]) - 0.005:
-					lines.append("  reach            the %s is %.2f m from the grip; this arm reaches %.2f m along the gun in every hold frame. Move the %s within that, or use a longer-armed rig or a clip with the shoulders turned in." % [
-						(hspec["support"] as Dictionary).get("point", "support point"), ik["span"], ik["max_span"], (hspec["support"] as Dictionary).get("point", "support point")])
+				var reach_line: String = reach_text(ik, str((hspec["support"] as Dictionary).get("point", "support point")))
+				if not reach_line.is_empty():
+					lines.append("  reach            " + reach_line)
 			if not (hspec.get("aim_clips", []) as Array).is_empty():
 				lines.append("  aim off facing   %.1f -> %.1f°" % [b["aim"], a["aim"]])
 			if not (hspec.get("aim_clips", []) as Array).is_empty() or fitter._has_fore:
@@ -97,8 +97,8 @@ func run_tool() -> Dictionary:
 				var clip: String = f.text.get_slice(" @ ", 0)
 				if res.has("ik") and f.check == "held_support":
 					var ikd: Dictionary = res["ik"]
-					f.text += ": with the IK on, the hand stops short: the %s is %.2f m from the grip and the arm reaches %.2f m along the gun" % [(hspec["support"] as Dictionary).get("point", "support point"), ikd["span"], ikd["max_span"]] \
-						if float(ikd["max_span"]) < float(ikd["span"]) - 0.005 else ": with the IK on, the hand still misses (pole or palm direction? see the sheets)"
+					var why: String = reach_text(ikd, str((hspec["support"] as Dictionary).get("point", "support point")))
+					f.text += (": with the IK on, the hand stops short: " + why) if not why.is_empty() else ": with the IK on, the hand still misses (pole or palm direction? see the sheets)"
 				elif verdicts.get(clip, "") == "alone":
 					f.text += ": this clip fits on its own, so the clips hold it differently and one fixed placement can't suit them all; use a placement per clip group (per_clip in the report json) or hand IK"
 				elif verdicts.get(clip, "") == "pose" or f.check == "held_support":
@@ -222,3 +222,17 @@ static func _save(path: String, lines: PackedStringArray) -> String:
 	f.store_string("\n".join(lines))
 	f.close()
 	return "wrote %s" % path
+
+
+## Why the IK hand can't reach the support point, from GVGripFit.reachable_span(); "" when it can.
+static func reach_text(ik: Dictionary, point: String) -> String:
+	var span: float = float(ik.get("span", 0.0))
+	var lo: float = float(ik.get("lo", -1.0))
+	var hi: float = float(ik.get("hi", -1.0))
+	if lo >= 0.0 and span >= lo - 0.005 and span <= hi + 0.005:
+		return ""
+	if lo < 0.0:
+		return "no point along the gun is in this arm's reach in every hold frame (%s is %.2f m short at best). Fix that clip or leave it out of support_clips; then the %s's spot can be found." % [
+			ik.get("blocker", "?"), ik.get("blocker_gap", 0.0), point]
+	return "the %s is %.2f m from the grip; in every hold frame this arm reaches the gun from %.2f to %.2f m out. Move the %s into that range, or use a longer-armed rig or clips with the shoulders turned in." % [
+		point, span, lo, hi, point]

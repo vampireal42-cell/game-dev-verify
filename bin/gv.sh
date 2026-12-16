@@ -74,6 +74,9 @@ if [ "${1:-}" = "install" ]; then
 		cp "$src/bin/gv.sh" "$target/tools/gv.sh"
 		echo "copied tools/gv.sh"
 	fi
+	rm -rf "$target/tools/presets"
+	cp -r "$src/presets" "$target/tools/presets"
+	echo "copied tools/presets (for gv.sh init)"
 	for skill in "$src"/skills/gv-*; do
 		name="$(basename "$skill")"
 		rm -rf "$target/.claude/skills/$name"
@@ -86,9 +89,12 @@ fi
 # init and install-hook need no Godot either.
 if [ "${1:-}" = "init" ]; then
 	preset="${2:-}"
-	file="$HERE/presets/$preset.json"
+	# In this repo the presets are in presets/; in a project, install put them next to this script.
+	presets="$HERE/presets"
+	[ -d "$presets" ] || presets="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/presets"
+	file="$presets/$preset.json"
 	if [ -z "$preset" ] || [ ! -f "$file" ]; then
-		echo "usage: gv.sh init PRESET   (presets: $(cd "$HERE/presets" 2>/dev/null && ls *.json | sed 's/.json$//' | tr '\n' ' '))" >&2
+		echo "usage: gv.sh init PRESET   (presets: $(cd "$presets" 2>/dev/null && ls *.json | sed 's/.json$//' | tr '\n' ' '))" >&2
 		exit 2
 	fi
 	mkdir -p "$PROJECT/verify"

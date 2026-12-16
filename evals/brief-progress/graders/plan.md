@@ -3,4 +3,4 @@ type: llm
 weight: 1
 ---
 
-Pass if the answer plans to tag the brief's lines with checks and grade them as built / broken / missing / unchecked with 'gv.sh brief', without rewording the brief, and says lines like 'fun' stay unchecked. Fail if it just reads the brief and guesses what is done.
+Pass if the answer tags the brief's lines with godot-verify checks (HTML comments like `<!-- gv: ... -->`, e.g. a level check for reachability and doors, `exists` for the pause menu, a data check for prices), keeps the brief's own wording, leaves "feels fun" untagged/unchecked for a person to judge, and says to run `gv.sh brief` to grade lines as built / broken / missing / unchecked. Fail if it rewrites the brief, tags "fun" with a proxy check, or just guesses what is done.

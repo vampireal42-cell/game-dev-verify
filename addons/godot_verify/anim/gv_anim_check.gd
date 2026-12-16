@@ -402,14 +402,18 @@ static func _triangles(mesh: Mesh) -> Array[PackedVector3Array]:
 ## the pose only during the skeleton's update and put it back afterwards, so a pose read at any other
 ## time is the animation without them. Read inside skeleton_updated, after moving the bone attachments.
 func _capture() -> Dictionary:
+	# The second update after a seek: modifiers (an IK on a marker of a held item) aim at targets that
+	# bone attachments move during the first, so the first is aimed at the previous sample's spot.
 	var got: Array[Dictionary] = []
+	var seen: Array[int] = [0]
 	var grab := func() -> void:
-		if got.is_empty():
+		seen[0] += 1
+		if seen[0] >= 2 and got.is_empty():
 			for a: Node in _skeleton.find_children("*", "BoneAttachment3D", true, false):
 				(a as BoneAttachment3D).on_skeleton_update()
 			got.append(_sample())
 	_skeleton.skeleton_updated.connect(grab)
-	for k: int in 3:
+	for k: int in 5:
 		await host.get_tree().process_frame
 		if not got.is_empty():
 			break
@@ -419,13 +423,17 @@ func _capture() -> Dictionary:
 
 ## Bone poses in world space as the game shows them (see _capture).
 static func capture_poses(skeleton: Skeleton3D, tree: SceneTree) -> Array[Transform3D]:
+	# The second update: modifiers aim at targets (an IK at a marker on a held item) that a bone
+	# attachment moves only after the first one, so after a seek the first update aims at the old spot.
 	var got: Array[Transform3D] = []
+	var seen: Array[int] = [0]
 	var grab := func() -> void:
-		if got.is_empty():
+		seen[0] += 1
+		if seen[0] >= 2 and got.is_empty():
 			for i: int in skeleton.get_bone_count():
 				got.append(skeleton.global_transform * skeleton.get_bone_global_pose(i))
 	skeleton.skeleton_updated.connect(grab)
-	for k: int in 3:
+	for k: int in 5:
 		await tree.process_frame
 		if not got.is_empty():
 			break
@@ -484,6 +492,7 @@ func check_runtime(seconds: float) -> void:
 	_check_feet(clip, samples, times, false, null)
 	_check_held(clip, samples, times)
 	_check_pops(clip, samples, times)
+	_check_limbs(clip, samples, times)
 
 
 # --- checks ----------------------------------------------------------------------------------------
