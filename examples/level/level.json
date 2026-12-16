@@ -1,0 +1,22 @@
+{
+  "scene": "res://examples/level/sample_level.tscn",
+  "mask": 1,
+  "agent": {"radius": 0.3, "height": 2.0, "climb": 0.25, "slope": 45, "cell": 0.15, "cell_height": 0.25},
+  "bodies": {"small": [0.3, 1.0], "medium": [0.5, 1.6], "large": [0.75, 1.95]},
+  "must_fit": ["small"],
+  "markers": {"door": "Door_", "goal": "Goal_", "cover": "Cover_", "hide": "Hide_"},
+  "areas": [
+    {"name": "yard", "rect": [-15, -15, 0, 15]},
+    {"name": "store", "rect": [0, -15, 15, 15]}
+  ],
+  "checks": {
+    "reach": {"from": "door", "to": ["goal"]},
+    "door_clearance": {"markers": "door", "depth": 1.0},
+    "cover_gap": {"from": "door", "to": ["goal"], "max_run": 10, "height": 1.0, "reach": 2.0, "step": 0.5,
+                  "cover_markers": ["cover", "hide"], "marker_radius": 0.45},
+    "one_way_out": {"from": "goal", "to": "door", "block_at": 6.0, "block_half": 1.2}
+  },
+  "fixers": {"reach": "layout", "door_clearance": "art", "cover_gap": "dressing", "one_way_out": "layout", "navmesh": "layout"},
+  "grading": {"soft": ["cover_gap"], "warns_per_fail": 2, "b_max_fails": 3},
+  "fail_grade": "C"
+}

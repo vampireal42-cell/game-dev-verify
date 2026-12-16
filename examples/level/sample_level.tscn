@@ -1,0 +1,267 @@
+[gd_scene format=3]
+
+[sub_resource type="BoxMesh" id="m0"]
+size = Vector3(30, 1, 30)
+
+[sub_resource type="BoxShape3D" id="s0"]
+size = Vector3(30, 1, 30)
+
+[sub_resource type="BoxMesh" id="m1"]
+size = Vector3(0.2, 2.5, 14)
+
+[sub_resource type="BoxShape3D" id="s1"]
+size = Vector3(0.2, 2.5, 14)
+
+[sub_resource type="BoxMesh" id="m2"]
+size = Vector3(0.2, 2.5, 14)
+
+[sub_resource type="BoxShape3D" id="s2"]
+size = Vector3(0.2, 2.5, 14)
+
+[sub_resource type="BoxMesh" id="m3"]
+size = Vector3(9.9, 2.5, 0.2)
+
+[sub_resource type="BoxShape3D" id="s3"]
+size = Vector3(9.9, 2.5, 0.2)
+
+[sub_resource type="BoxMesh" id="m4"]
+size = Vector3(9.9, 2.5, 0.2)
+
+[sub_resource type="BoxShape3D" id="s4"]
+size = Vector3(9.9, 2.5, 0.2)
+
+[sub_resource type="BoxMesh" id="m5"]
+size = Vector3(4.4, 2.5, 0.2)
+
+[sub_resource type="BoxShape3D" id="s5"]
+size = Vector3(4.4, 2.5, 0.2)
+
+[sub_resource type="BoxMesh" id="m6"]
+size = Vector3(4.4, 2.5, 0.2)
+
+[sub_resource type="BoxShape3D" id="s6"]
+size = Vector3(4.4, 2.5, 0.2)
+
+[sub_resource type="BoxMesh" id="m7"]
+size = Vector3(0.2, 2.5, 6.4)
+
+[sub_resource type="BoxShape3D" id="s7"]
+size = Vector3(0.2, 2.5, 6.4)
+
+[sub_resource type="BoxMesh" id="m8"]
+size = Vector3(0.2, 2.5, 2.0)
+
+[sub_resource type="BoxShape3D" id="s8"]
+size = Vector3(0.2, 2.5, 2.0)
+
+[sub_resource type="BoxMesh" id="m9"]
+size = Vector3(0.2, 2.5, 2.0)
+
+[sub_resource type="BoxShape3D" id="s9"]
+size = Vector3(0.2, 2.5, 2.0)
+
+[sub_resource type="BoxMesh" id="m10"]
+size = Vector3(0.3, 1.5, 0.3)
+
+[sub_resource type="BoxShape3D" id="s10"]
+size = Vector3(0.3, 1.5, 0.3)
+
+[sub_resource type="BoxMesh" id="m11"]
+size = Vector3(0.3, 1.5, 0.3)
+
+[sub_resource type="BoxShape3D" id="s11"]
+size = Vector3(0.3, 1.5, 0.3)
+
+[sub_resource type="BoxMesh" id="m12"]
+size = Vector3(3.4, 1.5, 0.2)
+
+[sub_resource type="BoxShape3D" id="s12"]
+size = Vector3(3.4, 1.5, 0.2)
+
+[sub_resource type="BoxMesh" id="m13"]
+size = Vector3(3.4, 1.5, 0.2)
+
+[sub_resource type="BoxShape3D" id="s13"]
+size = Vector3(3.4, 1.5, 0.2)
+
+[sub_resource type="BoxMesh" id="m14"]
+size = Vector3(0.2, 1.5, 3.4)
+
+[sub_resource type="BoxShape3D" id="s14"]
+size = Vector3(0.2, 1.5, 3.4)
+
+[sub_resource type="BoxMesh" id="m15"]
+size = Vector3(0.2, 1.5, 3.4)
+
+[sub_resource type="BoxShape3D" id="s15"]
+size = Vector3(0.2, 1.5, 3.4)
+
+[node name="sample_level" type="Node3D"]
+
+[node name="Geometry" type="Node3D" parent="."]
+
+[node name="Markers" type="Node3D" parent="."]
+
+[node name="Ground" type="StaticBody3D" parent="Geometry"]
+position = Vector3(0, -0.5, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Geometry/Ground"]
+mesh = SubResource("m0")
+
+[node name="Shape" type="CollisionShape3D" parent="Geometry/Ground"]
+shape = SubResource("s0")
+
+[node name="DividerNorth" type="StaticBody3D" parent="Geometry"]
+position = Vector3(0, 1.25, -8)
+
+[node name="Mesh" type="MeshInstance3D" parent="Geometry/DividerNorth"]
+mesh = SubResource("m1")
+
+[node name="Shape" type="CollisionShape3D" parent="Geometry/DividerNorth"]
+shape = SubResource("s1")
+
+[node name="DividerSouth" type="StaticBody3D" parent="Geometry"]
+position = Vector3(0, 1.25, 8)
+
+[node name="Mesh" type="MeshInstance3D" parent="Geometry/DividerSouth"]
+mesh = SubResource("m2")
+
+[node name="Shape" type="CollisionShape3D" parent="Geometry/DividerSouth"]
+shape = SubResource("s2")
+
+[node name="CorridorNorth" type="StaticBody3D" parent="Geometry"]
+position = Vector3(5.05, 1.25, -1.1)
+
+[node name="Mesh" type="MeshInstance3D" parent="Geometry/CorridorNorth"]
+mesh = SubResource("m3")
+
+[node name="Shape" type="CollisionShape3D" parent="Geometry/CorridorNorth"]
+shape = SubResource("s3")
+
+[node name="CorridorSouth" type="StaticBody3D" parent="Geometry"]
+position = Vector3(5.05, 1.25, 1.1)
+
+[node name="Mesh" type="MeshInstance3D" parent="Geometry/CorridorSouth"]
+mesh = SubResource("m4")
+
+[node name="Shape" type="CollisionShape3D" parent="Geometry/CorridorSouth"]
+shape = SubResource("s4")
+
+[node name="RoomNorth" type="StaticBody3D" parent="Geometry"]
+position = Vector3(12.1, 1.25, -3.1)
+
+[node name="Mesh" type="MeshInstance3D" parent="Geometry/RoomNorth"]
+mesh = SubResource("m5")
+
+[node name="Shape" type="CollisionShape3D" parent="Geometry/RoomNorth"]
+shape = SubResource("s5")
+
+[node name="RoomSouth" type="StaticBody3D" parent="Geometry"]
+position = Vector3(12.1, 1.25, 3.1)
+
+[node name="Mesh" type="MeshInstance3D" parent="Geometry/RoomSouth"]
+mesh = SubResource("m6")
+
+[node name="Shape" type="CollisionShape3D" parent="Geometry/RoomSouth"]
+shape = SubResource("s6")
+
+[node name="RoomEast" type="StaticBody3D" parent="Geometry"]
+position = Vector3(14.2, 1.25, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Geometry/RoomEast"]
+mesh = SubResource("m7")
+
+[node name="Shape" type="CollisionShape3D" parent="Geometry/RoomEast"]
+shape = SubResource("s7")
+
+[node name="RoomWestNorth" type="StaticBody3D" parent="Geometry"]
+position = Vector3(10.0, 1.25, -2.2)
+
+[node name="Mesh" type="MeshInstance3D" parent="Geometry/RoomWestNorth"]
+mesh = SubResource("m8")
+
+[node name="Shape" type="CollisionShape3D" parent="Geometry/RoomWestNorth"]
+shape = SubResource("s8")
+
+[node name="RoomWestSouth" type="StaticBody3D" parent="Geometry"]
+position = Vector3(10.0, 1.25, 2.2)
+
+[node name="Mesh" type="MeshInstance3D" parent="Geometry/RoomWestSouth"]
+mesh = SubResource("m9")
+
+[node name="Shape" type="CollisionShape3D" parent="Geometry/RoomWestSouth"]
+shape = SubResource("s9")
+
+[node name="GatePostLeft" type="StaticBody3D" parent="Geometry"]
+position = Vector3(-8.6, 0.75, -8)
+
+[node name="Mesh" type="MeshInstance3D" parent="Geometry/GatePostLeft"]
+mesh = SubResource("m10")
+
+[node name="Shape" type="CollisionShape3D" parent="Geometry/GatePostLeft"]
+shape = SubResource("s10")
+
+[node name="GatePostRight" type="StaticBody3D" parent="Geometry"]
+position = Vector3(-7.4, 0.75, -8)
+
+[node name="Mesh" type="MeshInstance3D" parent="Geometry/GatePostRight"]
+mesh = SubResource("m11")
+
+[node name="Shape" type="CollisionShape3D" parent="Geometry/GatePostRight"]
+shape = SubResource("s11")
+
+[node name="PenNorth" type="StaticBody3D" parent="Geometry"]
+position = Vector3(-12, 0.75, 8.4)
+
+[node name="Mesh" type="MeshInstance3D" parent="Geometry/PenNorth"]
+mesh = SubResource("m12")
+
+[node name="Shape" type="CollisionShape3D" parent="Geometry/PenNorth"]
+shape = SubResource("s12")
+
+[node name="PenSouth" type="StaticBody3D" parent="Geometry"]
+position = Vector3(-12, 0.75, 11.6)
+
+[node name="Mesh" type="MeshInstance3D" parent="Geometry/PenSouth"]
+mesh = SubResource("m13")
+
+[node name="Shape" type="CollisionShape3D" parent="Geometry/PenSouth"]
+shape = SubResource("s13")
+
+[node name="PenWest" type="StaticBody3D" parent="Geometry"]
+position = Vector3(-13.6, 0.75, 10)
+
+[node name="Mesh" type="MeshInstance3D" parent="Geometry/PenWest"]
+mesh = SubResource("m14")
+
+[node name="Shape" type="CollisionShape3D" parent="Geometry/PenWest"]
+shape = SubResource("s14")
+
+[node name="PenEast" type="StaticBody3D" parent="Geometry"]
+position = Vector3(-10.4, 0.75, 10)
+
+[node name="Mesh" type="MeshInstance3D" parent="Geometry/PenEast"]
+mesh = SubResource("m15")
+
+[node name="Shape" type="CollisionShape3D" parent="Geometry/PenEast"]
+shape = SubResource("s15")
+
+[node name="Door_West" type="Marker3D" parent="Markers"]
+position = Vector3(-14, 0, 0)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="Door_Mid" type="Marker3D" parent="Markers"]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="Door_Gate" type="Marker3D" parent="Markers"]
+position = Vector3(-8, 0, -8)
+
+[node name="Goal_Yard" type="Marker3D" parent="Markers"]
+position = Vector3(-3, 0, 12)
+
+[node name="Goal_Store" type="Marker3D" parent="Markers"]
+position = Vector3(12, 0, 0)
+
+[node name="Hide_Pen" type="Marker3D" parent="Markers"]
+position = Vector3(-12, 0, 10)
