@@ -22,6 +22,7 @@
 #   assets CONFIG          models and textures: size, pivot, axis, budgets, collision, credits + AI use
 #   ui CONFIG              UI at several sizes: off-screen, cut text, overlap, font px, contrast, focus
 #   audio CONFIG           loudness, peaks, missing/unused sounds, buses, 3D range, sounds on cue
+#   rpc [CONFIG]           RPC trust audit: any_peer RPCs that never check the sender, object decoding
 #   check                  import + load + test: the full self-check
 #   install PROJECT_DIR    copy the addon, this wrapper (as tools/gv.sh) and the skills
 #                          (.claude/skills/gv-*) into a Godot project
@@ -162,6 +163,9 @@ case "$command" in
 	assets) need_config assets "$@"; config="$1"; shift; godot "$ADDON/assets/asset_audit.tscn" -- --config "$config" "$@" ;;
 	ui) need_config ui "$@"; config="$1"; shift; godot "$ADDON/ui/ui_check.tscn" -- --config "$config" "$@" ;;
 	audio) need_config audio "$@"; config="$1"; shift; godot "$ADDON/audio/audio_audit.tscn" -- --config "$config" "$@" ;;
+	rpc)
+		if [ $# -ge 1 ] && [ "${1#-}" = "$1" ]; then config="$1"; shift; set -- --config "$config" "$@"; fi
+		godot "$ADDON/net/rpc_audit.tscn" -- "$@" ;;
 	check)
 		do_import || exit 1
 		echo "== Load everything =="

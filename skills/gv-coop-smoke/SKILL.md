@@ -12,6 +12,13 @@ description: Run the godot-verify co-op smoke test (a real host and clients as h
    - a step in the config: `{"name": "...", "do": {"client1": "open_door"}, "wait": 0.5, "expect": [{"on": "all", "key": "door_open", "op": "==", "value": true}]}`.
    `do` keys: `all`, `host`, `clients`, `client1`..`clientN`; `op`: `==` `!=` `>` `>=` `<` `<=` `has` `missing`.
 5. Check the case players hit: with 2+ clients, one client acts and the *other client* must see it (that goes through the host's relay).
+6. Real-network cases (`examples/coop/smoke_net.json` uses all of them):
+   - `"network": {"latency_ms": 120, "jitter_ms": 20, "loss": 0.02}`: clients go through a relay that delays, reorders and drops packets. Run every smoke once like this; timing bugs show here first.
+   - `"bandwidth": {"max_kbps": N}`: every peer's traffic per step; each step line shows kbps per peer. Ask the user for the budget; the first number measured is a finding, not a baseline.
+   - `"do": {"client2": "_gv_leave"}`: a client quits on purpose (the adapter's `smoke_leave()` should stop its syncs first); one that drops without it fails the run.
+   - `"joins": [{"client": 3, "before_step": 5}]`: a late joiner; reuse a number that left for a rejoin. Expect the late peer to see the current world, not an empty one.
+   - `net.rtt_ms` is in every client's state for expectations.
+7. Trust: `tools/gv.sh rpc` lists `any_peer` RPCs that never call `multiplayer.get_remote_sender_id()`, RPCs taking objects, and `allow_object_decoding`. Each unchecked one is something a cheating client can call on the host; add the sender check rather than adding it to `trusted`, unless the user agrees it's harmless.
 
 Rules:
 - Engine errors on any peer fail the run. Don't hide them; find where they come from.

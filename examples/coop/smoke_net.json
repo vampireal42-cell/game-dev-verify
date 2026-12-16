@@ -1,0 +1,25 @@
+{
+  "adapter": "res://examples/coop/box_adapter.gd",
+  "clients": 2,
+  "connect_timeout": 15,
+  "step_timeout": 15,
+  "total_timeout": 90,
+  "network": {"latency_ms": 120, "jitter_ms": 20, "loss": 0.02},
+  "bandwidth": {"max_kbps": 1000},
+  "joins": [{"client": 3, "before_step": 5}, {"client": 2, "before_step": 7}],
+  "steps": [
+    {"name": "everyone connected", "expect": [{"on": "host", "key": "peers", "op": "==", "value": 2}]},
+    {"name": "spawn", "do": {"host": "spawn"}, "wait": 1.0,
+     "expect": [{"on": "all", "key": "players", "op": "==", "value": 3}]},
+    {"name": "everyone moves", "do": {"all": "move"}, "wait": 1.0,
+     "expect": [{"on": "all", "key": "others_min_x", "op": ">=", "value": 4.9}]},
+    {"name": "client2 leaves", "do": {"client2": "_gv_leave"}, "wait": 0.5},
+    {"name": "client3 joins late", "do": {"host": "spawn"}, "wait": 1.5,
+     "expect": [{"on": "all", "key": "players", "op": "==", "value": 3}]},
+    {"name": "everyone moves again", "do": {"all": "move"}, "wait": 1.0,
+     "expect": [{"on": "all", "key": "others_min_x", "op": ">=", "value": 4.9},
+                {"on": "clients", "key": "net.rtt_ms", "op": ">=", "value": 80}]},
+    {"name": "client2 rejoins", "do": {"host": "spawn"}, "wait": 1.5,
+     "expect": [{"on": "all", "key": "players", "op": "==", "value": 4}]}
+  ]
+}

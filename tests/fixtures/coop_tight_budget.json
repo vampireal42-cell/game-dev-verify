@@ -1,0 +1,59 @@
+{
+  "adapter": "res://examples/coop/box_adapter.gd",
+  "clients": 2,
+  "connect_timeout": 15,
+  "step_timeout": 10,
+  "total_timeout": 60,
+  "steps": [
+    {
+      "name": "everyone connected",
+      "expect": [
+        {
+          "on": "all",
+          "key": "peers",
+          "op": ">=",
+          "value": 1
+        },
+        {
+          "on": "host",
+          "key": "peers",
+          "op": "==",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "spawn",
+      "do": {
+        "host": "spawn"
+      },
+      "wait": 0.5,
+      "expect": [
+        {
+          "on": "all",
+          "key": "players",
+          "op": "==",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "name": "everyone moves",
+      "do": {
+        "all": "move"
+      },
+      "wait": 0.5,
+      "expect": [
+        {
+          "on": "all",
+          "key": "others_min_x",
+          "op": ">=",
+          "value": 4.9
+        }
+      ]
+    }
+  ],
+  "bandwidth": {
+    "max_kbps": 0.01
+  }
+}

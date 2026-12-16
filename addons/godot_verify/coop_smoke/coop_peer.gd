@@ -4,6 +4,9 @@ extends Node
 ## each peer runs its action through the adapter, waits, and sends its state back; the host checks
 ## every peer's state against the step's expectations. Every peer writes a result JSON when it ends.
 ## User args: --role host|client --port P --clients N --index K --config res://... --dir <result folder>
+## [--connect-port P2] (a client connects there instead, e.g. through a lag relay).
+## Special step actions: "_gv_leave" (this client reports, then disconnects on purpose and ends).
+## Each peer's state carries "net": {"sent_kbps", "recv_kbps", "rtt_ms"} for the step's window.
 ## Not meant to be run by hand; use coop_smoke.tscn or bin/gv.sh coop.
 
 const ADDRESS: String = "127.0.0.1"
@@ -29,6 +32,10 @@ var _ended: bool = false
 var _ok: bool = false
 ## Host: clients that wrote their result after the last step.
 var _done_clients: Dictionary[int, bool] = {}
+## Host: peers that said they are leaving on purpose, and labels that dropped without saying so.
+var _leaving_ids: Dictionary[int, bool] = {}
+var _dropped: PackedStringArray = []
+var _step_started: int = 0
 
 
 func _ready() -> void:
@@ -57,7 +64,7 @@ func _ready() -> void:
 	var port: int = int(GVConfig.arg(args, "--port", "0"))
 	var peer := ENetMultiplayerPeer.new()
 	if role == "host":
-		var code: Error = peer.create_server(port, clients)
+		var code: Error = peer.create_server(port, clients + (config.get("joins", []) as Array).size())
 		if code != OK:
 			_end(false, "could not host on port %d: %s" % [port, error_string(code)])
 			return
@@ -66,7 +73,7 @@ func _ready() -> void:
 		GVReport.write_text(result_dir.path_join("host.ready"), str(port))
 		_host_run.call_deferred()
 	elif role == "client":
-		var code: Error = peer.create_client(ADDRESS, port)
+		var code: Error = peer.create_client(ADDRESS, int(GVConfig.arg(args, "--connect-port", str(port))))
 		if code != OK:
 			_end(false, "could not start a client for port %d: %s" % [port, error_string(code)])
 			return
@@ -98,15 +105,33 @@ func _host_run() -> void:
 	var verdicts: Array[Dictionary] = []
 	var ok: bool = true
 	for i: int in steps.size():
-		var step: Dictionary = steps[i] as Dictionary
+		var step: Dictionary = (steps[i] as Dictionary).duplicate()
+		var join_problem: String = await _late_joins(i + 1, limit)
 		_reports[i] = {}
+		var expected: PackedStringArray = active_labels()
 		_run_step.rpc(i)
 		_run_step(i)
 		var step_limit: float = float(step.get("timeout", config.get("step_timeout", 15.0)))
 		var waited: int = Time.get_ticks_msec()
-		while (_reports[i] as Dictionary).size() < clients + 1 and (Time.get_ticks_msec() - waited) < step_limit * 1000.0:
+		while (_reports[i] as Dictionary).size() < expected.size() and (Time.get_ticks_msec() - waited) < step_limit * 1000.0:
 			await get_tree().process_frame
-		var verdict: Dictionary = judge(step, _reports[i] as Dictionary, clients)
+		# A client leaving on purpose this step: wait until it has really gone before the next step.
+		for label: Variant in _reports[i] as Dictionary:
+			var report: Dictionary = (_reports[i] as Dictionary)[label] as Dictionary
+			if bool(report.get("leaving", false)):
+				_leaving_ids[int(report.get("peer_id", 0))] = true
+		var leave_wait: int = Time.get_ticks_msec()
+		while _still_leaving() and (Time.get_ticks_msec() - leave_wait) < step_limit * 1000.0:
+			await get_tree().process_frame
+		var budget: Dictionary = config.get("bandwidth", {}) as Dictionary
+		if budget.has("max_kbps") and not step.has("max_kbps"):
+			step["max_kbps"] = budget["max_kbps"]
+		var verdict: Dictionary = judge(step, _reports[i] as Dictionary, expected)
+		if not join_problem.is_empty():
+			(verdict["problems"] as PackedStringArray).append(join_problem)
+		for label: String in _dropped:
+			(verdict["problems"] as PackedStringArray).append("%s dropped without leaving" % label)
+		_dropped.clear()
 		verdict["name"] = str(step.get("name", "step %d" % (i + 1)))
 		verdicts.append(verdict)
 		var problems: PackedStringArray = verdict["problems"]
@@ -128,7 +153,59 @@ func _host_run() -> void:
 
 func _on_peer_left(id: int) -> void:
 	if not _finished and _labels.has(id):
-		print("GVSMOKE %s (peer %d) left early" % [_labels[id], id])
+		if _leaving_ids.has(id):
+			print("GVSMOKE %s (peer %d) left on purpose" % [_labels[id], id])
+		else:
+			print("GVSMOKE %s (peer %d) left early" % [_labels[id], id])
+			_dropped.append(_labels[id])
+		_labels.erase(id)
+
+
+func _still_leaving() -> bool:
+	for id: int in _leaving_ids:
+		if _labels.has(id):
+			return true
+	return false
+
+
+## "host" plus every connected client's label, sorted.
+func active_labels() -> PackedStringArray:
+	var out: PackedStringArray = ["host"]
+	var others: PackedStringArray = []
+	for id: int in _labels:
+		others.append(_labels[id])
+	others.sort()
+	out.append_array(others)
+	return out
+
+
+## Before step `number` (1-based), asks the orchestrator for the clients the config joins then (it
+## watches for join_<k>.go) and waits for each to say hello. Returns a problem, or "".
+func _late_joins(number: int, limit: float) -> String:
+	var waiting: PackedStringArray = []
+	for item: Variant in config.get("joins", []) as Array:
+		var join: Dictionary = item as Dictionary
+		if int(join.get("before_step", 0)) == number:
+			var label: String = "client%d" % int(join.get("client", 0))
+			GVReport.write_text(result_dir.path_join("join_%d.go" % int(join.get("client", 0))), str(number))
+			waiting.append(label)
+	var started: int = Time.get_ticks_msec()
+	while (Time.get_ticks_msec() - started) < limit * 1000.0:
+		var missing: bool = false
+		for label: String in waiting:
+			if not active_labels().has(label):
+				missing = true
+		if not missing:
+			return ""
+		await get_tree().process_frame
+	return "late joiner(s) %s didn't connect within %.0f s" % [", ".join(waiting), limit]
+
+
+## A client says it is about to leave on purpose (so its disconnect isn't a failure).
+@rpc("any_peer", "call_remote", "reliable")
+func _leaving() -> void:
+	if multiplayer.is_server():
+		_leaving_ids[multiplayer.get_remote_sender_id()] = true
 
 
 ## A client says which one it is, once connected.
@@ -147,18 +224,31 @@ func _step_done(step: int, state: Dictionary) -> void:
 		(_reports[step] as Dictionary)[_labels[sender]] = state
 
 
-## Checks a step's expectations against every peer's state. Returns {"problems", "states"}.
+## Checks a step's expectations against every peer's state. Returns {"problems", "states", "net"}.
 ## Expectation: {"on": "host"|"clients"|"all"|"client2", "key": "a.b", "op": "==", "value": 2}.
-static func judge(step: Dictionary, states: Dictionary, client_count: int) -> Dictionary:
+## `peers` is the client count (labels host, client1..N) or the list of labels expected this step.
+## A step's "max_kbps" fails any peer whose sent + received traffic in the step was over it.
+static func judge(step: Dictionary, states: Dictionary, peers: Variant) -> Dictionary:
 	var problems: PackedStringArray = []
-	var labels: PackedStringArray = ["host"]
-	for k: int in client_count:
-		labels.append("client%d" % (k + 1))
+	var labels: PackedStringArray = []
+	if peers is PackedStringArray:
+		labels = peers
+	else:
+		labels.append("host")
+		for k: int in int(peers):
+			labels.append("client%d" % (k + 1))
+	var net: Dictionary = {}
 	for label: String in labels:
 		if not states.has(label):
 			problems.append("%s never finished the step" % label)
 		elif int((states[label] as Dictionary).get("engine_errors", 0)) > 0:
 			problems.append("%s had %d engine error(s)" % [label, int((states[label] as Dictionary)["engine_errors"])])
+		if states.has(label) and (states[label] as Dictionary).has("net"):
+			var n: Dictionary = (states[label] as Dictionary)["net"] as Dictionary
+			var kbps: float = float(n.get("sent_kbps", 0.0)) + float(n.get("recv_kbps", 0.0))
+			net[label] = snappedf(kbps, 0.1)
+			if step.has("max_kbps") and kbps > float(step["max_kbps"]):
+				problems.append("%s used %.1f kbps in the step (budget %s)" % [label, kbps, step["max_kbps"]])
 	for item: Variant in step.get("expect", []) as Array:
 		var want: Dictionary = item as Dictionary
 		var on: String = str(want.get("on", "all"))
@@ -168,7 +258,7 @@ static func judge(step: Dictionary, states: Dictionary, client_count: int) -> Di
 			var actual: Variant = dig(states[label] as Dictionary, str(want.get("key", "")))
 			if not compare(actual, str(want.get("op", "==")), want.get("value")):
 				problems.append("%s: %s is %s, wanted %s %s" % [label, want.get("key", ""), actual, want.get("op", "=="), want.get("value")])
-	return {"problems": problems, "states": states}
+	return {"problems": problems, "states": states, "net": net}
 
 
 ## A value from nested dictionaries by a dotted key ("players.count"). null if missing.
@@ -221,7 +311,12 @@ func _run_step(step: int) -> void:
 		return
 	var spec: Dictionary = steps[step] as Dictionary
 	var action: String = _action_for(spec.get("do", {}) as Dictionary)
-	if not action.is_empty():
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if enet != null and enet.host != null:
+		enet.host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_DATA)
+		enet.host.pop_statistic(ENetConnection.HOST_TOTAL_RECEIVED_DATA)
+	_step_started = Time.get_ticks_usec()
+	if not action.is_empty() and not action.begins_with("_gv_"):
 		await adapter.smoke_step(action, spec.get("args", {}) as Dictionary)
 	var settle: float = float(spec.get("wait", 0.0))
 	if settle > 0.0:
@@ -232,11 +327,39 @@ func _run_step(step: int) -> void:
 	state["engine_errors"] = fresh.size()
 	state["peer_id"] = multiplayer.get_unique_id()
 	state["peers"] = multiplayer.get_peers().size()
+	state["net"] = _net_stats()
+	if action == "_gv_leave":
+		state["leaving"] = true  # in the report itself, so the host knows before it moves on
 	_steps_run += 1
 	if multiplayer.is_server():
 		(_reports[step] as Dictionary)["host"] = state
 	else:
 		_step_done.rpc_id(1, step, state)
+		if action == "_gv_leave":
+			await adapter.smoke_leave()
+			_leaving.rpc_id(1)
+			# Let packets already on their way (through a lag relay: up to a round trip) arrive first.
+			var lag: Dictionary = config.get("network", {}) as Dictionary
+			await get_tree().create_timer(0.3 + (float(lag.get("latency_ms", 0.0)) + float(lag.get("jitter_ms", 0.0))) / 500.0).timeout
+			_end(true, "left on purpose", {}, false)
+			multiplayer.multiplayer_peer.close()
+			await get_tree().process_frame
+			get_tree().quit(0 if _ok else 1)
+
+
+## Traffic since the step started (kilobits per second each way) and, on a client, the round trip to
+## the host in ms.
+func _net_stats() -> Dictionary:
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if enet == null or enet.host == null:
+		return {}
+	var seconds: float = maxf((Time.get_ticks_usec() - _step_started) / 1000000.0, 0.001)
+	var out: Dictionary = {
+		"sent_kbps": snappedf(enet.host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_DATA) * 8.0 / 1000.0 / seconds, 0.01),
+		"recv_kbps": snappedf(enet.host.pop_statistic(ENetConnection.HOST_TOTAL_RECEIVED_DATA) * 8.0 / 1000.0 / seconds, 0.01)}
+	if role == "client" and enet.get_peer(1) != null:
+		out["rtt_ms"] = enet.get_peer(1).get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)
+	return out
 
 
 ## This peer's action for a step's "do": the most specific key wins (client2, then clients/host, then all).

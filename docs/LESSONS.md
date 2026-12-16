@@ -100,3 +100,27 @@ while measuring (or run with `--fixed-fps`), and put it back after. *(Perf probe
 at iteration 1. Code that waited for iteration 2 always hit its 2-second limit instead, and still gave
 the right answers, only 20 times slower. When a check is slow, time its parts before blaming the work.
 *(Level audit.)*
+
+**23. Under lag, packets about a player who left arrive after they've gone.** With a lag relay between
+peers, a client that disconnected still had position updates in flight through the host. The other
+client got them after the "peer left" notice, and Godot logged `Parameter "pinfo" is null` for each.
+Without lag it never showed up. A player who quits should stop sending first, then wait out a round
+trip, then disconnect. The host should also wait for a leaver to be really gone before the next step.
+*(Co-op smoke, bad-network mode.)*
+
+**24. A getter can hide the very thing you check.** `AudioStreamPlayer.bus` answers "Master" when its
+bus doesn't exist. Reading the property found no missing buses, ever. Read what the scene saved
+(`PackedScene.get_state()`) when checking settings the engine "corrects". *(Audio audit.)*
+
+**25. Seeking a looping clip to its length lands on frame 0.** A loop check comparing the pose at 0
+with the pose at `length` always passed, because the second seek wrapped around. Sample just before
+the end. *(Animation check.)*
+
+**26. Packed arrays inside a dictionary are copies.** `(dict["items"] as PackedStringArray).append(x)`
+changes a copy and loses `x`, with no error. Build the array in a local variable and store it at the
+end. *(Project map.)*
+
+**27. A measured "too much" can be the example's own design.** The co-op example syncs positions
+every frame, so 4 peers sent ~600 kbps and tripped a 400 kbps budget. The budget was right to fire.
+Set budgets from what the game should send, and treat the first number you measure as a finding,
+not a baseline. *(Co-op smoke bandwidth.)*

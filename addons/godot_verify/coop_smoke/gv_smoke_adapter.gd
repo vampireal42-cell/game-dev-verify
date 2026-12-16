@@ -24,3 +24,10 @@ func smoke_step(action: String, _args: Dictionary) -> void:
 ## What this peer sees now. Keys are compared by the step expectations ("players": 2, ...).
 func smoke_state() -> Dictionary:
 	return {}
+
+
+## Called on a client just before it leaves on purpose ("_gv_leave"): stop sending (synchronizers,
+## RPC streams) the way the game should when a player quits. Under lag, packets about a peer that has
+## already gone reach the others late, and Godot logs errors for them ("pinfo is null").
+func smoke_leave() -> void:
+	pass

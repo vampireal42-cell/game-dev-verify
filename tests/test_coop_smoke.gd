@@ -50,3 +50,29 @@ func test_expectations() -> void:
 	assert_true(PEER.compare(null, "missing", null))
 	assert_false(PEER.compare("3", ">", 2), "no numeric comparison on strings")
 	assert_true(PEER.compare(2, "==", 2.0), "ints and floats compare as numbers")
+
+
+func test_bad_network_leave_and_late_joins() -> void:
+	var result: Dictionary = await GVCoopSmoke.new(stage).run("res://examples/coop/smoke_net.json")
+	var lines: PackedStringArray = GVCoopSmoke.step_lines(result)
+	assert_true(bool(result["ok"]), "passes through lag and loss: %s / %s" % [result["problems"], lines])
+	assert_eq(lines.size(), 7)
+	assert_any_contains(lines, "client3 joins late: ok")
+	assert_any_contains(lines, "client2 rejoins: ok")
+	assert_any_contains(lines, "(kbps: host ")
+	assert_true(int((result["relay"] as Dictionary)["forwarded"]) > 50, "traffic went through the relay: %s" % result["relay"])
+	assert_eq((result["peers"] as Dictionary).size(), 4, "host, client1, client2 (rejoined), client3")
+
+
+func test_bandwidth_budget() -> void:
+	var result: Dictionary = await GVCoopSmoke.new(stage).run("res://tests/fixtures/coop_tight_budget.json")
+	assert_false(bool(result["ok"]))
+	assert_any_contains(GVCoopSmoke.step_lines(result), "kbps in the step (budget 0.01)")
+
+
+func test_judge_with_labels_and_drops() -> void:
+	var states: Dictionary = {"host": {"net": {"sent_kbps": 3.0, "recv_kbps": 2.0}}, "client3": {}}
+	var verdict: Dictionary = PEER.judge({"max_kbps": 4}, states, PackedStringArray(["host", "client3"]))
+	assert_any_contains(verdict["problems"] as PackedStringArray, "host used 5.0 kbps")
+	assert_eq((verdict["problems"] as PackedStringArray).size(), 1, "client3 reported; client1 isn't expected")
+	assert_eq((verdict["net"] as Dictionary)["host"], 5.0)

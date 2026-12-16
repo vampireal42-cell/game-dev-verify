@@ -14,6 +14,12 @@ extends RefCounted
 ##              "expect": [{"on": "all", "key": "players", "op": "==", "value": 3}]}]
 ## "do" keys: "all", "host", "clients", or "client1".."clientN" (the most specific wins).
 ## "op": == != > >= < <= has missing. Every step also fails if a peer didn't report or had engine errors.
+##   "network": {"latency_ms": 120, "jitter_ms": 20, "loss": 0.02}   clients reach the host through a
+##                                                  relay that delays, reorders and drops packets
+##   "bandwidth": {"max_kbps": 256}                  per peer, sent + received, in every step
+##   "joins": [{"client": 3, "before_step": 4}]      a client that connects late (reuse the number of
+##                                                  one that left with "_gv_leave" for a rejoin)
+## A client leaves on purpose with the step action "_gv_leave"; one that drops without it fails.
 
 const PEER_SCENE: String = "res://addons/godot_verify/coop_smoke/coop_peer.tscn"
 const PORT_LOW: int = 24000
@@ -47,7 +53,16 @@ func run(config_path: String, client_override: int = -1) -> Dictionary:
 	out["dir"] = dir
 	var total: float = float(config.get("total_timeout", 90.0))
 	var pids: Dictionary[String, int] = {}
-	pids["host"] = _launch("host", 0, port, clients, config_path, dir)
+	var connect_port: int = port
+	var relay: GVUdpRelay = null
+	if config.has("network"):
+		connect_port = port + 1
+		relay = GVUdpRelay.new(port, connect_port, config["network"] as Dictionary)
+		host.add_child(relay)
+		if relay.start() != OK:
+			problems.append("the lag relay could not listen on port %d" % connect_port)
+	out["connect_port"] = connect_port
+	pids["host"] = _launch("host", 0, port, clients, config_path, dir, connect_port)
 	# Clients start once the host is listening (it writes host.ready), not after a fixed sleep.
 	var ready_limit: float = float(config.get("connect_timeout", 15.0))
 	while not FileAccess.file_exists(dir.path_join("host.ready")) and OS.is_process_running(pids["host"]) \
@@ -55,11 +70,29 @@ func run(config_path: String, client_override: int = -1) -> Dictionary:
 		await host.get_tree().process_frame
 	if FileAccess.file_exists(dir.path_join("host.ready")):
 		for k: int in clients:
-			pids["client%d" % (k + 1)] = _launch("client", k + 1, port, clients, config_path, dir)
+			pids["client%d" % (k + 1)] = _launch("client", k + 1, port, clients, config_path, dir, connect_port)
 	else:
 		problems.append("the host never started listening on port %d" % port)
+	var labels: Dictionary[String, bool] = {}
 	while _any_running(pids) and (Time.get_ticks_msec() - started) < total * 1000.0:
 		await host.get_tree().process_frame
+		# Late joiners: the host asks for them with join_<k>.go when their step comes.
+		for item: Variant in config.get("joins", []) as Array:
+			var k: int = int((item as Dictionary).get("client", 0))
+			var go: String = dir.path_join("join_%d.go" % k)
+			if not labels.has(go) and FileAccess.file_exists(go):
+				labels[go] = true
+				var label: String = "client%d" % k
+				if pids.has(label) and OS.is_process_running(pids[label]):
+					problems.append("%s should rejoin but is still running" % label)
+				else:
+					if pids.has(label):
+						_keep_first_result(dir, label)
+					pids[label] = _launch("client", k, port, clients, config_path, dir, connect_port)
+	if relay != null:
+		out["relay"] = {"forwarded": relay.forwarded, "dropped": relay.dropped}
+		relay.stop()
+		relay.queue_free()
 	for label: String in pids:
 		if pids[label] > 0 and OS.is_process_running(pids[label]):
 			OS.kill(pids[label])
@@ -85,13 +118,23 @@ func run(config_path: String, client_override: int = -1) -> Dictionary:
 	return out
 
 
-func _launch(role: String, index: int, port: int, clients: int, config_path: String, dir: String) -> int:
+func _launch(role: String, index: int, port: int, clients: int, config_path: String, dir: String, connect_port: int) -> int:
 	var label: String = "host" if role == "host" else "client%d" % index
+	var log_name: String = label + ".log"
+	if FileAccess.file_exists(dir.path_join(log_name)):
+		log_name = label + "_rejoin.log"
 	var args: PackedStringArray = ["--headless", "--path", ProjectSettings.globalize_path("res://"),
-		"--log-file", dir.path_join(label + ".log"), PEER_SCENE, "--",
+		"--log-file", dir.path_join(log_name), PEER_SCENE, "--",
 		"--role", role, "--index", str(index), "--port", str(port), "--clients", str(clients),
-		"--config", config_path, "--dir", dir]
+		"--config", config_path, "--dir", dir, "--connect-port", str(connect_port)]
 	return OS.create_process(OS.get_executable_path(), args)
+
+
+## A client that left and rejoins writes its result again: keep the first one beside it.
+static func _keep_first_result(dir: String, label: String) -> void:
+	var path: String = dir.path_join(label + ".json")
+	if FileAccess.file_exists(path):
+		DirAccess.rename_absolute(path, dir.path_join(label + "_first.json"))
 
 
 static func _any_running(pids: Dictionary[String, int]) -> bool:
@@ -108,5 +151,10 @@ static func step_lines(result: Dictionary) -> PackedStringArray:
 	for item: Variant in host_result.get("steps", []) as Array:
 		var verdict: Dictionary = item as Dictionary
 		var problems: Array = verdict.get("problems", []) as Array
-		lines.append("%s: %s" % [verdict.get("name", "?"), "ok" if problems.is_empty() else "; ".join(PackedStringArray(problems))])
+		var net: Dictionary = verdict.get("net", {}) as Dictionary
+		var kbps: PackedStringArray = []
+		for label: Variant in net:
+			kbps.append("%s %s" % [label, net[label]])
+		lines.append("%s: %s%s" % [verdict.get("name", "?"), "ok" if problems.is_empty() else "; ".join(PackedStringArray(problems)),
+			("  (kbps: %s)" % ", ".join(kbps)) if not kbps.is_empty() else ""])
 	return lines

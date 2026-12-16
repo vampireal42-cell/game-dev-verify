@@ -4,7 +4,7 @@ extends GVSmokeAdapter
 ## and "move" moves this peer's own box 5 m along X. State: how many players this peer sees, and the
 ## smallest X among the boxes it does not own (so "others_min_x >= 4.9" means it saw everyone move,
 ## including clients seeing other clients, which goes through the host's relay).
-## Actions: "spawn" (host), "move" (any peer).
+## Actions: "spawn" (host: a box for every peer without one, and none for peers gone), "move" (any peer).
 
 const STEP: float = 5.0
 
@@ -27,15 +27,28 @@ func smoke_step(action: String, _args: Dictionary) -> void:
 	match action:
 		"spawn":
 			if multiplayer.is_server():
-				_spawner.spawn(multiplayer.get_unique_id())
-				for id: int in multiplayer.get_peers():
-					_spawner.spawn(id)
+				var ids: Array[int] = [multiplayer.get_unique_id()]
+				ids.append_array(Array(multiplayer.get_peers()))
+				for child: Node in _world.get_children():
+					if not ids.has(int(str(child.name))):
+						child.queue_free()
+				for id: int in ids:
+					if _world.get_node_or_null(str(id)) == null:
+						_spawner.spawn(id)
 		"move":
 			var mine := _world.get_node_or_null(str(multiplayer.get_unique_id())) as Node3D
 			if mine != null:
 				mine.position.x += STEP
 		_:
 			super.smoke_step(action, _args)
+
+
+## Before leaving: stop sending this peer's position, as a game should when a player quits.
+func smoke_leave() -> void:
+	var mine := _world.get_node_or_null(str(multiplayer.get_unique_id()))
+	if mine != null:
+		(mine.get_node("Sync") as MultiplayerSynchronizer).public_visibility = false
+	await get_tree().process_frame
 
 
 func smoke_state() -> Dictionary:
