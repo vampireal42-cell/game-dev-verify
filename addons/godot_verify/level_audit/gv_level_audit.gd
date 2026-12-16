@@ -14,6 +14,10 @@ extends RefCounted
 ##   "must_fit": ["small"]                   bodies that must get through every door
 ##   "markers": {"door": "Door_", "goal": "Goal_", "cover": "Cover_", "hide": "Hide_"}
 ##   "areas": [{"name": "yard", "rect": [x0, z0, x1, z1]}]   default: one area over the whole level
+##   "points": {"door": [{"name": "Door_N", "at": [x, y, z], "yaw": 0}]}   markers given as data, for
+##                                           levels whose doors etc. live elsewhere (yaw in degrees)
+##   "ground": {"rect": [x0, z0, x1, z1], "top": 0.0}   a temporary ground slab, for a level whose
+##                                           floor is laid by something else (a map loader)
 ##   "checks": {
 ##     "reach":          {"from": "door", "to": ["goal"]},
 ##     "door_clearance": {"markers": "door", "depth": 1.0},
@@ -52,6 +56,7 @@ func _init(audit_config: Dictionary, host_node: Node3D) -> void:
 ## Audits a level already added under the host. Returns one result per area:
 ## {"name", "rect", "grade", "polygons", "looked_at": {kind: count}, "findings": Array[GVFinding]}.
 func audit(level: Node3D) -> Array[Dictionary]:
+	add_config_parts(level)
 	await host.get_tree().physics_frame
 	await host.get_tree().physics_frame
 	var markers: Dictionary[String, Array] = find_markers(level)
@@ -59,6 +64,34 @@ func audit(level: Node3D) -> Array[Dictionary]:
 	for area: Dictionary in areas(level):
 		results.append(await audit_area(level, area, markers))
 	return results
+
+
+## Adds the config's "points" (as Marker3D nodes) and "ground" (a static box) to the level, under a
+## node named GVConfigParts, so markers and navmesh see them like the level's own.
+func add_config_parts(level: Node3D) -> void:
+	var points: Dictionary = config.get("points", {}) as Dictionary
+	var ground: Dictionary = config.get("ground", {}) as Dictionary
+	if points.is_empty() and ground.is_empty():
+		return
+	var parts := Node3D.new()
+	parts.name = "GVConfigParts"
+	level.add_child(parts)
+	var prefixes: Dictionary = config.get("markers", {"door": "Door_", "goal": "Goal_", "cover": "Cover_", "hide": "Hide_"}) as Dictionary
+	for kind: Variant in points:
+		var n: int = 0
+		for item: Variant in points[kind] as Array:
+			var spec: Dictionary = item as Dictionary
+			n += 1
+			var marker := Marker3D.new()
+			marker.name = str(spec.get("name", "%s%d" % [prefixes.get(kind, str(kind) + "_"), n]))
+			parts.add_child(marker)
+			marker.global_position = GVConfig.vec3(spec.get("at", []))
+			marker.rotation.y = deg_to_rad(float(spec.get("yaw", 0.0)))
+	if not ground.is_empty():
+		var r: Rect2 = GVConfig.ground_rect(ground.get("rect", []))
+		var top: float = float(ground.get("top", 0.0))
+		var body := GVProbe.add_box(parts, AABB(Vector3(r.position.x, top - 1.0, r.position.y), Vector3(r.size.x, 1.0, r.size.y)), mask)
+		body.name = "GVGround"
 
 
 ## Marker nodes by kind, from the config's name prefixes.

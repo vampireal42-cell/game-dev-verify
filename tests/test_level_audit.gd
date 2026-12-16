@@ -114,3 +114,26 @@ func test_grade_rules() -> void:
 	assert_eq(GVReport.grade(hard, soft), "C")
 	var notes: Array[GVFinding] = [GVFinding.new("reach", GVFinding.NOTE, "x", "")]
 	assert_eq(GVReport.grade(notes, soft), "A", "notes never lower a grade")
+
+
+func test_points_and_ground_from_config() -> void:
+	# The sample level without its ground, doors given as data: a ground slab from the config holds the
+	# navmesh, and the config's door reaches the yard goal.
+	var config: Dictionary = {"areas": [{"name": "yard", "rect": [-15, -15, 0, 15]}],
+		"points": {"door": [{"name": "Door_Data", "at": [-14, 0, 4], "yaw": 90}]},
+		"ground": {"rect": [-15, -15, 15, 15], "top": 0.0},
+		"checks": {"reach": {"from": "door", "to": ["goal"]}, "door_clearance": {"markers": "door"}},
+		"bodies": {"small": [0.3, 1.0]}, "must_fit": ["small"]}
+	var level := (load(SCENE) as PackedScene).instantiate() as Node3D
+	level.get_node("Geometry/Ground").free()
+	level.get_node("Markers/Door_West").free()
+	level.get_node("Markers/Door_Gate").free()
+	level.get_node("Markers/Door_Mid").free()
+	stage.add_child(level)
+	var results: Array[Dictionary] = await GVLevelAudit.new(config, stage).audit(level)
+	var yard: Dictionary = results[0]
+	assert_true(int(yard["polygons"]) > 0, "the config ground gives a navmesh")
+	assert_eq((yard["looked_at"] as Dictionary)["door"], 1, "the config door is a marker")
+	assert_eq(_texts(yard, "reach"), PackedStringArray(), "the goal is reachable from the config door")
+	var marker := level.get_node("GVConfigParts/Door_Data") as Node3D
+	assert_almost(marker.global_basis.z.x, 1.0, 0.001, "yaw 90 turns the door's Z to +X")

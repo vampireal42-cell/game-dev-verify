@@ -93,3 +93,24 @@ func test_glob_rules_and_exact_rules() -> void:
 	assert_eq(GVConfig.rule_for(rules, "wall_4m"), {"run": 2.0}, "exact beats glob")
 	assert_eq(GVConfig.rule_for(rules, "wall_2m"), {"run": 4.0}, "glob")
 	assert_eq(GVConfig.rule_for(rules, "floor"), {}, "no match")
+
+
+func test_near_only_detail_can_be_left_out() -> void:
+	# A wall with an extra drawn-only detail mesh poking out (no collision, visibility_range_end set).
+	var scene := (load(EXAMPLES + "wall_4m.tscn") as PackedScene).instantiate() as Node3D
+	var detail := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(1, 1, 1)
+	detail.mesh = box
+	detail.position = Vector3(0, 0.5, 1.5)
+	detail.visibility_range_end = 30.0
+	scene.add_child(detail)
+	stage.add_child(scene)
+	var strict := GVPieceCheck.new({}, stage)
+	var faults: PackedStringArray = []
+	strict.structure(scene, {}, faults)
+	assert_any_contains(faults, "doesn't match the mesh box", "by default the detail counts")
+	var lenient := GVPieceCheck.new({"ignore_near_only": true}, stage)
+	faults = []
+	lenient.structure(scene, {}, faults)
+	assert_eq(faults, PackedStringArray(), "with ignore_near_only the detail is left out")

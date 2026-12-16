@@ -20,6 +20,8 @@ extends RefCounted
 ##   "max_slope": 40                    degrees, for "top"
 ##   "root_type": "StaticBody3D"        required root class ("" = any)
 ##   "skip_meshes": ["Fx*"]             mesh node name globs that are effects, not geometry
+##   "ignore_near_only": false          leave drawn-only detail (meshes with a visibility_range_end and
+##                                      no far stand-in in the piece) out of the collision-box compare
 ##   "rules": {"<piece name or glob>": {
 ##       "passes": [[x, y, z], [x, y, z]],      floor points either side, in the piece's space
 ##       "blocks": [[x, y, z], [x, y, z]],
@@ -177,9 +179,16 @@ static func shape_box(shape: Shape3D) -> AABB:
 func mesh_box(piece: Node3D) -> AABB:
 	var box := AABB()
 	var first: bool = true
-	for found: Node in piece.find_children("*", "MeshInstance3D", true, false):
+	var meshes: Array[Node] = piece.find_children("*", "MeshInstance3D", true, false)
+	var near_only_is_detail: bool = bool(config.get("ignore_near_only", false))
+	for found: Node in meshes:
+		if (found as MeshInstance3D).visibility_range_begin > 0.0:
+			near_only_is_detail = false  # a piece with a far stand-in ends all its near meshes at the switch
+	for found: Node in meshes:
 		var visual := found as MeshInstance3D
 		if visual.mesh == null or _skipped(visual) or visual.visibility_range_begin > 0.0:
+			continue
+		if near_only_is_detail and visual.visibility_range_end > 0.0:
 			continue
 		var local: AABB = (piece.global_transform.affine_inverse() * visual.global_transform) * visual.get_aabb()
 		box = local if first else box.merge(local)
