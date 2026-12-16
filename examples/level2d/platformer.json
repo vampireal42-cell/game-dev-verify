@@ -1,0 +1,14 @@
+{
+  "scene": "res://examples/level2d/platformer.tscn",
+  "mode": "platformer",
+  "bodies": {"player": [12, 40]},
+  "must_fit": ["player"],
+  "markers": {"spawn": "Spawn_", "door": "Door_", "goal": "Goal_"},
+  "checks": {
+    "reach": {"from": "spawn", "to": ["goal"]},
+    "jumps": {"height": 72, "distance": 160, "fall_bonus": 0.5},
+    "door_clearance": {"markers": "door", "depth": 80},
+    "stuck": {"markers": ["spawn", "goal"]},
+    "budget": {"nodes": 500, "lights": 4}
+  }
+}

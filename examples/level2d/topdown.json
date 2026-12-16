@@ -1,0 +1,11 @@
+{
+  "scene": "res://examples/level2d/topdown.tscn",
+  "mode": "topdown",
+  "bodies": {"player": [12, 24]},
+  "must_fit": ["player"],
+  "markers": {"spawn": "Spawn_", "door": "Door_", "goal": "Goal_"},
+  "checks": {
+    "reach": {"from": "spawn", "to": ["goal"]},
+    "door_clearance": {"markers": "door", "depth": 40}
+  }
+}

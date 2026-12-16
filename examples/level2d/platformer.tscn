@@ -1,0 +1,105 @@
+[gd_scene format=3]
+
+[sub_resource type="RectangleShape2D" id="r0"]
+size = Vector2(400, 40)
+
+[sub_resource type="RectangleShape2D" id="r1"]
+size = Vector2(160, 20)
+
+[sub_resource type="RectangleShape2D" id="r2"]
+size = Vector2(160, 20)
+
+[sub_resource type="RectangleShape2D" id="r3"]
+size = Vector2(150, 20)
+
+[sub_resource type="RectangleShape2D" id="r4"]
+size = Vector2(100, 20)
+
+[node name="Platformer" type="Node2D"]
+
+[node name="Solid" type="Node2D" parent="."]
+
+[node name="Ground" type="StaticBody2D" parent="Solid"]
+position = Vector2(200, 620)
+
+[node name="Shape" type="CollisionShape2D" parent="Solid/Ground"]
+shape = SubResource("r0")
+
+[node name="Look" type="ColorRect" parent="Solid/Ground"]
+offset_left = -200
+offset_top = -20
+offset_right = 200
+offset_bottom = 20
+color = Color(0.4, 0.45, 0.5, 1)
+
+[node name="LedgeA" type="StaticBody2D" parent="Solid"]
+position = Vector2(560, 560)
+
+[node name="Shape" type="CollisionShape2D" parent="Solid/LedgeA"]
+shape = SubResource("r1")
+
+[node name="Look" type="ColorRect" parent="Solid/LedgeA"]
+offset_left = -80
+offset_top = -10
+offset_right = 80
+offset_bottom = 10
+color = Color(0.4, 0.45, 0.5, 1)
+
+[node name="LedgeB" type="StaticBody2D" parent="Solid"]
+position = Vector2(800, 500)
+
+[node name="Shape" type="CollisionShape2D" parent="Solid/LedgeB"]
+shape = SubResource("r2")
+
+[node name="Look" type="ColorRect" parent="Solid/LedgeB"]
+offset_left = -80
+offset_top = -10
+offset_right = 80
+offset_bottom = 10
+color = Color(0.4, 0.45, 0.5, 1)
+
+[node name="LedgeFar" type="StaticBody2D" parent="Solid"]
+position = Vector2(1225, 500)
+
+[node name="Shape" type="CollisionShape2D" parent="Solid/LedgeFar"]
+shape = SubResource("r3")
+
+[node name="Look" type="ColorRect" parent="Solid/LedgeFar"]
+offset_left = -75
+offset_top = -10
+offset_right = 75
+offset_bottom = 10
+color = Color(0.4, 0.45, 0.5, 1)
+
+[node name="LowCeiling" type="StaticBody2D" parent="Solid"]
+position = Vector2(200, 570)
+
+[node name="Shape" type="CollisionShape2D" parent="Solid/LowCeiling"]
+shape = SubResource("r4")
+
+[node name="Look" type="ColorRect" parent="Solid/LowCeiling"]
+offset_left = -50
+offset_top = -10
+offset_right = 50
+offset_bottom = 10
+color = Color(0.4, 0.45, 0.5, 1)
+
+[node name="Markers" type="Node2D" parent="."]
+
+[node name="Spawn_Start" type="Marker2D" parent="Markers"]
+position = Vector2(60, 600)
+
+[node name="Goal_Ledge" type="Marker2D" parent="Markers"]
+position = Vector2(800, 490)
+
+[node name="Goal_Far" type="Marker2D" parent="Markers"]
+position = Vector2(1220, 490)
+
+[node name="Goal_Buried" type="Marker2D" parent="Markers"]
+position = Vector2(350, 625)
+
+[node name="Door_Tunnel" type="Marker2D" parent="Markers"]
+position = Vector2(200, 579)
+
+[node name="Door_Open" type="Marker2D" parent="Markers"]
+position = Vector2(40, 579)

@@ -1,0 +1,214 @@
+[gd_scene format=3]
+
+[sub_resource type="RectangleShape2D" id="r0"]
+size = Vector2(800, 20)
+
+[sub_resource type="RectangleShape2D" id="r1"]
+size = Vector2(800, 20)
+
+[sub_resource type="RectangleShape2D" id="r2"]
+size = Vector2(20, 600)
+
+[sub_resource type="RectangleShape2D" id="r3"]
+size = Vector2(20, 600)
+
+[sub_resource type="RectangleShape2D" id="r4"]
+size = Vector2(20, 300)
+
+[sub_resource type="RectangleShape2D" id="r5"]
+size = Vector2(20, 260)
+
+[sub_resource type="RectangleShape2D" id="r6"]
+size = Vector2(120, 10)
+
+[sub_resource type="RectangleShape2D" id="r7"]
+size = Vector2(120, 10)
+
+[sub_resource type="RectangleShape2D" id="r8"]
+size = Vector2(10, 100)
+
+[sub_resource type="RectangleShape2D" id="r9"]
+size = Vector2(10, 100)
+
+[sub_resource type="RectangleShape2D" id="r10"]
+size = Vector2(20, 100)
+
+[sub_resource type="RectangleShape2D" id="r11"]
+size = Vector2(20, 80)
+
+[node name="Topdown" type="Node2D"]
+
+[node name="Solid" type="Node2D" parent="."]
+
+[node name="North" type="StaticBody2D" parent="Solid"]
+position = Vector2(400, -10)
+
+[node name="Shape" type="CollisionShape2D" parent="Solid/North"]
+shape = SubResource("r0")
+
+[node name="Look" type="ColorRect" parent="Solid/North"]
+offset_left = -400
+offset_top = -10
+offset_right = 400
+offset_bottom = 10
+color = Color(0.4, 0.45, 0.5, 1)
+
+[node name="South" type="StaticBody2D" parent="Solid"]
+position = Vector2(400, 610)
+
+[node name="Shape" type="CollisionShape2D" parent="Solid/South"]
+shape = SubResource("r1")
+
+[node name="Look" type="ColorRect" parent="Solid/South"]
+offset_left = -400
+offset_top = -10
+offset_right = 400
+offset_bottom = 10
+color = Color(0.4, 0.45, 0.5, 1)
+
+[node name="West" type="StaticBody2D" parent="Solid"]
+position = Vector2(-10, 300)
+
+[node name="Shape" type="CollisionShape2D" parent="Solid/West"]
+shape = SubResource("r2")
+
+[node name="Look" type="ColorRect" parent="Solid/West"]
+offset_left = -10
+offset_top = -300
+offset_right = 10
+offset_bottom = 300
+color = Color(0.4, 0.45, 0.5, 1)
+
+[node name="East" type="StaticBody2D" parent="Solid"]
+position = Vector2(810, 300)
+
+[node name="Shape" type="CollisionShape2D" parent="Solid/East"]
+shape = SubResource("r3")
+
+[node name="Look" type="ColorRect" parent="Solid/East"]
+offset_left = -10
+offset_top = -300
+offset_right = 10
+offset_bottom = 300
+color = Color(0.4, 0.45, 0.5, 1)
+
+[node name="SplitTop" type="StaticBody2D" parent="Solid"]
+position = Vector2(400, 150)
+
+[node name="Shape" type="CollisionShape2D" parent="Solid/SplitTop"]
+shape = SubResource("r4")
+
+[node name="Look" type="ColorRect" parent="Solid/SplitTop"]
+offset_left = -10
+offset_top = -150
+offset_right = 10
+offset_bottom = 150
+color = Color(0.4, 0.45, 0.5, 1)
+
+[node name="SplitBottom" type="StaticBody2D" parent="Solid"]
+position = Vector2(400, 470)
+
+[node name="Shape" type="CollisionShape2D" parent="Solid/SplitBottom"]
+shape = SubResource("r5")
+
+[node name="Look" type="ColorRect" parent="Solid/SplitBottom"]
+offset_left = -10
+offset_top = -130
+offset_right = 10
+offset_bottom = 130
+color = Color(0.4, 0.45, 0.5, 1)
+
+[node name="VaultN" type="StaticBody2D" parent="Solid"]
+position = Vector2(650, 95)
+
+[node name="Shape" type="CollisionShape2D" parent="Solid/VaultN"]
+shape = SubResource("r6")
+
+[node name="Look" type="ColorRect" parent="Solid/VaultN"]
+offset_left = -60
+offset_top = -5
+offset_right = 60
+offset_bottom = 5
+color = Color(0.4, 0.45, 0.5, 1)
+
+[node name="VaultS" type="StaticBody2D" parent="Solid"]
+position = Vector2(650, 205)
+
+[node name="Shape" type="CollisionShape2D" parent="Solid/VaultS"]
+shape = SubResource("r7")
+
+[node name="Look" type="ColorRect" parent="Solid/VaultS"]
+offset_left = -60
+offset_top = -5
+offset_right = 60
+offset_bottom = 5
+color = Color(0.4, 0.45, 0.5, 1)
+
+[node name="VaultW" type="StaticBody2D" parent="Solid"]
+position = Vector2(595, 150)
+
+[node name="Shape" type="CollisionShape2D" parent="Solid/VaultW"]
+shape = SubResource("r8")
+
+[node name="Look" type="ColorRect" parent="Solid/VaultW"]
+offset_left = -5
+offset_top = -50
+offset_right = 5
+offset_bottom = 50
+color = Color(0.4, 0.45, 0.5, 1)
+
+[node name="VaultE" type="StaticBody2D" parent="Solid"]
+position = Vector2(705, 150)
+
+[node name="Shape" type="CollisionShape2D" parent="Solid/VaultE"]
+shape = SubResource("r9")
+
+[node name="Look" type="ColorRect" parent="Solid/VaultE"]
+offset_left = -5
+offset_top = -50
+offset_right = 5
+offset_bottom = 50
+color = Color(0.4, 0.45, 0.5, 1)
+
+[node name="SlitTop" type="StaticBody2D" parent="Solid"]
+position = Vector2(200, 50)
+
+[node name="Shape" type="CollisionShape2D" parent="Solid/SlitTop"]
+shape = SubResource("r10")
+
+[node name="Look" type="ColorRect" parent="Solid/SlitTop"]
+offset_left = -10
+offset_top = -50
+offset_right = 10
+offset_bottom = 50
+color = Color(0.4, 0.45, 0.5, 1)
+
+[node name="SlitBottom" type="StaticBody2D" parent="Solid"]
+position = Vector2(200, 160)
+
+[node name="Shape" type="CollisionShape2D" parent="Solid/SlitBottom"]
+shape = SubResource("r11")
+
+[node name="Look" type="ColorRect" parent="Solid/SlitBottom"]
+offset_left = -10
+offset_top = -40
+offset_right = 10
+offset_bottom = 40
+color = Color(0.4, 0.45, 0.5, 1)
+
+[node name="Markers" type="Node2D" parent="."]
+
+[node name="Spawn_A" type="Marker2D" parent="Markers"]
+position = Vector2(100, 400)
+
+[node name="Goal_Room" type="Marker2D" parent="Markers"]
+position = Vector2(600, 500)
+
+[node name="Goal_Vault" type="Marker2D" parent="Markers"]
+position = Vector2(650, 150)
+
+[node name="Door_Mid" type="Marker2D" parent="Markers"]
+position = Vector2(400, 320)
+
+[node name="Door_Slit" type="Marker2D" parent="Markers"]
+position = Vector2(200, 110)

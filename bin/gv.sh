@@ -23,6 +23,7 @@
 #   ui CONFIG              UI at several sizes: off-screen, cut text, overlap, font px, contrast, focus
 #   audio CONFIG           loudness, peaks, missing/unused sounds, buses, 3D range, sounds on cue
 #   rpc [CONFIG]           RPC trust audit: any_peer RPCs that never check the sender, object decoding
+#   level2d CONFIG         2D level: reach (navmesh or jumps), doors, stuck spawns, budget (+ --scene)
 #   check                  import + load + test: the full self-check
 #   init PRESET            write starting configs into verify/ from presets/PRESET.json (never overwrites;
 #                          presets: action-3d, coop-3d, topdown-3d); then the gv-setup skill fills them in
@@ -219,6 +220,7 @@ case "$command" in
 	rpc)
 		if [ $# -ge 1 ] && [ "${1#-}" = "$1" ]; then config="$1"; shift; set -- --config "$config" "$@"; fi
 		godot "$ADDON/net/rpc_audit.tscn" -- "$@" ;;
+	level2d) need_config level2d "$@"; config="$1"; shift; godot "$ADDON/level2d/level_audit_2d.tscn" -- --config "$config" "$@" ;;
 	check)
 		do_import || exit 1
 		echo "== Load everything =="
