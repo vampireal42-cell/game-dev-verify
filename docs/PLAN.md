@@ -1,0 +1,166 @@
+# godot-verify: plan
+
+Working title. Name options are at the end, under "Open decisions".
+
+## The idea in one paragraph
+
+AI agents can now edit and run Godot projects through a dozen MCP servers. What they can't do well is
+**tell whether the result is good**. "The scene loads" is not "the door is wide enough", "the piece
+doesn't flicker", "the level has a second way out" or "co-op still works". This repo is a set of
+**checks** an agent (or a person) runs headlessly and gets a plain verdict from: pass/fail, a grade,
+the exact place that failed, and who should fix it. The game's own rules (body sizes, which pieces are
+doors, how much open ground is too much) live in **data files**, not in the code, so the same checks
+work for any Godot 4 game.
+
+All of it comes from about two months of building a co-op 3D stealth game with agents, where every
+check below was written because something slipped through without it. None of that game's content
+is in this repo.
+
+## Principles
+
+1. **A check answers a question with numbers.** "Gap of 14 m without cover at (3, -8), limit 12" beats
+   "looks exposed". Every finding has a place, a measured value and the limit.
+2. **Game rules are data.** Bodies, door rules, grade thresholds and who fixes what come from a JSON
+   config. The code knows geometry, physics and navmeshes, not your game.
+3. **Measure the real thing.** Checks use the real meshes, real collision shapes and a real
+   `CharacterBody3D` / navmesh. They never trust constants or origins (see LESSONS.md).
+4. **Say what was looked at.** A check that found nothing to check says so ("0 pieces matched") and
+   is not reported as a pass.
+5. **Cheap first, then deep.** A fast "only what changed" check runs on every edit; the deep audits run
+   at the end of a phase.
+6. **Headless and time-boxed.** Every tool runs with `--headless`, exits 0/1, writes a report file and
+   finishes in seconds to a few minutes. Nothing runs silently for long.
+7. **Static typing, Godot 4 only.** Every script is fully typed GDScript and runs on 4.7 and 4.8.
+8. **Grades with a fixer.** Results can roll up into A/B/C grades, and each finding names who fixes it
+   (for example: the generator, the artist, the level layout). Agents can then route work without guessing.
+
+## What goes in
+
+Status: **P1** = this first pass (ported, tested), **P2/P3** = later phases, in order.
+
+| # | Tool | What it answers | Phase |
+|---|------|-----------------|-------|
+| 1 | **Load-everything check** | Does every script, scene and resource in the project load and instance with no engine errors? | P1 ✅ |
+| 2 | **Changed-only check** | Same, but only for files changed since a git ref plus everything that uses them. Seconds instead of minutes. | P1 ✅ |
+| 3 | **Unit-test runner** | A tiny dependency-free runner (`test_*.gd`, `test_*` methods, `await` allowed). GUT and GdUnit4 are better for big suites; this one exists so the tools test themselves with zero setup. | P1 ✅ |
+| 4 | **Piece check** | For modular kit pieces: correct structure, collision covers the mesh, no z-fighting (inside a piece and against its neighbour in a run), which bodies fit through a doorway, walls really block, walkable tops have no holes or steep spots, a real character can climb the stairs. | P1 ✅ |
+| 5 | **Level audit core** | Bakes a navmesh **per area** and checks: markers reachable, door clearance for each body, longest stretch of route with no cover, a goal with only one way out. A/B/C grade per area and a "who fixes" per finding. | P1 ✅ |
+| 6 | Piece grade sheet | Roll piece-check results into A/B/C per piece with a numbered checklist, like the level grades. | P2 |
+| 7 | Level audit, more checks | Sightlines (open vs tight areas), light leaks through walls, collision vs looks mismatch (invisible walls, ghost meshes), navmesh snags for a thinner body, camera room, mesh cost budgets (tris, draw calls, lights, shapes), z-fighting between pieces in a level, floating and doubled pieces, grid snap. | P2 |
+| 8 | Grades page generator | JSON findings → a markdown/HTML table per area, sorted by fixer. | P2 |
+| 9 | Rule-based placer | Fill an area from a plain layout (rects + doors + kinds) with kit pieces by rules in data, then run the audit on the result. Generator + checker in one loop. | P3 |
+| 10 | **Headless co-op smoke test** | Host + N clients on one machine with `--headless`: everyone spawns, the host sees each client move, chosen state replicates. A harness plus hooks your game implements. | P2 |
+| 11 | Scenario runner | Run every `tests/scenarios/*.tscn` in parallel jobs, each exits 0/1, with a timeout per scene and a results history file. | P2 |
+| 12 | Soak and flakiness | Repeat scenarios N times; read the history to call tests "proven flaky" vs "suspected" with honest counts. | P2 |
+| 13 | Perf probes | Per-frame cost of a feature (with/without, N frames), a camera tour that measures frame time at points and what each switch-off saves, hitch log while walking a route. | P2 |
+| 14 | Agent skills | Claude Code skills that call the tools and explain the results: `/verify`, `/piece-check`, `/level-audit`, `/flaky`, `/perf`. Some adapted from Claude-Code-Game-Studios (MIT, attribution kept). | P2 |
+| 15 | Pre-commit check | Blocks untyped `var`, missing return types, Godot 3 syntax, `@warning_ignore` on typing, conflict markers, committed secrets. Looks only at added lines. | P2 |
+| 16 | Credits audit (Steam AI disclosure) | Every asset file on disk has a row in `CREDITS.md` saying where it came from (made by hand, licensed, AI-generated with which tool), so the Steam "AI content" form can be filled honestly. | P2 |
+| 17 | Template project | A new Godot 4.7 project with the addon, a `CLAUDE.md`, the skills, hooks and a CI workflow already wired. | P3 |
+| 18 | Editor live-edit bridge | An editor plugin that lets an agent move/inspect nodes in the open editor and rerun a check on the spot. | Later |
+| 19 | Runtime inspector | In a running game: dump the tree, positions, physics state and recent errors to JSON on request, so an agent can check a live play session. | Later |
+
+### How each one is generalised
+
+- **Load-everything + changed-only.** The game's version had a hard-coded skip list. Now: `--root`,
+  `--skip` (repeatable), `.gdignore` honoured, and a `--changed <git ref>` mode. Changed-only uses
+  `ResourceLoader.get_dependencies` (reads the files, loads nothing) to find every scene/resource that
+  uses a changed file. It also finds every script that names a changed script's `class_name`, because
+  script-to-script use doesn't show up as a dependency.
+- **Piece check.** The game's version had large `const` tables of piece names, body sizes and paths.
+  Now one JSON config: `bodies` (name → radius, height), `must_fit` (the body that must get through
+  doors), and `rules` keyed by piece name **or glob** (`"*door*"`). A rule can list `passes`
+  (from/to points a body walks through), `blocks` (points either side that must stay apart), `top` (a
+  rect + height band that must be solid walkable ground), `climb` (a real character walks from A to B,
+  with extra ground boxes), `run` (spacing for butting copies together for the z-fight test). Collision
+  works for any shape type (the old one assumed one concave shape named "Shape"). Mesh reading works for
+  any `Mesh`, including primitives.
+- **Level audit.** The game's version read its own layout format, its own marker names and its own
+  tier rules. Now: `areas` are rects in the config (or `Area_*` marker boxes in the scene), markers are
+  found by name prefix from the config (`"door": "Door_"`), each check has its parameters in the
+  config, and grade rules (`soft` checks, warns per fail, max soft fails for B) and `fixers` are data.
+- **Co-op smoke (P2).** The game's version knew its own menu, morph and RPCs. The general one is a
+  harness: start host and clients with a free port, wait for `SMOKE ...` lines, compare. A small
+  interface (`_smoke_ready()`, `_smoke_state() -> Dictionary`) is what the game implements.
+- **Perf probes (P2).** Generic "measure N frames with/without X" where X is a node group or a
+  callable; tour points come from markers.
+- **Skills (P2).** Rewritten so they call these tools and don't mention any one game. Adapted ones keep
+  "Adapted from … (MIT)".
+
+## Folder layout
+
+```
+godot-verify/
+  project.godot              the tools' own test project (Godot 4.7, Jolt)
+  addons/godot_verify/       the drop-in addon: copy this folder into any project
+    core/                    findings, reports, grades, config and arg reading, body probes
+    load_check/              load_all.tscn, run_tests.tscn
+    piece_check/             piece_check.tscn and its library
+    level_audit/             level_audit.tscn and its library
+  bin/gv.sh                  one wrapper: import, load, changed, test, pieces, level
+  examples/                  tiny neutral sample pieces and a sample level + configs
+  tests/                     the tools' own tests (test_*.gd), and fixtures
+  docs/                      PLAN.md, LESSONS.md, one page per tool (later)
+```
+
+Tools run as **scenes** (not `--script`), so a user's autoloads are registered like in their game.
+
+## Gap check: what already exists
+
+Searched GitHub, the Godot Asset Library, npm and MCP directories (December 2026).
+
+| Existing | What it does | Overlap |
+|----------|--------------|---------|
+| [Coding-Solo/godot-mcp](https://docsearch.algolia.com/mcp/docs/repo/coding-solo/godot-mcp), [hi-godot/godot-ai](https://docsearch.algolia.com/mcp/docs/repo/hi-godot/godot-ai), [Godot MCP Runtime](https://mcpservers.org/servers/erodenn/godot-mcp-runtime), [Beckett](https://forum.godotengine.org/t/beckett-zero-sidecar-mcp-server-for-godot-4-2-the-ai-sees-and-optionally-playtests-your-game/141177), Godot MCP Enhanced, godotwright, gdharness | Hands for agents: create scenes/nodes, run the project, screenshots, input. | None on checks. These are where our tools would be *called from*. |
+| [Godot Agent Loop](https://cdn.jsdelivr.net/gh/beremaran/godot-agent-loop@main/README.md) (MIT) | MCP with `run_project_tests` (native/GUT/GdUnit4) and `verify_project` ("bounded runtime evidence"), export checks. | Closest in spirit. It runs *your* tests and checks the project boots. It has no level, piece, navmesh or co-op checks. |
+| [Godot Doctor](https://www.godotengine.org/asset-library/asset/4374) (MIT) | Declarative validation rules on nodes/resources, editor dock and CLI. | Good for "this export is set". Not geometry, physics or navmesh. We could later emit findings in a format it reads. |
+| godot-project-doctor (PyPI) | Static analysis: circular deps, missing main scene. | Small overlap with the load check. |
+| [GUT](https://github.com/bitwes/Gut), [GdUnit4](https://github.com/MikeSchulze/gdUnit4) | Full unit-test frameworks with CI actions. | Overlaps our tiny test runner only. We don't compete: our runner exists for zero-setup self-tests. |
+| Godot's `--headless --quit-after N` | Catches boot errors. | Our load check is the thorough version (every file, not just the main scene). |
+| Blender add-ons (Meshproof, Fits, Game Export Checker; commercial) | Mesh checks before export, some claim z-fighting. | Different side of the pipeline. None runs inside Godot against the imported scene, collision included. |
+| Research: [navmesh validation by voxel analysis](https://arxiv.org/pdf/2605.21397) | Offline navmesh-vs-geometry consistency. | Academic, not a Godot tool. |
+| Agent skill packs (Claude-Code-Game-Studios, gd-agentic-skills, godot-skills) | Prompts/workflows for game dev with agents. | Workflow only. They don't ship the measuring tools. |
+
+**What's genuinely new here** (no existing Godot tool found doing it):
+
+1. **Z-fighting detection inside Godot** on the imported meshes: coplanar same-facing overlap, hidden
+   faces buried in solids ignored, and a piece tested against a copy of itself butted on in a run.
+2. **Body-fit checks for modular pieces**: which body sizes get through a doorway, whether a wall
+   really blocks, whether stairs are climbable by a real `CharacterBody3D`.
+3. **Per-area navmesh level audit with gameplay rules as data**: cover gaps along routes, "one way out"
+   by cutting the best route and re-baking, door clearance per body, with A/B/C grades and a
+   "who fixes" on every finding.
+4. **Changed-only load check** driven by git plus reverse dependencies (including `class_name` use).
+5. **Headless co-op smoke harness** with real peers on one machine (P2). Search found only advice to
+   mock networking.
+6. **Everything framed for agents**: one exit code, one report file, numbers in every finding, "what was
+   looked at" always printed.
+
+Honest limits: none of this replaces playtesting or a person looking at renders. "Looks right" and
+"feels fun" stay human calls; the tools only remove the measurable mistakes first.
+
+**Name clash found:** a skill called `godot-verify` already exists on skills.sh (chen19007/my_skills).
+Another reason to choose a different public name.
+
+## Phases
+
+- **P1 (this pass):** plan, lessons, test project, ported tools 1–5 with passing headless tests on
+  4.7.2 and 4.8.
+- **P2:** level audit extra checks, piece grades, grades page, co-op smoke harness, scenario runner +
+  flakiness, perf probes, pre-commit check, credits audit, skills.
+- **P3:** rule-based placer, template project, docs site, CI workflow (GitHub Actions with a Godot
+  image) once the owner decides to publish.
+- **Later:** editor live-edit bridge, runtime inspector, maybe an MCP wrapper so MCP-only agents can
+  call the checks.
+
+## Open decisions (for the owner)
+
+1. **Name.** Options: `godot-verify` (plain, clashes with a skill name), `godot-checkup`, `plumbline`
+   (a builder's tool for "is it true"), `levelproof`, `gdcheck`, `proofkit`, `godot-inspector-general`.
+2. **License.** Suggested **MIT**: the same as Godot, GUT, GdUnit4 and the adapted skills, so anyone can
+   drop it in. Alternative: Apache-2.0 (adds a patent grant). Not finalised. No LICENSE file until you
+   choose.
+3. **Next tools.** Suggested order: co-op smoke harness → level audit extra checks → skills →
+   perf probes → credits audit → placer.
+4. **Config format.** JSON now (agents and Python read it easily). Godot `.tres` resources would give
+   an inspector UI. Could support both later.

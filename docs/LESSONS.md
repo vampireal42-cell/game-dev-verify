@@ -1,0 +1,90 @@
+# Lessons
+
+What two months of building a 3D co-op game with AI agents taught us about checking their work.
+Each lesson is the reason one of the tools exists. They are general: none depends on one game.
+
+## Measuring
+
+**1. Measure, don't eyeball.** A part placed "by eye" took five rounds to get right. A part placed after
+reading the real bounds and rendering a dead-on front and side view took one. Print the numbers,
+change, then measure again.
+
+**2. Measure against the real meshes, not the constants.** A roof built from "wall height = 3.0" went
+through the walls, because the real wall had a 6 cm proud window frame and an eave 10 cm lower than the
+constant said. Check clashes against the finished meshes and collision, not the numbers you built
+them from. *(Piece check, level audit.)*
+
+**3. One render is not a check.** Two "fixed" visuals in a row were still wrong from another angle or
+another animation frame. A check samples every frame of every clip, or every point on a grid, and
+fails on the worst one. *(Fit checks, P2.)*
+
+**4. Test the thing the player uses.** A capsule sweep said the stairs were fine; a real
+`CharacterBody3D` with `move_and_slide` stuck on the second step. Where it matters (climbing, doors),
+use the real controller's way of moving. *(Piece check `climb`.)*
+
+**5. Collision is half the piece.** The first full run over a kit found one-sided collision on *every*
+piece, and collision boxes left over from an older mesh. Renders never show either. *(Piece check
+structure + collision-box test.)*
+
+**6. Neighbours cause bugs a piece alone doesn't have.** Wall pieces were clean on their own and
+flickered where two met in a run, because their end caps lay in the same plane. Test a piece next to a
+copy of itself. *(Piece check `run`.)*
+
+## Checking
+
+**7. Make every finding say where, how much and what the limit is.** "Exposed" leads to an argument.
+"14 m of route without cover near (3, -8), limit 12" leads to a fix.
+
+**8. Name who fixes it.** In a pipeline with generators, hand edits and a paper layout, the same symptom
+has different owners. A finding that says *who* (the generator, the artist, the layout) gets routed
+right the first time. *(Fixer field in every finding.)*
+
+**9. Grade, don't just pass/fail.** A/B/C per area lets you ship B and keep a list, instead of either
+ignoring 40 warnings or blocking on all of them. Make some checks "soft" (they cap at B) and count a
+few warnings as one fail, or warnings pile up forever. *(Grades.)*
+
+**10. A check with nothing to look at is not a pass.** A flakiness report that read zero runs once said
+"no flaky tests". Every tool prints what it looked at, and "0 things checked" is its own verdict.
+
+**11. Pieces perfect before building.** Every fault in a kit piece is copied into every level that uses
+it. Check the kit until it has zero faults, then build. Fix faults at the source (the generator
+script), never by hand in a copy.
+
+**12. "Can reach" is not enough for stealth and co-op.** A goal you can reach by exactly one corridor is
+a trap once someone stands in it. Cut the best route and re-bake: if nothing else gets out, it's one
+way out. *(Level audit `one_way_out`.)*
+
+## Running
+
+**13. Cheap check always, deep check at the end of a phase.** Running the full suite after every small
+step slowed everything down, and people stopped it. A seconds-long "only what changed" check after each
+edit, and the long audits once per phase, is the rhythm that stuck. *(Changed-only check.)*
+
+**14. Pick checks by what changed.** Docs or art only: the load check. One system: the load check plus
+that system's scenarios. Network or physics code: those scenarios. The full co-op smoke: only before
+a build goes to players. Say which checks ran in the hand-off note.
+
+**15. Never let a long run go silent.** A throwaway scan once ran for an hour while the person was told
+"still running". Put a timeout on everything, check anything past a few minutes, and stop and rewrite
+a slow script rather than wait for it.
+
+**16. Time every per-frame feature.** A per-frame search passed all its fit tests and cost 3 s a frame.
+Found only by profiling. Anything that runs per character per frame gets a with/without frame-cost
+measurement before it's committed. *(Perf probes, P2.)*
+
+**17. Share the machine politely.** Two agents in one checkout switched branches under each other, and
+heavy Godot runs made the other's smoke test fail from load. Use separate worktrees, cap how many Godot
+jobs run at once, and check for other live runs first.
+
+**18. Show images for the things numbers can't judge.** Tools remove the measurable mistakes; a person
+still judges the look. Render it and show it before calling visual work done.
+
+## Agents
+
+**19. Ask before building, in one batch.** Multiple-choice questions up front ("lock: padlock / keypad /
+none?") cost less than three rebuilds.
+
+**20. Rules in data, so a person owns them.** In the original game the door lists, body sizes and
+cover limits were long constant tables inside the check scripts, edited by the same agent whose work
+was being checked. A config file keeps the rules visible and diffable, and makes a change to a limit a
+separate, reviewable edit from a change to the level.
