@@ -1,0 +1,17 @@
+{
+  "sets": [
+    {
+      "name": "items",
+      "files": ["res://examples/data/*.tres"],
+      "class": "ExampleItem",
+      "fields": {
+        "title": {"required": true},
+        "weight": {"min": 0, "max": 50},
+        "kind": {"one_of": ["tool", "food"]},
+        "scene": {"exists": true}
+      },
+      "unique": ["id"],
+      "table": ["id", "title", "weight", "kind"]
+    }
+  ]
+}

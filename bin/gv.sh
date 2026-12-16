@@ -16,6 +16,9 @@
 #   anim CONFIG            animation check: held items, feet, loops, pops, tree, rig (+ --only)
 #                          (GV_WINDOWED=1 and --sheets: render sheets of each bad clip's worst frame)
 #   sheet CONFIG           render sheets: front/side/top with bounds and points (opens a window)
+#   map                    project map for agents -> PROJECT_MAP.md        (+ --root, --skip, --out)
+#   health [CONFIG]        broken connections and node paths, unused files (+ --changed REF --owner NAME)
+#   data CONFIG            data resources: ranges, required, unique, balance table
 #   check                  import + load + test: the full self-check
 #   install PROJECT_DIR    copy the addon, this wrapper (as tools/gv.sh) and the skills
 #                          (.claude/skills/gv-*) into a Godot project
@@ -148,6 +151,11 @@ case "$command" in
 		;;
 	anim) need_config anim "$@"; config="$1"; shift; godot "$ADDON/anim/anim_check.tscn" -- --config "$config" "$@" ;;
 	sheet) need_config sheet "$@"; config="$1"; shift; GV_WINDOWED=1 godot "$ADDON/sheet/sheet.tscn" -- --config "$config" "$@" ;;
+	map) godot "$ADDON/health/map.tscn" -- "$@" ;;
+	health)
+		if [ $# -ge 1 ] && [ "${1#-}" = "$1" ]; then config="$1"; shift; set -- --config "$config" "$@"; fi
+		godot "$ADDON/health/health.tscn" -- "$@" ;;
+	data) need_config data "$@"; config="$1"; shift; godot "$ADDON/health/data_check.tscn" -- --config "$config" "$@" ;;
 	check)
 		do_import || exit 1
 		echo "== Load everything =="

@@ -18,6 +18,11 @@ func needs_config() -> bool:
 	return true
 
 
+## Where the short markdown report goes (the .json goes beside it).
+func report_path() -> String:
+	return GVConfig.arg(args, "--out", "user://%s.md" % tool_name())
+
+
 ## Override. Returns {"count": int (things looked at; 0 = NOT RUN), "looked_at": String,
 ## "findings": Array[GVFinding], "lines": PackedStringArray (optional extra output), "data": Dictionary
 ## (optional, goes into the json)} or {"error": String}.
@@ -72,7 +77,7 @@ func finish(result: Dictionary) -> int:
 		md.append("")
 	for f: GVFinding in findings:
 		md.append("- **%s** `%s` (%s): %s" % [f.level, f.check, f.fixer, f.text])
-	var out: String = GVConfig.arg(args, "--out", "user://%s.md" % tool_name())
+	var out: String = report_path()
 	GVReport.write_text(out, "\n".join(md) + "\n")
 	var data: Dictionary = (result.get("data", {}) as Dictionary).duplicate()
 	data["findings"] = GVReport.findings_to_array(findings)

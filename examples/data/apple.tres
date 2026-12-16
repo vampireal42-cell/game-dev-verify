@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ExampleItem" format=3]
+
+[ext_resource type="Script" path="res://examples/data/example_item.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "apple"
+title = "Apple"
+weight = 0.2
+kind = "food"
+scene = ""

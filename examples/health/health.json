@@ -1,0 +1,10 @@
+{
+  "roots": ["res://"],
+  "skip": ["res://addons", "res://tests/fixtures"],
+  "entry": ["res://tests/**", "res://examples/**"],
+  "owners": {
+    "tools": ["addons/**", "bin/**", "skills/**", "mcp/**"],
+    "examples": ["examples/**", "tools_dev/**"],
+    "shared": ["docs/**", "README.md", "tests/**"]
+  }
+}
