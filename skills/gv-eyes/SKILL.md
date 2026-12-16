@@ -7,6 +7,6 @@ description: Look at and drive the running Godot game with godot-verify eyes, th
 2. Look before you act: `eyes` `{"cmd": "tree", "params": {"depth": 2}}` for the real node names, then `snapshot` the nodes that matter (position, velocity, playing animation, AnimationTree state, plus any `props`).
 3. Drive it like a player: `hold {action, seconds}` for movement, `input {action|key|mouse_button, pressed}` for presses, `wait {seconds}` to let things happen. Then `snapshot` again and compare numbers. Prefer actions from the project's input map (see PROJECT_MAP.md) over raw keys.
 4. Reproducing a bug: describe the steps as eyes commands, run them, and report the snapshots before and after. `record_start` / `record_stop` saves the input so `replay` can repeat it exactly, which is good evidence for a fix.
-5. Pictures: `eyes_screenshot` (windowed), optionally from a named `Camera3D`. Send the image to the user when the question is about looks; numbers alone can't say "it looks wrong".
+5. Pictures: `eyes_screenshot` (windowed), optionally from a named `Camera3D` or `Camera2D`. Send the image to the user when the question is about looks; numbers alone can't say "it looks wrong".
 6. `call` and `set` change the game directly. Use them to set up a situation (teleport to a spot, give an item), never to fake a result you are checking.
 7. Always `eyes_stop` when done, so no Godot process is left running.

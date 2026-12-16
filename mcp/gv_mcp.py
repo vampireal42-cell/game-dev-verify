@@ -50,7 +50,7 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {
          "cmd": {"type": "string", "enum": EYES_COMMANDS},
          "params": {"type": "object"}}, "required": ["cmd"]}},
-    {"name": "eyes_screenshot", "description": "A screenshot of the running game (main view, or the Camera3D at 'camera'). Needs eyes_start with windowed=true.",
+    {"name": "eyes_screenshot", "description": "A screenshot of the running game (main view, or the Camera3D or Camera2D at 'camera'). Needs eyes_start with windowed=true.",
      "inputSchema": {"type": "object", "properties": {"camera": {"type": "string"}}}},
     {"name": "eyes_stop", "description": "Stop the game started with eyes_start.", "inputSchema": {"type": "object", "properties": {}}},
 ]

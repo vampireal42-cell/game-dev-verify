@@ -211,6 +211,7 @@ static func snapshot(node: Node, props: Array) -> Dictionary:
 		out["visible"] = (node as CanvasItem).is_visible_in_tree()
 		if node is Node2D:
 			out["position"] = to_json((node as Node2D).global_position)
+			out["rotation_deg"] = snappedf((node as Node2D).global_rotation_degrees, 0.01)
 	for key: String in ["velocity", "linear_velocity"]:
 		if key in node:
 			out["velocity"] = to_json(node.get(key))
@@ -294,18 +295,24 @@ func replay(file: String) -> Variant:
 func screenshot(camera_path: String, file: String) -> Variant:
 	if DisplayServer.get_name() == "headless":
 		return {"error": "headless: start the game with a window (eyes_start windowed) for screenshots"}
-	var previous: Camera3D = get_viewport().get_camera_3d()
-	var cam: Camera3D = null
+	var previous: Node = get_viewport().get_camera_3d()
+	var cam: Node = null
 	if not camera_path.is_empty():
-		cam = _node(camera_path) as Camera3D
-		if cam == null:
-			return {"error": "no Camera3D at %s" % camera_path}
-		cam.make_current()
+		cam = _node(camera_path)
+		if cam is Camera3D:
+			(cam as Camera3D).make_current()
+		elif cam is Camera2D:
+			previous = get_viewport().get_camera_2d()
+			(cam as Camera2D).make_current()
+		else:
+			return {"error": "no Camera3D or Camera2D at %s" % camera_path}
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	var img: Image = get_viewport().get_texture().get_image()
-	if cam != null and previous != null:
-		previous.make_current()
+	if cam != null and previous is Camera3D:
+		(previous as Camera3D).make_current()
+	elif cam != null and previous is Camera2D:
+		(previous as Camera2D).make_current()
 	_shots += 1
 	var path: String = file if not file.is_empty() else "user://eyes/shot_%03d.png" % _shots
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path).get_base_dir())

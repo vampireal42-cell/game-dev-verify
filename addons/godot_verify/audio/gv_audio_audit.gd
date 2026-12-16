@@ -8,6 +8,7 @@ extends RefCounted
 ##   "categories": {"ui": {"match": ["*/ui/*"], "lufs": [-26, -16], "peak_db": -1.0}}   first match wins
 ##   "bus_for": {"*/ui/*": "UI"}             a stream path glob -> the bus its players should use
 ##   "range_3d": [5, 120], "audible_db": -40  how far a 3D sound should carry (metres, at this level)
+##   "range_2d": [200, 3000]                 how far a 2D sound carries (its max_distance, px)
 ##   "max_seconds": 30                       longest sound measured (compressed ones play in real time)
 ##   "cues": [{"scene": "res://door.tscn", "call": {"node": "Door", "method": "open"}, "expect": ["*door*"], "within": 1.0}]
 
@@ -298,6 +299,10 @@ func check_players() -> void:
 			for glob: Variant in bus_for:
 				if not stream_path.is_empty() and GVTool.matches(stream_path, [glob]) and bus != str(bus_for[glob]):
 					findings.append(GVFinding.new("sound_bus", GVFinding.WARN, "sound", "%s plays %s on '%s'; it should be on '%s'" % [where, stream_path.get_file(), bus, bus_for[glob]]))
+			if node is AudioStreamPlayer2D and config.has("range_2d"):
+				var f2: GVFinding = range_2d(node as AudioStreamPlayer2D, where, config["range_2d"] as Array)
+				if f2 != null:
+					findings.append(f2)
 			if node is AudioStreamPlayer3D:
 				var p3 := node as AudioStreamPlayer3D
 				var reach: float = audible_distance(p3, audible_db)
@@ -306,6 +311,13 @@ func check_players() -> void:
 				elif reach > float(range_3d[1]) or reach < float(range_3d[0]):
 					findings.append(GVFinding.new("sound_range", GVFinding.WARN, "sound", "%s is heard out to %.0f m (expected %s to %s m)" % [where, reach, range_3d[0], range_3d[1]]))
 		root.free()
+
+
+## A 2D player is silent past max_distance; is that within `limits` [min, max] px?
+static func range_2d(p: AudioStreamPlayer2D, where: String, limits: Array) -> GVFinding:
+	if p.max_distance > float(limits[1]) or p.max_distance < float(limits[0]):
+		return GVFinding.new("sound_range", GVFinding.WARN, "sound", "%s is heard out to %.0f px (expected %s to %s px; set max_distance)" % [where, p.max_distance, limits[0], limits[1]])
+	return null
 
 
 ## The bus name each node of the scene saved, keyed by its path from the root ("." for the root).

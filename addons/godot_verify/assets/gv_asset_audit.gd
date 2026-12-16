@@ -6,7 +6,10 @@ extends RefCounted
 ##   "types": {"prop": {"match": ["props/**"], "size_min": [0.1, 0.1, 0.1], "size_max": [5, 5, 5], "upright": false,
 ##             "pivot": "base", "tris": 5000, "materials": 4, "collision": "required"|"optional"|"none",
 ##             "simple_collision": true}}         first type whose "match" fits wins; "*" types catch the rest
-##   "texture_rules": {"max_size": 2048, "power_of_two": true, "mipmaps": ["textures/world/**"]}
+##   "texture_rules": {"max_size": 2048, "power_of_two": true, "mipmaps": ["textures/world/**"],
+##                     "pixel_art": ["sprites/**"], "multiple_of": 16}
+##     pixel_art: these must import without mipmaps or lossy/VRAM compression, and the project's default
+##     canvas filter should be Nearest; multiple_of: 2D art sized in whole tiles
 ##   "credits": {"file": "res://CREDITS.md", "file_column": "File", "ai_column": "AI tool"}
 
 var config: Dictionary
@@ -52,6 +55,8 @@ func run() -> void:
 		await check_model(path)
 	for path: String in expand(config.get("textures", []) as Array):
 		check_texture(path)
+	if int(counts.get("pixel_art", 0)) > 0 and int(ProjectSettings.get_setting("rendering/textures/canvas_textures/default_texture_filter", 1)) != 0:
+		findings.append(GVFinding.new("pixel_art", GVFinding.WARN, "art", "the project's default canvas texture filter isn't Nearest: pixel art blurs (Project Settings > Rendering > Textures > Default Texture Filter, or set it per node)"))
 	if config.has("credits"):
 		check_credits()
 
@@ -136,6 +141,15 @@ func check_texture(path: String) -> void:
 		findings.append(GVFinding.new("texture_size", GVFinding.WARN, "art", "%s is %dx%d, over %d (about %.1f MB): downscale or set a size limit on import" % [name, w, h, int(rules["max_size"]), mb]))
 	if bool(rules.get("power_of_two", false)) and (not _pow2(w) or not _pow2(h)):
 		findings.append(GVFinding.new("texture_pow2", GVFinding.NOTE, "art", "%s is %dx%d, not a power of two (worse compression and mipmaps)" % [name, w, h]))
+	var mode: int = int(import_text.get_slice("compress/mode=", 1).get_slice("\n", 0)) if import_text.contains("compress/mode=") else 0
+	if GVTool.matches(path, rules.get("pixel_art", []) as Array):
+		counts["pixel_art"] = int(counts.get("pixel_art", 0)) + 1
+		if mipmaps:
+			findings.append(GVFinding.new("pixel_art", GVFinding.WARN, "art", "%s is pixel art with mipmaps on: it smears when scaled (turn off mipmaps/generate)" % name))
+		if mode != 0:
+			findings.append(GVFinding.new("pixel_art", GVFinding.WARN, "art", "%s is pixel art imported %s: colours bleed (use Lossless)" % [name, "lossy" if mode == 1 else "VRAM compressed"]))
+	if rules.has("multiple_of") and (w % int(rules["multiple_of"]) != 0 or h % int(rules["multiple_of"]) != 0):
+		findings.append(GVFinding.new("texture_grid", GVFinding.NOTE, "art", "%s is %dx%d, not a multiple of %d px" % [name, w, h, int(rules["multiple_of"])]))
 	if GVTool.matches(path, rules.get("mipmaps", []) as Array) and not mipmaps:
 		findings.append(GVFinding.new("texture_mipmaps", GVFinding.WARN, "art", "%s is used in 3D but has no mipmaps: it shimmers at a distance (turn on mipmaps/generate)" % name))
 

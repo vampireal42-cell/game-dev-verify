@@ -123,6 +123,41 @@ func check_sprite_anim(where: String, sprite: AnimatedSprite2D, anim: StringName
 			findings.append(GVFinding.new("frame_baseline", GVFinding.WARN, "art", "%s frame %d's feet are %.0f px %s than frame 0's: the character bobs or jitters" % [label, worst_i, absf(worst), "higher" if worst < 0.0 else "lower"]).on(where))
 
 
+## Every frame of a sprite animation side by side, scaled up, with a red line at frame 0's lowest drawn
+## row: frames whose feet leave the line jitter. Plain image work, so it runs headless.
+static func frame_strip(frames: SpriteFrames, anim: StringName, png: String, alpha: float = 0.5) -> String:
+	var images: Array[Image] = []
+	var w: int = 0
+	var h: int = 0
+	for i: int in frames.get_frame_count(anim):
+		var tex: Texture2D = frames.get_frame_texture(anim, i)
+		var img: Image = frame_image(tex) if tex != null else null
+		if img == null:
+			continue
+		img.convert(Image.FORMAT_RGBA8)
+		images.append(img)
+		w = maxi(w, img.get_width())
+		h = maxi(h, img.get_height())
+	if images.is_empty():
+		return ""
+	var scale: int = maxi(1, 256 / maxi(h, 1))
+	var gap: int = 2
+	var strip := Image.create((w + gap) * images.size() + gap, h + gap * 2, false, Image.FORMAT_RGBA8)
+	strip.fill(Color(0.16, 0.16, 0.18))
+	var base: int = lowest_row(images[0], alpha)
+	for i: int in images.size():
+		var img: Image = images[i]
+		# Centre frames of different sizes as a centred sprite does, so a size jump shows as it plays.
+		strip.blend_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), Vector2i(gap + i * (w + gap), gap + (h - img.get_height()) / 2))
+	if base >= 0:
+		for x: int in strip.get_width():
+			strip.set_pixel(x, gap + base + (h - images[0].get_height()) / 2, Color(1, 0.2, 0.2))
+	strip.resize(strip.get_width() * scale, strip.get_height() * scale, Image.INTERPOLATE_NEAREST)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(png).get_base_dir())
+	strip.save_png(png)
+	return ProjectSettings.globalize_path(png)
+
+
 # --- skeleton clips ---------------------------------------------------------------------------------
 
 func _skipped(clip: String) -> bool:
