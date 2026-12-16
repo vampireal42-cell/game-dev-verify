@@ -1,0 +1,163 @@
+extends GVTool
+## Grip fit (see GVGripFit): finds where each held item should sit in the hand, then checks the result
+## with the held check on the real scene.
+##   godot --headless --path . res://addons/godot_verify/anim/grip_fit.tscn -- --config res://anim.json
+##        [--only SCENE_PART] [--item NAME] [--write] [--sheets] [--out FILE.md]
+## --write saves the transform into the item's node in the character's .tscn (review the diff).
+## --sheets (windowed) renders the worst frame before and after.
+## Exit 0 = after the fit the held checks pass; 1 = something is still wrong (often the clip's pose:
+## a hand that can't reach the foregrip is the animation's job, not the attachment's).
+
+const HELD_CHECKS: PackedStringArray = ["held_grip", "held_through_body", "held_in_floor", "held_support", "held_aim", "held_roll", "held_item"]
+
+
+func tool_name() -> String:
+	return "fit"
+
+
+func run_tool() -> Dictionary:
+	var only: String = GVConfig.arg(args, "--only")
+	var only_item: String = GVConfig.arg(args, "--item")
+	var findings: Array[GVFinding] = []
+	var lines: PackedStringArray = []
+	var data: Dictionary = {}
+	var count: int = 0
+	var tries: int = 0
+	for character: Variant in config.get("characters", []) as Array:
+		var cspec: Dictionary = character as Dictionary
+		var path: String = str(cspec.get("scene", ""))
+		if not only.is_empty() and not path.contains(only):
+			continue
+		var scene: PackedScene = load(path) as PackedScene if ResourceLoader.exists(path) else null
+		if scene == null:
+			findings.append(GVFinding.new("setup", GVFinding.FAIL, "", "scene not found: %s" % path))
+			continue
+		for held: Variant in cspec.get("held", []) as Array:
+			var hspec: Dictionary = held as Dictionary
+			var item_path: String = str(hspec.get("item", ""))
+			if not only_item.is_empty() and item_path.get_file() != only_item:
+				continue
+			var root := scene.instantiate() as Node3D
+			add_child(root)
+			var fitter := GVGripFit.new(cspec, hspec, self)
+			var started: int = Time.get_ticks_msec()
+			var before: Array[GVFinding] = await _held_findings(cspec, hspec, fitter.fit_clips(), root)
+			var item := root.get_node_or_null(item_path) as Node3D
+			var start_local: Transform3D = item.transform if item != null else Transform3D.IDENTITY
+			var res: Dictionary = await fitter.fit(root)
+			if res.has("error"):
+				findings.append(GVFinding.new("fit", GVFinding.FAIL, "", "%s: %s" % [item_path.get_file(), res["error"]]))
+				root.queue_free()
+				continue
+			var after: Array[GVFinding] = await _held_findings(cspec, hspec, fitter.fit_clips(), root)
+			count += 1
+			tries += int(res["evals"])
+			var name: String = item_path.get_file()
+			var b: Dictionary = res["before"]
+			var a: Dictionary = res["after"]
+			lines.append("%s in %s (%s, %d frames, %d tries, %.1f s):" % [name, hspec.get("hand", "?"), path.get_file(), res["frames"], res["evals"], (Time.get_ticks_msec() - started) / 1000.0])
+			lines.append("  grip from hand   %.3f -> %.3f m" % [b["grip"], a["grip"]])
+			lines.append("  into the body    %.3f -> %.3f m%s" % [b["depth"], a["depth"], "  (was at %s, %s)" % [b["bone"], b["at"]] if float(b["depth"]) > 0.0 else ""])
+			if fitter._has_fore:
+				lines.append("  %-16s %.3f -> %.3f m from %s" % [str((hspec["support"] as Dictionary).get("point", "support")), b["support"], a["support"], (hspec["support"] as Dictionary).get("hand", "")])
+			if not (hspec.get("aim_clips", []) as Array).is_empty():
+				lines.append("  aim off facing   %.1f -> %.1f°" % [b["aim"], a["aim"]])
+			if not (hspec.get("aim_clips", []) as Array).is_empty() or fitter._has_fore:
+				lines.append("  on its side      %.1f -> %.1f°" % [b["roll"], a["roll"]])
+			lines.append("  held checks      %d -> %d finding(s)" % [before.size(), after.size()])
+			var local: Transform3D = res["local"]
+			var value: String = GVGripFit.transform_text(local)
+			var deg: Vector3 = local.basis.get_euler() * (180.0 / PI)
+			findings.append(GVFinding.new("fit", GVFinding.NOTE, "animation", "%s: set its transform to %s (position %s, rotation_degrees %s)" % [item_path, value, local.origin.snapped(Vector3.ONE * 0.001), deg.snapped(Vector3.ONE * 0.1)]))
+			if not bool(res["attached"]):
+				findings.append(GVFinding.new("fit", GVFinding.WARN, "animation", "%s is not under a BoneAttachment3D on %s: the value fits this pose only. Attach it to the hand bone and run the fit again." % [name, hspec.get("hand", "")]))
+			for f: GVFinding in after:
+				f.text += " (after the fit)"
+				if f.check == "held_support":
+					f.text += ": the other hand can't reach it from where the clip puts it; the clip's arm pose needs changing"
+				findings.append(f)
+			if args.has("--sheets"):
+				lines.append("  sheets: %s" % await _sheets(root, item, start_local, local, b, name))
+			if args.has("--write"):
+				lines.append("  write: %s" % write_transform(path, item_path, value))
+			data[item_path] = {"scene": path, "before": _plain(b), "after": _plain(a), "transform": value, "attached": res["attached"],
+				"held_findings_before": before.size(), "held_findings_after": after.size()}
+			root.queue_free()
+	return {"count": count, "findings": findings, "lines": lines, "data": data,
+		"looked_at": "Looked at %d held item(s); %d placements tried." % [count, tries]}
+
+
+## The held checks alone, over the fit clips, on the scene as it stands.
+func _held_findings(cspec: Dictionary, hspec: Dictionary, clips: Array, root: Node3D) -> Array[GVFinding]:
+	var spec: Dictionary = cspec.duplicate(true)
+	spec["held"] = [hspec]
+	spec["clips"] = clips
+	spec.erase("runtime")
+	spec.erase("limb_clip")
+	var checker := GVAnimCheck.new(spec, self)
+	await checker.check(root)
+	var out: Array[GVFinding] = []
+	for f: GVFinding in checker.findings:
+		if HELD_CHECKS.has(f.check):
+			out.append(f)
+	return out
+
+
+static func _plain(m: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for k: Variant in m:
+		out[k] = snappedf(float(m[k]), 0.0001) if m[k] is float else m[k]
+	return out
+
+
+func _sheets(root: Node3D, item: Node3D, start: Transform3D, fitted: Transform3D, before: Dictionary, name: String) -> String:
+	var at: String = str(before.get("at", ""))
+	var player := GVAnimCheck._find(root, "", "AnimationPlayer") as AnimationPlayer
+	if at.is_empty() or player == null:
+		return "nothing to show"
+	var clip: String = at.get_slice(" @ ", 0)
+	var t: float = float(at.get_slice(" @ ", 1).trim_suffix(" s"))
+	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	player.play(clip)
+	player.seek(t, true)
+	var out: PackedStringArray = []
+	var base: String = report_path().get_basename()
+	for pass_name: String in ["before", "after"]:
+		item.transform = start if pass_name == "before" else fitted
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var png: String = "%s_%s_%s.png" % [base, name, pass_name]
+		var why: String = await GVRenderSheet.render(self, root, {name: item.global_position}, png, "%s %s: %s" % [name, pass_name, at])
+		out.append(ProjectSettings.globalize_path(png) if why.is_empty() else why)
+	item.transform = fitted
+	return ", ".join(out)
+
+
+## Sets the item node's transform line in the scene file. Returns what happened.
+static func write_transform(scene_path: String, item_path: String, value: String) -> String:
+	var text: String = FileAccess.get_file_as_string(scene_path)
+	var name: String = item_path.get_file()
+	var parent: String = item_path.get_base_dir()
+	var lines: PackedStringArray = text.split("\n")
+	for i: int in lines.size():
+		var line: String = lines[i]
+		if not line.begins_with("[node ") or not line.contains('name="%s"' % name) or not line.contains('parent="%s"' % (parent if not parent.is_empty() else ".")):
+			continue
+		var j: int = i + 1
+		while j < lines.size() and not lines[j].begins_with("["):
+			if lines[j].begins_with("transform = "):
+				lines[j] = "transform = " + value
+				return _save(scene_path, lines)
+			j += 1
+		lines.insert(i + 1, "transform = " + value)
+		return _save(scene_path, lines)
+	return "no [node] for %s in %s (an inherited or instanced node? set it by hand)" % [item_path, scene_path]
+
+
+static func _save(path: String, lines: PackedStringArray) -> String:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return "could not write %s" % path
+	f.store_string("\n".join(lines))
+	f.close()
+	return "wrote %s" % path

@@ -131,3 +131,21 @@ Sampling clips one after another, a clip that only turns the chest kept the hip 
 clip ("hover") had left it, and was reported as floating. In the game the same thing happens when an
 AnimationPlayer switches clips without a RESET track. The 2D animation check now puts every bone back
 at rest before each clip, so each clip is judged on its own.
+
+## 29. A held item's vertices aren't the item
+
+The held check sampled mesh vertices, so a plain box rifle was 8 corners: its middle could pass through
+the chest between them and nothing counted. Points are now spread over the surfaces (a few cm apart).
+
+## 30. "Grip in the hand, foregrip at the other hand, barrel forward" still allows a sideways gun
+
+The first grip fits passed every measure with the rifle turned 90° on its side in one run and upright
+in another: nothing measured roll. The fit and the held check now measure how far the item is turned
+about its barrel against the world's up (pitch doesn't count). A solver finds whatever its cost
+allows; every way it can look wrong needs a term.
+
+## 31. Godot's .tscn writes Transform3D row by row
+
+`Transform3D(a, b, c, ...)` in a scene file is the basis rows, then the origin. Writing columns gives the
+transposed rotation, which can look almost plausible. Tools that write transforms format them in one
+place and a test reads them back with `str_to_var`.

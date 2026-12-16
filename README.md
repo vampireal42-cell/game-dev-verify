@@ -25,7 +25,8 @@ for why each check exists.
 | Perf probe | `bin/gv.sh perf CONFIG` | Average and worst frame, what switching each group or class off saves (median of alternating rounds), the costliest per-frame scripts, hitches along a camera tour, object and memory growth. Headless measures CPU; run windowed for GPU. |
 | Scenarios | `bin/gv.sh scenarios` | Runs every scenario scene (quits 0 or 1) as its own process, a few at a time, with a time limit each. A failure gets one retry on its own: passing then is recorded as flaky, never as a pass. Every result goes into a history file with its commit. `--repeat N` is a flakiness soak. |
 | Flakiness | `bin/gv.sh flaky` | Reads the history: proven flaky, suspected (under 3 runs), fixed or flaky (read that commit), failing, stable. No history is NOT ASSESSED, never "stable". |
-| Animation | `bin/gv.sh anim CONFIG` | Every clip, frame by frame: held items (grip in the hand, not through the body or floor), feet (sinking, floating, sliding against the clip's speed, footstep events off the touchdowns), loops, one-frame snaps, AnimationTree states (unreachable, dead ends, no cross-fade), the rig (bones, height, facing). Any rig, any clip source; code-driven animation is sampled while the scene runs. `--sheets` (windowed) renders each bad clip's worst frame. |
+| Animation | `bin/gv.sh anim CONFIG` | Every clip, frame by frame: held items (grip in the hand, not through the body or floor, second hand on the foregrip, barrel forward, not on its side), limbs passing through the body (capsules per bone, beyond what the rest pose already overlaps), feet (sinking, floating, sliding against the clip's speed, footstep events off the touchdowns), loops, one-frame snaps, AnimationTree states (unreachable, dead ends, no cross-fade), the rig (bones, height, facing). Any rig, any clip source; code-driven animation is sampled while the scene runs. `--sheets` (windowed) renders each bad clip's worst frame. |
+| Grip fit | `bin/gv.sh fit CONFIG` | Where a held item should sit in the hand: searches position and rotation against every sampled frame of the hold and aim clips (grip, body, floor, foregrip, aim, upright), re-checks the result for real, prints before → after and the transform; `--write` saves it into the scene, `--sheets` (windowed) renders before and after. About 2 s on the example. |
 | Render sheets | `bin/gv.sh sheet CONFIG` | Front, side and top orthographic views with bounds, size in metres, bones and marked points, as one PNG (opens a window). |
 | Project map | `bin/gv.sh map` | PROJECT_MAP.md: every class, signal, public function, export, scene, connection, autoload, input action and group, for agents to read before guessing a name. |
 | Code health | `bin/gv.sh health [CONFIG]` | Scene connections to signals or methods that are gone, `$Node/Path`s to nodes a scene doesn't have, files nothing uses, files changed outside an owner's folders. |
@@ -129,6 +130,8 @@ bin/gv.sh audio res://examples/audio/audio.json   # a clipping alarm, a whisper,
 bin/gv.sh assets res://examples/assets/assets.json
 bin/gv.sh data res://examples/data/data.json
 bin/gv.sh coop res://examples/coop/smoke_net.json # lag, loss, a leaver, a late joiner, a rejoin
+bin/gv.sh anim res://examples/fit/fit.json       # a rifle through the chest, an arm through the chest, crossed legs
+bin/gv.sh fit res://examples/fit/fit.json        # places the rifle: 0.11 m in the body and 156° off -> clear and forward
 bin/gv.sh map --out res://reports/PROJECT_MAP.md
 bin/gv.sh level2d res://examples/level2d/platformer.json   # a jump too far, a goal in the floor, a low tunnel
 bin/gv.sh level2d res://examples/level2d/topdown.json      # a sealed room, a slit too narrow

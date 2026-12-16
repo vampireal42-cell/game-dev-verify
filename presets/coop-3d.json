@@ -89,10 +89,16 @@
             ],
             "left": "LeftFoot",
             "right": "RightFoot"
-          }
+          },
+          "limb_clip": {
+            "min_segment": 0.05,
+            "skip_hops": 1,
+            "skip_pairs": []
+          },
+          "radii": {}
         }
       ],
-      "_todo": "Measure sole heights from the rest pose; take speeds from the movement code; add held items; bone names from the rig."
+      "_todo": "Measure sole heights from the rest pose; take speeds from the movement code; add held items; bone names from the rig. Radii: per-bone capsule size (chest, hips, upper arms, forearms) measured from the mesh. For a held weapon add its item, grip, hand, ignore_bones, and for two hands 'support' (other hand + a Foregrip marker), 'barrel', 'up', 'aim_clips', 'support_clips'; then 'gv.sh fit' places it."
     },
     "ui": {
       "screens": [

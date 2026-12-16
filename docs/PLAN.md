@@ -265,5 +265,11 @@ Skeleton2D poses (frame strips cover sprite frames), and obstacles in a jump's a
 compares platform tops by height and gap only, so a ceiling or wall between two platforms is not seen
 (door_clearance and eyes cover those spots).
 
+After 2D: limb clipping (capsules along bones, overlap beyond the rest pose, per bone pair) and the grip
+fit (`fit`): a search over the held item's place in the hand against sampled poses, checked again with
+the real held checks, with two-handed support, aim and roll. The answer is only as good as the bone
+radii and the item's markers; fingers aren't modelled (a hand is its bone, not a closed grip), and a
+clip whose arms can't reach a two-handed hold is reported, not re-animated.
+
 Not in this pass: LOD counting (not exposed to scripts), and design-doc contradiction checks, which stay a
 human or skill job.
