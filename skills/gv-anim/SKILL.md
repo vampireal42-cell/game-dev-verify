@@ -7,6 +7,7 @@ description: Check a character's animations with godot-verify (held items in the
    - `feet[].sole`: at rest, the foot bone's height above the bottom of the sole. Read it from the rest pose.
    - `speeds`: for in-place clips, the speed the character moves at while that clip plays, from the movement code. Without it an in-place walk looks like sliding.
    - `held`: each item the character holds, its grip marker, the hand bone, and which arm bones may touch it. Two-handed: `support` (the other hand bone and a Foregrip marker on the item), `support_clips`. Aimed: `barrel` and `up` (the item's own axes), `aim_clips`.
+   - `body`: "into the body" is measured against the skinned mesh by default (head shape, hat, belly, coat included); `"capsules"` only for characters without a skinned mesh. Trust the skin numbers over a sheet that looks fine, and a sheet that looks wrong over any number: if they disagree, one of them has a bug; say so.
    - `radii`: capsule radius per bone. Use `"radii": "auto"`: it measures each bone's thickness from the skinned mesh (try `"radius_quantile": 0.35` on chunky or stylised bodies, so joints have room to squash). A table of numbers overrides it.
    - `palm` (on the held item and inside `support`): the point a hand holds with, part way from the hand bone toward a knuckle bone (Mixamo: `mixamorig_RightHandMiddle1`, 0.6). Without it the grip goes to the wrist.
    - Bone names in `ignore_bones`, `skip_pairs` and `limb_clip.bones` take `*` patterns (`mixamorig_*Hand*` covers the hands and all finger bones).

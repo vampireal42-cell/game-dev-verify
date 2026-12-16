@@ -34,6 +34,9 @@ var _has_fore: bool = false
 var _barrel: Vector3
 var _up: Vector3
 var _evals: int = 0
+var _body: GVBodyMesh = null
+var _pts_coarse: PackedVector3Array = []
+var _use_skin: bool = false
 ## Support-hand IK: bones [root, middle, end], their reach (upper + lower + palm), the palm length.
 var _ik: PackedInt32Array = []
 var _reach: float = 0.0
@@ -82,14 +85,28 @@ func fit(root: Node3D) -> Dictionary:
 	_pts = PackedVector3Array()
 	for p: Vector3 in world_pts:
 		_pts.append(to_item * p)
+	if str(config.get("body", "mesh")) != "capsules":
+		_body = GVBodyMesh.build(_skeleton, spec.get("ignore_bones", [spec.get("hand", "")]) as Array, 3000)
+	for k: int in range(0, _pts.size(), maxi(1, _pts.size() / 60)):
+		_pts_coarse.append(_pts[k])
 	await _sample(root, int(opts.get("frames", 12)))
 	if _frames.is_empty():
 		result = {"error": "no clip matches %s" % [fit_clips()]}
 		return result
 	var t0: Transform3D = _hand_world(_skeleton).affine_inverse() * _item.global_transform
+	_use_skin = _body != null
 	var before: Dictionary = measure(t0)
+	_use_skin = false
 	var best: Transform3D = search(t0, int(opts.get("max_evals", 2500)))
+	if _body != null:
+		# The search ran on capsules (fast); refine against the real skin, with fewer points.
+		_use_skin = true
+		var full: PackedVector3Array = _pts
+		_pts = _pts_coarse
+		best = search(best, _evals + int(opts.get("max_evals_skin", 400)), true)
+		_pts = full
 	var after: Dictionary = measure(best)
+	_use_skin = false
 	result = {"before": before, "after": after, "hand_space": best, "evals": _evals, "frames": _frames.size(),
 		"per_clip": each_clip(best, int(opts.get("max_evals_per_clip", 800)))}
 	_apply(best)
@@ -250,6 +267,7 @@ func _sample(root: Node3D, per_clip: int) -> void:
 					segs.append([bones[i], bones[child], float(radii.get(_skeleton.get_bone_name(i), config.get("body_radius", 0.07))), _skeleton.get_bone_name(i)])
 			_frames.append({"clip": clip, "t": t, "hand": poses[_hand], "poses": poses, "segs": segs,
 				"shoulder": poses[_ik[0]].origin if not _ik.is_empty() else Vector3.ZERO,
+				"skin": _body.pose(poses) if _body != null else {},
 				"support": GVAnimCheck.palm_point(_skeleton, poses, support_bone, support_palm) if support_bone >= 0 else Vector3.INF,
 				"palm": GVAnimCheck.palm_point(_skeleton, poses, _hand, palm),
 				"aim": GVAnimCheck._any_match(clip, spec.get("aim_clips", []) as Array),
@@ -292,6 +310,14 @@ func measure(t: Transform3D, pts: PackedVector3Array = PackedVector3Array()) -> 
 					deepest = d
 					if d > depth:
 						depth_bone = str(s[3])
+						depth_at = "%s @ %.2f s" % [f["clip"], f["t"]]
+		if _use_skin and not (f["skin"] as Dictionary).is_empty():
+			for p: Vector3 in pts:
+				var hit: Array = GVBodyMesh.depth_in(f["skin"] as Dictionary, w * p)
+				if float(hit[0]) > deepest:
+					deepest = float(hit[0])
+					if deepest > depth:
+						depth_bone = _skeleton.get_bone_name(int(hit[1])) + " (skin)"
 						depth_at = "%s @ %.2f s" % [f["clip"], f["t"]]
 		depth = maxf(depth, deepest)
 		depth_sum += deepest
@@ -366,9 +392,9 @@ static func _frame(forward: Vector3, up: Vector3) -> Basis:
 
 
 ## Pattern search over position (m) and rotation (degrees about the hand's axes) from the best starts.
-func search(t0: Transform3D, max_evals: int) -> Transform3D:
+func search(t0: Transform3D, max_evals: int, from_here: bool = false) -> Transform3D:
 	var ranked: Array[Array] = []
-	for s: Transform3D in starts(t0):
+	for s: Transform3D in ([t0] as Array[Transform3D] if from_here else starts(t0)):
 		ranked.append([cost(measure(s)), s])
 	ranked.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
 	var best: Transform3D = ranked[0][1]

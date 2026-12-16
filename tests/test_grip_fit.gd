@@ -118,17 +118,20 @@ func _skinned_tube() -> Skeleton3D:
 	sk.set_bone_rest(1, Transform3D(Basis.IDENTITY, Vector3(0, 1, 0)))
 	sk.reset_bone_poses()
 	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
 	var bones := PackedInt32Array()
 	var weights := PackedFloat32Array()
 	for ring: int in 11:
 		for k: int in 12:
 			var a: float = TAU * k / 12.0
 			verts.append(Vector3(cos(a) * 0.1, ring * 0.1, sin(a) * 0.1))
+			normals.append(Vector3(cos(a), 0, sin(a)))
 			bones.append_array([0, 1, 0, 0])
 			weights.append_array([0.9, 0.1, 0.0, 0.0])
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_BONES] = bones
 	arrays[Mesh.ARRAY_WEIGHTS] = weights
 	var mesh := ArrayMesh.new()
@@ -260,3 +263,19 @@ func test_ik_nodes_written_to_the_scene() -> void:
 	assert_eq(ik.get_end_bone_name(0), "LeftHand")
 	assert_true(ik.get_target_node(0) != NodePath(""))
 	loaded.free()
+
+
+func test_body_mesh_inside_the_skin() -> void:
+	var sk: Skeleton3D = _skinned_tube()
+	var body: GVBodyMesh = GVBodyMesh.build(sk, [])
+	assert_true(body != null and body.vertex_count() == 132)
+	var poses: Array[Transform3D] = await GVAnimCheck.capture_poses(sk, stage.get_tree())
+	var skin: Dictionary = body.pose(poses)
+	assert_almost(float(GVBodyMesh.depth_in(skin, Vector3(0.06, 0.5, 0))[0]), 0.04, 0.005, "4 cm inside a 10 cm tube")
+	assert_eq(float(GVBodyMesh.depth_in(skin, Vector3(0.14, 0.5, 0))[0]), 0.0, "outside")
+	assert_eq(float(GVBodyMesh.depth_in(skin, Vector3(2, 2, 2))[0]), 0.0, "nowhere near")
+	assert_eq(GVBodyMesh.build(sk, ["Root"]), null, "a body whose only bone is ignored has no skin left")
+	# Bend the tube: the skin follows the bone, so the same point is now outside.
+	sk.set_bone_pose_rotation(0, Quaternion(Vector3.FORWARD, PI / 2))
+	var bent: Dictionary = body.pose(await GVAnimCheck.capture_poses(sk, stage.get_tree()))
+	assert_eq(float(GVBodyMesh.depth_in(bent, Vector3(0.06, 0.5, 0))[0]), 0.0)

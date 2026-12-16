@@ -30,15 +30,18 @@ static func can_render() -> bool:
 	return DisplayServer.get_name() != "headless"
 
 
-## Bone segments of every Skeleton3D under `subject`, in world space, for drawing.
+## Bone segments of every Skeleton3D under `subject`, in world space, for drawing. Poses are read
+## as the game shows them, with IK and other skeleton modifiers applied (see GVAnimCheck.capture_poses);
+## a pose read at another moment is the animation without them, and the lines wouldn't match the mesh.
 static func bone_lines(subject: Node3D) -> Array[PackedVector3Array]:
 	var out: Array[PackedVector3Array] = []
 	for found: Node in subject.find_children("*", "Skeleton3D", true, false):
 		var sk := found as Skeleton3D
+		var poses: Array[Transform3D] = await GVAnimCheck.capture_poses(sk, subject.get_tree())
 		for i: int in sk.get_bone_count():
 			var parent: int = sk.get_bone_parent(i)
 			if parent >= 0:
-				out.append(PackedVector3Array([(sk.global_transform * sk.get_bone_global_pose(parent)).origin, (sk.global_transform * sk.get_bone_global_pose(i)).origin]))
+				out.append(PackedVector3Array([poses[parent].origin, poses[i].origin]))
 	return out
 
 
@@ -48,7 +51,7 @@ static func render(host: Node, subject: Node3D, points: Dictionary, png_path: St
 	if not can_render():
 		return "not rendered (headless: run windowed for images)"
 	var box: AABB = bounds(subject)
-	var lines: Array[PackedVector3Array] = bone_lines(subject)
+	var lines: Array[PackedVector3Array] = await bone_lines(subject)
 	for seg: PackedVector3Array in lines:
 		for p: Vector3 in seg:
 			box = AABB(p, Vector3.ZERO) if box.size == Vector3.ZERO and box.position == Vector3.ZERO else box.expand(p)

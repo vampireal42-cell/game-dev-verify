@@ -190,3 +190,13 @@ On a real rig the support-hand IK placed the hand and the picture looked like a 
 but the palm still stopped 12-25 cm short: the foregrip was 0.63 m from the grip and the character's
 arm reached 0.29 m along the gun in every hold frame. The fit now reports that span, so the fix goes to
 the gun's markers or the body, not to more IK settings.
+
+## 38. Tubes round bones are not a body
+
+On a real character the grip fit reported a rifle 2.5 cm into the body while the picture showed the
+stock through the face and the hat: capsules along bones don't have a head's shape, a hat, a belly or
+a coat. "Into the body" is now measured against the skinned mesh itself, skinned on the CPU for each
+sampled pose (a point behind the nearest skin vertex is inside), with capsules kept only for the deep
+core. The same placement then measured 6-10 cm in, and the fit said FAILED instead of nearly fine.
+The render sheet had the same modifier blind spot as the checks (lesson 36): its bone lines didn't
+follow the IK'd arm the mesh showed. A picture that disagrees with the numbers is a bug in one of them.

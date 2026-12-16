@@ -23,6 +23,9 @@ extends RefCounted
 ##                                   and beyond the most each pair overlaps in the baseline clips (clips the
 ##                                   user has looked at and accepted: flesh squashes at joints, tubes don't)
 ##   "body_radius": 0.07, "radii": {"Spine": 0.15}  capsules along each bone to its child, for "through the body"
+##   "body": "mesh" | "capsules"     what "into the body" is measured against: the skinned mesh itself
+##                                   (default when the character has one; capsules still cover the deep core)
+##                                   or capsules along bones only
 ##   "radii": "auto", "radius_scale": 1.0, "radius_quantile": 0.5   or measure each bone's radius from the
 ##                                   skinned mesh (that quantile of the distances of the vertices it moves most
 ##                                   from its bone line; lower = the limb's core)
@@ -56,6 +59,8 @@ var _segments: Array[Dictionary] = []
 var radii: Dictionary = {}
 ## The worst value each held check saw over all clips: {"held_support": 0.03, ...} (metres or degrees).
 var worst: Dictionary = {}
+## The skinned body per held item (its own ignored bones left out), when "body" isn't "capsules".
+var _bodies: Dictionary = {}
 var _pairs: Array[Dictionary] = []
 
 
@@ -103,6 +108,13 @@ func check(root: Node3D) -> Array[GVFinding]:
 		findings.append(GVFinding.new("setup", GVFinding.FAIL, "", "no Skeleton3D found"))
 		return findings
 	radii = radii_for(config, _skeleton)
+	if str(config.get("body", "mesh")) != "capsules":
+		var held_list: Array = config.get("held", []) as Array
+		for h: int in held_list.size():
+			var hs: Dictionary = held_list[h] as Dictionary
+			var body: GVBodyMesh = GVBodyMesh.build(_skeleton, hs.get("ignore_bones", [hs.get("hand", "")]) as Array)
+			if body != null:
+				_bodies[str(hs.get("item", ""))] = body
 	check_rig()
 	if config.has("limb_clip"):
 		build_limbs()
@@ -215,6 +227,14 @@ func _held_sample(spec: Dictionary, bones: Array[Transform3D]) -> Dictionary:
 				if d > depth:
 					depth = d
 					bone_hit = name
+	var body: GVBodyMesh = _bodies.get(str(spec.get("item", ""))) as GVBodyMesh
+	if body != null:
+		var skin: Dictionary = body.pose(bones)
+		for k: int in range(0, points.size(), 2):
+			var hit: Array = GVBodyMesh.depth_in(skin, points[k])
+			if float(hit[0]) > depth:
+				depth = float(hit[0])
+				bone_hit = _skeleton.get_bone_name(int(hit[1])) + " (skin)"
 	out["depth"] = depth
 	out["bone"] = bone_hit
 	return out
