@@ -103,5 +103,5 @@ func _record(spec: Dictionary) -> Dictionary:
 	rec.queue_free()
 	root.queue_free()
 	return {"count": 1, "findings": [] as Array[GVFinding], "lines": PackedStringArray(["recorded %d events over %.1f s -> %s" % [
-		(out["events"] as Array).size(), int(out["frames"]) / float(Engine.physics_ticks_per_second), ProjectSettings.globalize_path(file)])],
+		(out["events"] as Array).size(), int(out["frames"]) / float(Engine.physics_ticks_per_second), ProjectSettings.globalize_path(file)]]),
 		"looked_at": "Recorded 1 route."}
