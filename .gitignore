@@ -1,5 +1,5 @@
 .godot/
 *.import
-/tmp/
+*.tmp
+tmp/
 /reports/
-*.uid.tmp
