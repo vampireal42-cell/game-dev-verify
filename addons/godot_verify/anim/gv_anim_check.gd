@@ -11,15 +11,23 @@ extends RefCounted
 ##   "airborne": ["jump*"]                           clips allowed to leave the floor
 ##   "footstep_method": "footstep"                   method-track calls that should land on touchdowns
 ##   "held": [{"item": "Skeleton3D/HandAttachment/Gun", "grip": "Grip", "hand": "RightHand",
-##             "max_gap": 0.04, "ignore_bones": ["RightHand", "RightForeArm", "RightArm"]}]
+##             "max_gap": 0.04, "ignore_bones": ["RightHand", "RightForeArm", "RightArm"],
+##             "support": {"hand": "LeftHand", "point": "Foregrip", "max_gap": 0.05},   second hand on the item
+##             "support_clips": ["aim*"],          clips where the second hand should be on it (default all)
+##             "barrel": "+z", "aim_clips": ["aim*"], "max_aim_deg": 10,  item axis that should point forward
+##             "up": "+y", "max_roll_deg": 20,     item axis that should point up while aiming (not on its side)
+##             "fit": {...}}]                     options for the grip-fit solver (see GVGripFit)
+##   "limb_clip": {"min_segment": 0.05, "skip_hops": 1, "skip_pairs": [["LeftHand", "Spine"]], "bones": ["*"]}
+##                                   limbs through the body: capsules along bones, measured beyond the rest pose
 ##   "body_radius": 0.07, "radii": {"Spine": 0.15}  capsules along each bone to its child, for "through the body"
 ##   "rig": {"bones": ["Hips", ...], "height": [1.4, 2.0], "left": "LeftFoot", "right": "RightFoot"}
 ##   "runtime": {"seconds": 3}                       also sample the scene running on its own (code animation)
 ##   "limits": {"contact": 0.02, "sink": 0.02, "float": 0.05, "slide": 0.05, "loop_m": 0.02,
-##              "loop_deg": 5, "pop_deg": 45, "event_window": 0.1, "body_depth": 0.01, "floor_item": 0.0}
+##              "loop_deg": 5, "pop_deg": 45, "event_window": 0.1, "body_depth": 0.01, "floor_item": 0.0,
+##              "limb_depth": 0.02}
 
 const DEFAULT_LIMITS: Dictionary = {"contact": 0.02, "sink": 0.02, "float": 0.05, "slide": 0.05, "loop_m": 0.02,
-	"loop_deg": 5.0, "pop_deg": 45.0, "event_window": 0.1, "body_depth": 0.01, "floor_item": 0.0}
+	"loop_deg": 5.0, "pop_deg": 45.0, "event_window": 0.1, "body_depth": 0.01, "floor_item": 0.0, "limb_depth": 0.02}
 
 var config: Dictionary
 var host: Node
@@ -32,6 +40,9 @@ var _root: Node3D
 var _player: AnimationPlayer
 var _skeleton: Skeleton3D
 var _tree: AnimationTree
+## Limb capsules: {"bone", "child", "radius"} and the pairs checked against each other: {"a", "b", "rest"}.
+var _segments: Array[Dictionary] = []
+var _pairs: Array[Dictionary] = []
 
 
 func _init(character_config: Dictionary, host_node: Node) -> void:
@@ -78,6 +89,8 @@ func check(root: Node3D) -> Array[GVFinding]:
 		findings.append(GVFinding.new("setup", GVFinding.FAIL, "", "no Skeleton3D found"))
 		return findings
 	check_rig()
+	if config.has("limb_clip"):
+		build_limbs()
 	if _tree != null:
 		check_tree()
 	if _player != null:
@@ -150,6 +163,13 @@ func _held_sample(spec: Dictionary, bones: Array[Transform3D]) -> Dictionary:
 	var grip: Node3D = item.get_node_or_null(grip_path) as Node3D if not grip_path.is_empty() else item
 	var hand: int = _skeleton.find_bone(str(spec.get("hand", "")))
 	out["gap"] = grip.global_position.distance_to(bones[hand].origin) if grip != null and hand >= 0 else 0.0
+	var support: Dictionary = spec.get("support", {}) as Dictionary
+	if not support.is_empty():
+		var point := item.get_node_or_null(str(support.get("point", ""))) as Node3D
+		var other: int = _skeleton.find_bone(str(support.get("hand", "")))
+		out["support_gap"] = point.global_position.distance_to(bones[other].origin) if point != null and other >= 0 else INF
+	out["barrel"] = item.global_basis * axis(str(spec.get("barrel", "+z")))
+	out["up"] = item.global_basis * axis(str(spec.get("up", "+y")))
 	var points: PackedVector3Array = item_points(item)
 	var lowest: float = INF
 	for p: Vector3 in points:
@@ -178,8 +198,26 @@ func _held_sample(spec: Dictionary, bones: Array[Transform3D]) -> Dictionary:
 	return out
 
 
-## World-space points on the item's meshes (vertices, at most 300 per mesh).
-static func item_points(item: Node3D) -> PackedVector3Array:
+## How far an item is turned on its side about its own barrel: the angle between its up axis and the
+## world's up, both seen along the barrel (pitching the barrel up or down doesn't count).
+static func roll_deg(barrel: Vector3, up: Vector3) -> float:
+	var b: Vector3 = barrel.normalized()
+	var want: Vector3 = Vector3.UP - b * Vector3.UP.dot(b)
+	var have: Vector3 = up - b * up.dot(b)
+	if want.length() < 0.001 or have.length() < 0.001:
+		return 0.0
+	return rad_to_deg(want.angle_to(have))
+
+
+## A unit axis from "+x", "-y", "+z"...
+static func axis(name: String) -> Vector3:
+	var v: Vector3 = {"x": Vector3.RIGHT, "y": Vector3.UP, "z": Vector3.BACK}.get(name.right(1), Vector3.BACK)
+	return -v if name.begins_with("-") else v
+
+
+## World-space points spread over the item's mesh surfaces, about `spacing` apart (at most `cap`).
+## Vertices alone miss a long, plain part (a barrel is 8 corners) passing through the body between them.
+static func item_points(item: Node3D, spacing: float = 0.03, cap: int = 800) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	var meshes: Array[Node] = item.find_children("*", "MeshInstance3D", true, false)
 	if item is MeshInstance3D:
@@ -188,13 +226,38 @@ static func item_points(item: Node3D) -> PackedVector3Array:
 		var mi := found as MeshInstance3D
 		if mi.mesh == null or not mi.visible:
 			continue
-		var verts := PackedVector3Array()
-		for s: int in mi.mesh.get_surface_count():
-			verts.append_array(mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array)
-		var step: int = maxi(1, verts.size() / 300)
-		for i: int in range(0, verts.size(), step):
-			out.append(mi.global_transform * verts[i])
-	return out
+		for tri: PackedVector3Array in _triangles(mi.mesh):
+			var a: Vector3 = mi.global_transform * tri[0]
+			var b: Vector3 = mi.global_transform * tri[1]
+			var c: Vector3 = mi.global_transform * tri[2]
+			var n: int = clampi(ceili(maxf(a.distance_to(b), maxf(b.distance_to(c), c.distance_to(a))) / spacing), 1, 40)
+			for i: int in n + 1:
+				for j: int in n + 1 - i:
+					var u: float = float(i) / n
+					var v: float = float(j) / n
+					out.append(a + (b - a) * u + (c - a) * v)
+	if out.size() <= cap:
+		return out
+	var thin := PackedVector3Array()
+	var step: float = float(out.size()) / cap
+	for k: int in cap:
+		thin.append(out[int(k * step)])
+	return thin
+
+
+static func _triangles(mesh: Mesh) -> Array[PackedVector3Array]:
+	var tris: Array[PackedVector3Array] = []
+	for s: int in mesh.get_surface_count():
+		var arrays: Array = mesh.surface_get_arrays(s)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] as PackedInt32Array if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		var count: int = index.size() if not index.is_empty() else verts.size()
+		for t: int in range(0, count - 2, 3):
+			if index.is_empty():
+				tris.append(PackedVector3Array([verts[t], verts[t + 1], verts[t + 2]]))
+			else:
+				tris.append(PackedVector3Array([verts[index[t]], verts[index[t + 1]], verts[index[t + 2]]]))
+	return tris
 
 
 func _settle() -> void:
@@ -224,6 +287,7 @@ func check_clip(clip: String) -> void:
 	_check_feet(clip, samples, times, loops, anim)
 	_check_held(clip, samples, times)
 	_check_pops(clip, samples, times)
+	_check_limbs(clip, samples, times)
 	if loops:
 		_check_loop(clip, samples)
 
@@ -355,6 +419,13 @@ func _check_held(clip: String, samples: Array[Dictionary], times: PackedFloat32A
 		var bone: String = ""
 		var under: float = 0.0
 		var under_t: float = 0.0
+		var support: float = 0.0
+		var support_t: float = 0.0
+		var aim: float = 0.0
+		var aim_t: float = 0.0
+		var roll: float = 0.0
+		var roll_t: float = 0.0
+		var aiming: bool = _any_match(clip, spec.get("aim_clips", []) as Array)
 		for i: int in samples.size():
 			var s: Dictionary = (samples[i]["held"] as Array[Dictionary])[h]
 			if bool(s.get("missing", false)):
@@ -370,12 +441,31 @@ func _check_held(clip: String, samples: Array[Dictionary], times: PackedFloat32A
 			if floor_y - float(s["lowest"]) > under:
 				under = floor_y - float(s["lowest"])
 				under_t = times[i]
+			if _any_match(clip, spec.get("support_clips", ["*"]) as Array) and float(s.get("support_gap", 0.0)) > support:
+				support = float(s["support_gap"])
+				support_t = times[i]
+			if aiming:
+				var deg: float = rad_to_deg((s["barrel"] as Vector3).angle_to(_root.global_basis * _forward()))
+				if deg > aim:
+					aim = deg
+					aim_t = times[i]
+				var tilt: float = roll_deg(s["barrel"] as Vector3, s["up"] as Vector3)
+				if tilt > roll:
+					roll = tilt
+					roll_t = times[i]
 		if gap > float(spec.get("max_gap", 0.04)):
 			_add("held_grip", GVFinding.FAIL, "%s's grip is %.2f m from the hand" % [item.get_file(), gap], clip, gap_t, gap)
 		if depth > _lim("body_depth"):
 			_add("held_through_body", GVFinding.FAIL, "%s goes %.2f m into the body at %s" % [item.get_file(), depth, bone], clip, depth_t, depth)
 		if under > _lim("floor_item"):
 			_add("held_in_floor", GVFinding.FAIL, "%s goes %.2f m into the floor" % [item.get_file(), under], clip, under_t, under)
+		var sup: Dictionary = spec.get("support", {}) as Dictionary
+		if not sup.is_empty() and support > float(sup.get("max_gap", 0.05)):
+			_add("held_support", GVFinding.FAIL, "%s's %s is %s from %s" % [item.get_file(), sup.get("point", "?"), "%.2f m" % support if support < INF else "not found", sup.get("hand", "?")], clip, support_t, minf(support, 10.0))
+		if aiming and roll > float(spec.get("max_roll_deg", 20.0)):
+			_add("held_roll", GVFinding.WARN, "%s is turned %.0f° on its side (its %s isn't up)" % [item.get_file(), roll, spec.get("up", "+y")], clip, roll_t, roll / 360.0)
+		if aiming and aim > float(spec.get("max_aim_deg", 10.0)):
+			_add("held_aim", GVFinding.WARN, "%s points %.0f° away from where the character faces (barrel %s)" % [item.get_file(), aim, spec.get("barrel", "+z")], clip, aim_t, aim / 360.0)
 
 
 func _check_pops(clip: String, samples: Array[Dictionary], times: PackedFloat32Array) -> void:
@@ -414,6 +504,115 @@ func _check_loop(clip: String, samples: Array[Dictionary]) -> void:
 	for row: Array in moved.slice(0, 4):
 		parts.append(str(row[1]))
 	_add("loop", GVFinding.WARN, "loops with a jump: the last frame is off from the first by %s" % ", ".join(parts), clip, -1.0, worst)
+
+
+## Capsules along every bone long enough to matter, and which pairs to test: not neighbours within
+## skip_hops in the bone tree, not in skip_pairs. Each pair's overlap at rest is its allowance (a
+## shoulder always overlaps the chest a little), so only overlap beyond the rest pose counts.
+func build_limbs() -> void:
+	var spec: Dictionary = config["limb_clip"] as Dictionary
+	var min_len: float = float(spec.get("min_segment", 0.05))
+	var globs: Array = spec.get("bones", ["*"]) as Array
+	var radii: Dictionary = config.get("radii", {}) as Dictionary
+	var rest: Array[Transform3D] = []
+	for i: int in _skeleton.get_bone_count():
+		# World space, like the samples: imported rigs often sit under a scaled root (0.01 for cm rigs).
+		rest.append(_skeleton.global_transform * _skeleton.get_bone_global_rest(i))
+	_segments.clear()
+	for i: int in _skeleton.get_bone_count():
+		var name: String = _skeleton.get_bone_name(i)
+		if not _any_match(name, globs):
+			continue
+		for child: int in _skeleton.get_bone_children(i):
+			if rest[i].origin.distance_to(rest[child].origin) >= min_len:
+				_segments.append({"bone": i, "child": child, "radius": float(radii.get(name, config.get("body_radius", 0.07)))})
+	var hops: int = int(spec.get("skip_hops", 1))
+	var skip: Array = spec.get("skip_pairs", []) as Array
+	_pairs.clear()
+	for a: int in _segments.size():
+		for b: int in range(a + 1, _segments.size()):
+			var sa: Dictionary = _segments[a]
+			var sb: Dictionary = _segments[b]
+			if bone_hops(_skeleton, int(sa["bone"]), int(sb["bone"])) <= hops:
+				continue
+			var na: String = _skeleton.get_bone_name(int(sa["bone"]))
+			var nb: String = _skeleton.get_bone_name(int(sb["bone"]))
+			var skipped: bool = false
+			for pair: Variant in skip:
+				var pr: Array = pair as Array
+				skipped = skipped or (pr.has(na) and pr.has(nb))
+			if skipped:
+				continue
+			_pairs.append({"a": a, "b": b, "rest": _overlap(sa, sb, rest)})
+
+
+## Steps between two bones in the bone tree.
+static func bone_hops(skeleton: Skeleton3D, a: int, b: int) -> int:
+	var up: Dictionary = {}
+	var steps: int = 0
+	var i: int = a
+	while i >= 0:
+		up[i] = steps
+		steps += 1
+		i = skeleton.get_bone_parent(i)
+	steps = 0
+	i = b
+	while i >= 0:
+		if up.has(i):
+			return steps + int(up[i])
+		steps += 1
+		i = skeleton.get_bone_parent(i)
+	return 999
+
+
+## How deep two capsules overlap (negative: the gap between them).
+static func _overlap(sa: Dictionary, sb: Dictionary, bones: Array[Transform3D]) -> float:
+	var close: PackedVector3Array = Geometry3D.get_closest_points_between_segments(
+		bones[int(sa["bone"])].origin, bones[int(sa["child"])].origin, bones[int(sb["bone"])].origin, bones[int(sb["child"])].origin)
+	return float(sa["radius"]) + float(sb["radius"]) - close[0].distance_to(close[1])
+
+
+func _check_limbs(clip: String, samples: Array[Dictionary], times: PackedFloat32Array) -> void:
+	if _pairs.is_empty():
+		return
+	var worst: Dictionary = {}  # pair index -> [excess, t]
+	for i: int in samples.size():
+		var bones: Array[Transform3D] = samples[i]["bones"] as Array[Transform3D]
+		for p: int in _pairs.size():
+			var pair: Dictionary = _pairs[p]
+			var excess: float = _overlap(_segments[int(pair["a"])], _segments[int(pair["b"])], bones) - maxf(float(pair["rest"]), 0.0)
+			if excess > _lim("limb_depth") and excess > float((worst.get(p, [0.0, 0.0]) as Array)[0]):
+				worst[p] = [excess, times[i]]
+	if worst.is_empty():
+		return
+	# One line per pair of bones (a bone with several children has several capsules), limb first.
+	var by_names: Dictionary = {}
+	for p: Variant in worst:
+		var pair: Dictionary = _pairs[int(p)]
+		var a: int = int(_segments[int(pair["a"])]["bone"])
+		var b: int = int(_segments[int(pair["b"])]["bone"])
+		if _depth(b) > _depth(a):
+			var swap: int = a
+			a = b
+			b = swap
+		var key: String = "%s against %s" % [_skeleton.get_bone_name(a), _skeleton.get_bone_name(b)]
+		if float((worst[p] as Array)[0]) > float((by_names.get(key, [0.0, 0.0]) as Array)[0]):
+			by_names[key] = worst[p]
+	var rows: Array = by_names.keys()
+	rows.sort_custom(func(x: String, y: String) -> bool: return float((by_names[x] as Array)[0]) > float((by_names[y] as Array)[0]))
+	var parts: PackedStringArray = []
+	for key: Variant in rows.slice(0, 3):
+		parts.append("%s %.2f m deep @ %.2f s" % [key, float((by_names[key] as Array)[0]), float((by_names[key] as Array)[1])])
+	var top: Array = by_names[rows[0]] as Array
+	_add("limb_clip", GVFinding.FAIL, "limbs pass through each other: %s%s" % [", ".join(parts), " (+%d more)" % (rows.size() - 3) if rows.size() > 3 else ""], clip, float(top[1]), float(top[0]))
+
+
+func _depth(bone: int) -> int:
+	var d: int = 0
+	while _skeleton.get_bone_parent(bone) >= 0:
+		bone = _skeleton.get_bone_parent(bone)
+		d += 1
+	return d
 
 
 ## The AnimationTree's state machines: states that can't be reached from Start, dead ends, cuts with

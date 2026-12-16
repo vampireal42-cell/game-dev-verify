@@ -1,0 +1,19 @@
+{
+  "characters": [
+    {
+      "scene": "res://examples/fit/holder.tscn",
+      "fps": 30,
+      "floor_y": 0.0,
+      "forward": "+z",
+      "held": [{"item": "Skeleton3D/HandAttachment/Rifle", "grip": "Grip", "hand": "RightHand", "max_gap": 0.03,
+                "ignore_bones": ["RightHand", "RightForeArm", "LeftHand", "LeftForeArm"],
+                "support": {"hand": "LeftHand", "point": "Foregrip", "max_gap": 0.04}, "support_clips": ["hold"],
+                "barrel": "+z", "aim_clips": ["hold"], "max_aim_deg": 8,
+                "fit": {"clips": ["hold"], "max_move": 0.4}}],
+      "body_radius": 0.06,
+      "radii": {"Spine": 0.14, "Hips": 0.14, "Head": 0.1, "LeftForeArm": 0.04, "RightForeArm": 0.04, "LeftArm": 0.05, "RightArm": 0.05},
+      "limb_clip": {"min_segment": 0.05, "skip_hops": 1},
+      "limits": {"limb_depth": 0.02}
+    }
+  ]
+}
