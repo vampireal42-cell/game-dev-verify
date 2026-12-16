@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/godot_verify/load_check/load_all.gd" id="1"]
+
+[node name="load_all" type="Node"]
+script = ExtResource("1")

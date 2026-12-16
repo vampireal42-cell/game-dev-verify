@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://tests/fixtures/broken/does_not_exist.tscn" id="1"]
+
+[node name="Root" type="Node3D"]
+
+[node name="Missing" parent="." instance=ExtResource("1")]

@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://tests/fixtures/changed/mid.tscn" id="1"]
+
+[node name="Top" type="Node3D"]
+
+[node name="Mid" parent="." instance=ExtResource("1")]

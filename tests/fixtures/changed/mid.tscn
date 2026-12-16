@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://tests/fixtures/changed/leaf.tscn" id="1"]
+[ext_resource type="Script" path="res://tests/fixtures/changed/fixture_user.gd" id="2"]
+
+[node name="Mid" type="Node3D"]
+script = ExtResource("2")
+
+[node name="Leaf" parent="." instance=ExtResource("1")]

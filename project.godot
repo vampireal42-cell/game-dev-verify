@@ -1,0 +1,17 @@
+; The tools' own test project. Run the tests with: bin/gv.sh test
+
+config_version=5
+
+[application]
+
+config/name="godot-verify tests"
+config/description="Self-tests for the godot-verify tools."
+config/features=PackedStringArray("4.7")
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"

@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# One entry point for the godot-verify tools. Runs headless, one tool at a time, with a timeout.
+#
+# Usage: bin/gv.sh [--project DIR] <command> [args...]
+#   import                 import assets (refreshes the class cache); run once after pulling
+#   load                   load every script, scene and resource          (+ load_all options)
+#   changed [REF]          only files changed since REF (default HEAD) and what uses them
+#   test                   run test_*.gd under res://tests                (+ --dir, --only)
+#   pieces CONFIG          kit piece check                                (+ --only, --out)
+#   level CONFIG           level audit                                    (+ --scene, --out)
+#   check                  import + load + test: the full self-check
+#
+# Environment:
+#   GODOT       Godot console executable (default: the 4.7.2 console build under C:/Tools/Godot)
+#   GV_TIMEOUT  seconds before a run is stopped (default 600)
+# The addon must be at res://addons/godot_verify in the project.
+set -uo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PROJECT="$HERE"
+if [ "${1:-}" = "--project" ]; then
+	PROJECT="$(cd "$2" && pwd)"
+	shift 2
+fi
+GODOT="${GODOT:-C:/Tools/Godot/Godot_v4.7.2-stable_win64_console.exe}"
+TIMEOUT="${GV_TIMEOUT:-600}"
+ADDON="res://addons/godot_verify"
+
+if [ ! -f "$GODOT" ] && ! command -v "$GODOT" >/dev/null 2>&1; then
+	echo "Godot not found: $GODOT (set GODOT to the console executable)" >&2
+	exit 2
+fi
+
+# Runs Godot headless with a timeout; drops the engine banner line.
+godot() {
+	timeout "$TIMEOUT" "$GODOT" --headless --path "$PROJECT" "$@" 2>&1 | grep -v "^Godot Engine v"
+	local status=${PIPESTATUS[0]}
+	if [ "$status" -eq 124 ]; then
+		echo "STOPPED: no result after ${TIMEOUT}s (GV_TIMEOUT)" >&2
+	fi
+	return "$status"
+}
+
+do_import() {
+	echo "== Import =="
+	local log
+	log="$(timeout "$TIMEOUT" "$GODOT" --headless --path "$PROJECT" --import 2>&1)"
+	local status=$?
+	if [ $status -ne 0 ] || grep -qE "(^|[^_])ERROR:|SCRIPT ERROR|Parse Error" <<<"$log"; then
+		echo "$log"
+		echo "IMPORT FAILED (exit $status)" >&2
+		return 1
+	fi
+	echo "ok"
+}
+
+command="${1:-}"
+[ $# -gt 0 ] && shift
+case "$command" in
+	import) do_import ;;
+	load) godot "$ADDON/load_check/load_all.tscn" -- "$@" ;;
+	changed)
+		ref="${1:-HEAD}"
+		[ $# -gt 0 ] && shift
+		godot "$ADDON/load_check/load_all.tscn" -- --changed "$ref" "$@"
+		;;
+	test) godot "$ADDON/load_check/run_tests.tscn" -- "$@" ;;
+	pieces)
+		[ $# -ge 1 ] || { echo "usage: bin/gv.sh pieces CONFIG [--only NAME] [--out FILE]" >&2; exit 2; }
+		config="$1"; shift
+		godot "$ADDON/piece_check/piece_check.tscn" -- --config "$config" "$@"
+		;;
+	level)
+		[ $# -ge 1 ] || { echo "usage: bin/gv.sh level CONFIG [--scene res://...] [--out FILE]" >&2; exit 2; }
+		config="$1"; shift
+		godot "$ADDON/level_audit/level_audit.tscn" -- --config "$config" "$@"
+		;;
+	check)
+		do_import || exit 1
+		echo "== Load everything =="
+		godot "$ADDON/load_check/load_all.tscn" -- "$@" || exit 1
+		echo "== Tests =="
+		godot "$ADDON/load_check/run_tests.tscn"
+		;;
+	*)
+		sed -n '2,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+		exit 2
+		;;
+esac
