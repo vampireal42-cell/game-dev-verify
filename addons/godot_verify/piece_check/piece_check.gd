@@ -25,7 +25,7 @@ func _run() -> void:
 		print("PIECE CHECK NOT RUN")
 		get_tree().quit(2)
 		return
-	var out: String = GVConfig.arg(args, "--out", "user://piece_check.md")
+	var out: String = GVConfig.arg(args, "--out", GVReport.default_out("piece_check"))
 	var checker := GVPieceCheck.new(config, self)
 	var results: Array[Dictionary] = []
 	var faults: int = 0

@@ -1,11 +1,11 @@
 ---
 name: gv-piece-check
-description: Check modular kit pieces with godot-verify before building levels with them (collision vs mesh, z-fighting alone and in a run, which bodies fit through doors, walls that block, walkable tops, real climbs), add rules for new pieces, and fix faults at the source. Use after making or changing kit pieces.
+description: Check modular kit pieces with game-dev-verify before building levels with them (collision vs mesh, z-fighting alone and in a run, which bodies fit through doors, walls that block, walkable tops, real climbs), add rules for new pieces, and fix faults at the source. Use after making or changing kit pieces.
 ---
 
 Every fault in a kit piece is copied into every level that uses it, so pieces get to zero faults before building starts.
 
-1. Find the piece config (usually `verify/pieces.json`; see `examples/pieces/pieces.json` in the godot-verify repo for the format). If there is none, make one with `/gv-setup`.
+1. Find the piece config (usually `verify/pieces.json`; see `examples/pieces/pieces.json` in the game-dev-verify repo for the format). If there is none, make one with `/gv-setup`.
 2. New pieces need a rule, or only structure and z-fighting are checked. Add one per kind of piece, by exact name or glob (`"*door*"`):
    - doorways, gates, tunnels: `"passes": [[from], [to]]`, floor points either side in the piece's own space;
    - walls, fences, closed panels: `"blocks": [[one side], [other side]]`;

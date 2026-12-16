@@ -1,6 +1,6 @@
 @tool
 extends EditorPlugin
-## Adds the godot-verify dock: run checks without leaving the editor, and click a finding to select
+## Adds the game-dev-verify dock: run checks without leaving the editor, and click a finding to select
 ## the node it's about in the open scene.
 
 var dock: GVDock

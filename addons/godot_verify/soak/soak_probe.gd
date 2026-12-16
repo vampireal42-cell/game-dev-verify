@@ -47,7 +47,7 @@ func _run() -> void:
 	var report: Dictionary = await soak(self, level, config)
 	for line: String in lines(report):
 		print(line)
-	var out: String = GVConfig.arg(args, "--out", "user://soak.md")
+	var out: String = GVConfig.arg(args, "--out", GVReport.default_out("soak"))
 	var rows: Dictionary = report.duplicate()
 	rows["findings"] = GVReport.findings_to_array(report["findings"] as Array[GVFinding])
 	rows["scene"] = scene_path

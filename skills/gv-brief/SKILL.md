@@ -1,6 +1,6 @@
 ---
 name: gv-brief
-description: Grade a game's design brief or feature list line by line as built, broken, missing or unchecked, using godot-verify checks as the evidence. Tag each claim with the check that proves it, run the grader, and report what the brief promises that the game doesn't do yet. Use when asked "how far along is it", before a milestone or playtest, after a big change, or to turn a design doc into checks.
+description: Grade a game's design brief or feature list line by line as built, broken, missing or unchecked, using game-dev-verify checks as the evidence. Tag each claim with the check that proves it, run the grader, and report what the brief promises that the game doesn't do yet. Use when asked "how far along is it", before a milestone or playtest, after a big change, or to turn a design doc into checks.
 ---
 
 The brief is the user's: never reword its lines, only add tags at the end of a line. `tools/gv.sh` is the wrapper.

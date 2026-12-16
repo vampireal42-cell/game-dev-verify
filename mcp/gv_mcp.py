@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""godot-verify MCP server (stdio, Python standard library only).
+"""game-dev-verify MCP server (stdio, Python standard library only).
 
-Gives any MCP client (Claude Code, other agents) the godot-verify checks and eyes on a running game:
-  gv               run a godot-verify command (load, changed, test, level, anim, ui, audio, ...)
+Gives any MCP client (Claude Code, other agents) the game-dev-verify checks and eyes on a running game:
+  gv               run a game-dev-verify command (load, changed, test, level, anim, ui, audio, ...)
   eyes_start       start a scene with the eyes bridge (headless, or windowed for screenshots)
   eyes             send one command to the running game (tree, get, set, call, input, hold, wait,
                    snapshot, record_start, record_stop, replay)
@@ -11,7 +11,7 @@ Gives any MCP client (Claude Code, other agents) the godot-verify checks and eye
 
 Environment: GV_PROJECT (the Godot project folder, default: the current folder), GODOT (the Godot
 console executable), GV_TIMEOUT (seconds per gv command, default 600).
-Register in Claude Code:  claude mcp add godot-verify -- python /path/to/mcp/gv_mcp.py
+Register in Claude Code:  claude mcp add game-dev-verify -- python /path/to/mcp/gv_mcp.py
 """
 import base64
 import shutil
@@ -32,7 +32,7 @@ GV_COMMANDS = ["import", "load", "changed", "test", "pieces", "level", "coop", "
 EYES_COMMANDS = ["ping", "tree", "get", "set", "call", "input", "hold", "wait", "snapshot", "record_start", "record_stop", "replay"]
 
 TOOLS = [
-    {"name": "gv", "description": "Run a godot-verify command in the project and return its output (findings, the 'Looked at' line, "
+    {"name": "gv", "description": "Run a game-dev-verify command in the project and return its output (findings, the 'Looked at' line, "
      "and the verdict). Commands: " + ", ".join(GV_COMMANDS) + ". Exit code 0 = passed, 1 = failed, 2 = could not run or nothing checked.",
      "inputSchema": {"type": "object", "properties": {
          "command": {"type": "string", "enum": GV_COMMANDS},
@@ -207,7 +207,7 @@ def handle(msg):
     if method == "initialize":
         version = (msg.get("params") or {}).get("protocolVersion", "2025-06-18")
         return {"protocolVersion": version, "capabilities": {"tools": {}},
-                "serverInfo": {"name": "godot-verify", "version": VERSION},
+                "serverInfo": {"name": "game-dev-verify", "version": VERSION},
                 "instructions": "Checks for Godot 4 projects, and eyes on the running game. Every gv result ends with a verdict; "
                                 "'nothing checked' is never a pass."}
     if method == "tools/list":

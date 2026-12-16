@@ -49,7 +49,7 @@ func _run() -> void:
 		for f: GVFinding in findings:
 			if f.level != GVFinding.NOTE:
 				print("      %s %s (%s): %s" % [f.level, f.check, f.fixer, f.text])
-	var out: String = GVConfig.arg(args, "--out", "user://level_audit.md")
+	var out: String = GVConfig.arg(args, "--out", GVReport.default_out("level_audit"))
 	GVReport.write_text(out, markdown(scene_path, results))
 	GVReport.write_json(out.get_basename() + ".json", {"scene": scene_path, "areas": rows})
 	print("level audit: %d areas in %.1f s -> %s" % [results.size(), (Time.get_ticks_msec() - started) / 1000.0, ProjectSettings.globalize_path(out)])

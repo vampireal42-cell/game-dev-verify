@@ -81,7 +81,7 @@ func run_selected() -> void:
 	if bool(spec[1]) and _config.text.strip_edges().is_empty():
 		status("%s needs a config (e.g. res://verify/%s.json)" % [key, key])
 		return
-	_report = "user://gv_dock/%s.md" % key
+	_report = GVReport.default_out(key)
 	var args: PackedStringArray = ["--headless", "--path", ProjectSettings.globalize_path("res://"), ADDON + str(spec[0]), "--"]
 	if bool(spec[1]):
 		args.append_array(["--config", _config.text.strip_edges()])
@@ -110,7 +110,7 @@ func _process(_delta: float) -> void:
 		status("%s (exit %d); %d finding(s)" % [verdict, code, findings.size()])
 
 
-## Lists the findings of a report .json written by any godot-verify check. Returns how many.
+## Lists the findings of a report .json written by any game-dev-verify check. Returns how many.
 func load_report(path: String) -> int:
 	findings.clear()
 	_list.clear()

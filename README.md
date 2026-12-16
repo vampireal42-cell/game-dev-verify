@@ -1,4 +1,4 @@
-# godot-verify (working title)
+# game-dev-verify (working title)
 
 **A verification harness for AI-assisted Godot 4 development.** Agents can already edit and run Godot
 projects. These tools let them (and you) *check* the result across the whole game: does every file
@@ -57,8 +57,8 @@ every shared one (UI, audio with `range_2d`, assets with `pixel_art`, perf, soak
 
 1. Install, either way:
    - **Claude Code plugin** (skills, the after-edit hook, the MCP server, `gv.sh` on the PATH):
-     `/plugin install godot-verify --marketplace vampireal42-cell/godot-verify` (the repo is its own
-     marketplace; while it is private, clone it and use `/plugin marketplace add /path/to/godot-verify`).
+     `/plugin install game-dev-verify --marketplace vampireal42-cell/game-dev-verify` (the repo is its own
+     marketplace; while it is private, clone it and use `/plugin marketplace add /path/to/game-dev-verify`).
      Then in the game: `gv.sh install .` for the addon and `tools/gv.sh`.
    - **Without the plugin:** `bin/gv.sh install /path/to/game` copies the addon to `addons/godot_verify/`,
      the wrapper to `tools/gv.sh` and the skills to `.claude/skills/gv-*`.
@@ -74,15 +74,15 @@ godot --headless --path /path/to/game res://addons/godot_verify/load_check/load_
 runs with a window (for images). Godot 4.7 or newer (tested on 4.7.2 and 4.8). Scripts are fully
 statically typed.
 
-**In the editor:** enable the plugin (Project Settings > Plugins > godot-verify). The Verify dock runs
+**In the editor:** enable the plugin (Project Settings > Plugins > game-dev-verify). The Verify dock runs
 any check, streams its output and lists its findings; clicking one selects its node.
 
 **Automatic checks** (each optional): the plugin's after-edit hook runs the changed-only check after an
 agent edits a script or scene and tells it what broke (`GV_HOOK=off` or a `.gv-no-hook` file turns it
-off); `tools/gv.sh install-hook` adds a git pre-commit check; [ci/github/godot-verify.yml](ci/github/godot-verify.yml)
+off); `tools/gv.sh install-hook` adds a git pre-commit check; [ci/github/game-dev-verify.yml](ci/github/game-dev-verify.yml)
 is a GitHub Actions template. Deep audits (level, perf, soak, co-op) stay on demand.
 
-**MCP server:** `claude mcp add godot-verify -- python3 /path/to/godot-verify/mcp/gv_mcp.py` (the plugin
+**MCP server:** `claude mcp add game-dev-verify -- python3 /path/to/game-dev-verify/mcp/gv_mcp.py` (the plugin
 does this for you). Tools: `gv` (any command above), `eyes_start`, `eyes`, `eyes_screenshot`, `eyes_stop`.
 Python 3 standard library only; any MCP client works.
 

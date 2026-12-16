@@ -1,9 +1,9 @@
 ---
 name: gv-verify
-description: Pick and run the right godot-verify checks for what just changed (load check, tests, pieces, levels, animation, UI, audio, assets, data, network, perf), and report exactly what was looked at. Use after any change to a Godot project, before saying work is done.
+description: Pick and run the right game-dev-verify checks for what just changed (load check, tests, pieces, levels, animation, UI, audio, assets, data, network, perf), and report exactly what was looked at. Use after any change to a Godot project, before saying work is done.
 ---
 
-Checks pick themselves by what changed. Running everything after every small edit wastes minutes; running nothing ships broken files. `tools/gv.sh` is the wrapper (`bin/gv.sh` inside the godot-verify repo itself).
+Checks pick themselves by what changed. Running everything after every small edit wastes minutes; running nothing ships broken files. `tools/gv.sh` is the wrapper (`bin/gv.sh` inside the game-dev-verify repo itself).
 
 1. See what changed: `git status --short` and `git diff --name-only HEAD` (or since the ref the user gives).
 2. Always run the fast check: `tools/gv.sh changed HEAD`. It loads the changed scripts, scenes and resources plus everything that uses them. Quote its "Looked at" line.

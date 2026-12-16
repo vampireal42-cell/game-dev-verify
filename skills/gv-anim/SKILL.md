@@ -1,9 +1,9 @@
 ---
 name: gv-anim
-description: Check a character's animations with godot-verify (held items in the hand, out of the body, aimed, upright, second hand on the foregrip; limbs passing through the body; feet on the floor and not sliding; footstep events, loops, snaps, AnimationTree states, the rig), place a held item with the grip-fit solver, and show render sheets of the worst frames. Use after adding or retargeting clips (Mixamo or any other source), attaching or changing a held item, changing an AnimationTree, or animation done in code (IK, procedural).
+description: Check a character's animations with game-dev-verify (held items in the hand, out of the body, aimed, upright, second hand on the foregrip; limbs passing through the body; feet on the floor and not sliding; footstep events, loops, snaps, AnimationTree states, the rig), place a held item with the grip-fit solver, and show render sheets of the worst frames. Use after adding or retargeting clips (Mixamo or any other source), attaching or changing a held item, changing an AnimationTree, or animation done in code (IK, procedural).
 ---
 
-1. Find or write the config (usually `verify/anim.json`; `examples/anim/anim.json` in godot-verify is a working one). Measure, don't guess:
+1. Find or write the config (usually `verify/anim.json`; `examples/anim/anim.json` in game-dev-verify is a working one). Measure, don't guess:
    - `feet[].sole`: at rest, the foot bone's height above the bottom of the sole. Read it from the rest pose.
    - `speeds`: for in-place clips, the speed the character moves at while that clip plays, from the movement code. Without it an in-place walk looks like sliding.
    - `held`: each item the character holds, its grip marker, the hand bone, and which arm bones may touch it. Two-handed: `support` (the other hand bone and a Foregrip marker on the item), `support_clips`. Aimed: `barrel` and `up` (the item's own axes), `aim_clips`.

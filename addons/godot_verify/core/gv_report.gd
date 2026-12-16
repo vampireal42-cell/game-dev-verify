@@ -12,6 +12,15 @@ const DEFAULT_WARNS_PER_FAIL: int = 2
 const DEFAULT_B_MAX_FAILS: int = 3
 
 
+## Where a check's report goes when --out isn't given: reports/gv/ in the project, where the
+## dashboard (gv.sh dashboard) finds it. Keep reports/ out of version control.
+const DIR: String = "res://reports/gv"
+
+
+static func default_out(name: String) -> String:
+	return "%s/%s.md" % [DIR, name]
+
+
 static func grade(findings: Array[GVFinding], rules: Dictionary) -> String:
 	var soft: Array = rules.get("soft", []) as Array
 	var warns_per_fail: int = int(rules.get("warns_per_fail", DEFAULT_WARNS_PER_FAIL))

@@ -14,7 +14,7 @@ func run_tool() -> Dictionary:
 	var findings: Array[GVFinding] = []
 	var lines: PackedStringArray = []
 	var count: int = 0
-	var base: String = GVConfig.arg(args, "--out", "user://sheet.md").get_basename()
+	var base: String = GVConfig.arg(args, "--out", GVReport.default_out("sheet")).get_basename()
 	for item: Variant in config.get("subjects", []) as Array:
 		var spec: Dictionary = item as Dictionary
 		var path: String = str(spec.get("scene", ""))

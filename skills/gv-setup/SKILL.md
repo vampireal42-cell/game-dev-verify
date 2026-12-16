@@ -1,10 +1,10 @@
 ---
 name: gv-setup
-description: Install godot-verify into a Godot 4 project and set up its checks from a preset for the kind of game, then an interview and real measurements (player capsule, rig, asset sizes, UI sizes, sound targets). Use when a project has no godot-verify yet, or a new kind of check is being set up.
+description: Install game-dev-verify into a Godot 4 project and set up its checks from a preset for the kind of game, then an interview and real measurements (player capsule, rig, asset sizes, UI sizes, sound targets). Use when a project has no game-dev-verify yet, or a new kind of check is being set up.
 ---
 
 1. Install (pick one):
-   - as a Claude Code plugin from the godot-verify repo (skills, the after-edit hook, the MCP server and `gv.sh` on the PATH), then `gv.sh install .` in the project to copy the addon and `tools/gv.sh`;
+   - as a Claude Code plugin from the game-dev-verify repo (skills, the after-edit hook, the MCP server and `gv.sh` on the PATH), then `gv.sh install .` in the project to copy the addon and `tools/gv.sh`;
    - or without the plugin: `bin/gv.sh install /path/to/project` copies the addon to `addons/godot_verify/`, the wrapper to `tools/gv.sh`, and the skills to `.claude/skills/`.
    It never overwrites an existing `tools/gv.sh` without saying so.
 2. Run `tools/gv.sh import`, then `tools/gv.sh load --skip res://addons`. Fix load errors first: every other check assumes the project loads.
@@ -16,5 +16,5 @@ description: Install godot-verify into a Godot 4 project and set up its checks f
    - `tools/gv.sh map` writes PROJECT_MAP.md: use its names, don't guess.
    Then ask the user, in one multiple-choice batch, only what can't be measured: smallest supported screen size, minimum text size, loudness targets, triangle and bandwidth budgets, which areas should feel open or tight. Propose numbers; the user decides.
 5. Run each check once (`gv-verify` says which skill explains each) and show the results, so the user can tell if a limit is wrong before relying on it. The first numbers are findings, not baselines.
-6. Automatic checks (ask first, each is optional): the plugin's after-edit hook runs the fast changed-only check after an agent edits a script or scene (`GV_HOOK=off` or a `.gv-no-hook` file turns it off); `tools/gv.sh install-hook` adds a git pre-commit check; `ci/github/godot-verify.yml` in the godot-verify repo is a GitHub Actions template for push and pull requests. Deep audits (level, perf, soak, co-op) stay on demand: they load the machine.
+6. Automatic checks (ask first, each is optional): the plugin's after-edit hook runs the fast changed-only check after an agent edits a script or scene (`GV_HOOK=off` or a `.gv-no-hook` file turns it off); `tools/gv.sh install-hook` adds a git pre-commit check; `ci/github/game-dev-verify.yml` in the game-dev-verify repo is a GitHub Actions template for push and pull requests. Deep audits (level, perf, soak, co-op) stay on demand: they load the machine.
 7. Note in the project's CLAUDE.md (or tell the user to) that `/gv-verify` runs after changes and PROJECT_MAP.md is read before guessing names.

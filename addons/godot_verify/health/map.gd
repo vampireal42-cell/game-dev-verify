@@ -15,7 +15,7 @@ func needs_config() -> bool:
 
 ## The map itself goes to --out; the short run report goes to user://.
 func report_path() -> String:
-	return "user://map_run.md"
+	return GVReport.default_out("map_run")
 
 
 func run_tool() -> Dictionary:

@@ -1,9 +1,9 @@
 ---
 name: gv-ui
-description: Check Godot UI screens with godot-verify at several window sizes (16:9, 16:10, ultrawide, handheld) for controls off-screen, text cut off, overlapping content, fonts too small, low contrast, gamepad and keyboard focus that can't reach a control or gets stuck, and the same layout with every string 40% longer. Use after building or changing any menu, HUD or dialog.
+description: Check Godot UI screens with game-dev-verify at several window sizes (16:9, 16:10, ultrawide, handheld) for controls off-screen, text cut off, overlapping content, fonts too small, low contrast, gamepad and keyboard focus that can't reach a control or gets stuck, and the same layout with every string 40% longer. Use after building or changing any menu, HUD or dialog.
 ---
 
-1. Config: usually `verify/ui.json` (`examples/ui/ui.json` in godot-verify is a working one). List every screen scene; sizes should include the smallest the game supports (a handheld like 1280x800) and an ultrawide (2560x1080). Get the minimum font size and contrast from the user once (16 px and 4.5:1 are common defaults).
+1. Config: usually `verify/ui.json` (`examples/ui/ui.json` in game-dev-verify is a working one). List every screen scene; sizes should include the smallest the game supports (a handheld like 1280x800) and an ultrawide (2560x1080). Get the minimum font size and contrast from the user once (16 px and 4.5:1 are common defaults).
 2. Run `tools/gv.sh ui verify/ui.json`. Each screen is laid out headless at every size under the project's stretch settings; quote the "Looked at" line and the per-size lines.
 3. Findings:
    - `offscreen`: a control positioned in pixels instead of anchored. Fix with anchors or containers, not by moving it for one size.

@@ -1,12 +1,12 @@
 ---
 name: gv-soak
-description: Run a long headless godot-verify soak of one scene to find slow leaks (objects, orphan nodes, memory) and hitches that only come late, and give a checklist for what headless can't see. Use before a build meant for long sessions, or after adding things that spawn or load over time.
+description: Run a long headless game-dev-verify soak of one scene to find slow leaks (objects, orphan nodes, memory) and hitches that only come late, and give a checklist for what headless can't see. Use before a build meant for long sessions, or after adding things that spawn or load over time.
 ---
 
 Adapted from `soak-test` in [Claude-Code-Game-Studios](https://github.com/Donchitos/Claude-Code-Game-Studios) (MIT).
 
 1. Check the machine is quiet: the report counts other Godot processes. Other jobs skew timings badly, so note the count.
-2. Find or write the soak config (usually `verify/soak.json`; `examples/soak/soak.json` in the godot-verify repo is a working example). If the scene does nothing on its own, use `poke` to call a method every few seconds (move the player, spawn a wave) so it gets exercised.
+2. Find or write the soak config (usually `verify/soak.json`; `examples/soak/soak.json` in the game-dev-verify repo is a working example). If the scene does nothing on its own, use `poke` to call a method every few seconds (move the player, spawn a wave) so it gets exercised.
 3. Run `tools/gv.sh soak verify/soak.json --out reports/soak.md`. It is long (default 600 s), so run it in the background with a timeout longer than the run, and check on it. Never let it run silently past its time.
 4. Read the samples and findings:
    - **orphans** should stay flat; a steady climb means nodes leave the tree without being freed (a FAIL);

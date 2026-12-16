@@ -1,4 +1,4 @@
-# godot-verify: plan
+# Game-Dev-Verify: plan (was godot-verify)
 
 Working title. Name options are at the end, under "Open decisions".
 

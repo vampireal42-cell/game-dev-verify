@@ -1,6 +1,6 @@
 ---
 name: gv-health
-description: Keep a Godot project's map and wiring honest with godot-verify. Regenerate PROJECT_MAP.md (classes, signals, functions, scenes, autoloads, input actions, groups) before guessing a name, find broken scene connections and $node paths, unused files and edits outside an owner's folders, and check game data resources against rules. Use at the start of work in an unfamiliar area, after renaming nodes, methods or signals, and after editing data files.
+description: Keep a Godot project's map and wiring honest with game-dev-verify. Regenerate PROJECT_MAP.md (classes, signals, functions, scenes, autoloads, input actions, groups) before guessing a name, find broken scene connections and $node paths, unused files and edits outside an owner's folders, and check game data resources against rules. Use at the start of work in an unfamiliar area, after renaming nodes, methods or signals, and after editing data files.
 ---
 
 1. **Before guessing a name**, read `PROJECT_MAP.md`. If it is missing or older than the code, run `tools/gv.sh map` (it writes `PROJECT_MAP.md` at the project root). Use the exact names it lists for classes, signals, functions, input actions and groups. Never invent one that isn't there; ask, or add it on purpose.

@@ -49,7 +49,7 @@ func _sheets(checker: GVAnimCheck, root: Node3D, path: String) -> Dictionary:
 	var skeleton := GVAnimCheck._find(root, str(checker.config.get("skeleton", "")), "Skeleton3D") as Skeleton3D
 	if player == null or skeleton == null:
 		return out
-	var base: String = GVConfig.arg(args, "--out", "user://anim.md").get_basename()
+	var base: String = GVConfig.arg(args, "--out", GVReport.default_out("anim")).get_basename()
 	for row: Dictionary in checker.clips_seen:
 		var worst: Dictionary = row["worst"] as Dictionary
 		if worst.is_empty() or not player.has_animation(str(row["clip"])):

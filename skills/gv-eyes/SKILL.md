@@ -1,6 +1,6 @@
 ---
 name: gv-eyes
-description: Look at and drive the running Godot game with godot-verify eyes, through the godot-verify MCP server (eyes_start, eyes, eyes_screenshot, eyes_stop) or the bridge directly. Read the live scene tree, node positions, velocities, animation and state-machine states; press actions and keys; record and replay input; take screenshots from any camera. Use to confirm a change works in the real game rather than guessing from code, to reproduce a bug a player described, or to show the user what something looks like.
+description: Look at and drive the running Godot game with game-dev-verify eyes, through the game-dev-verify MCP server (eyes_start, eyes, eyes_screenshot, eyes_stop) or the bridge directly. Read the live scene tree, node positions, velocities, animation and state-machine states; press actions and keys; record and replay input; take screenshots from any camera. Use to confirm a change works in the real game rather than guessing from code, to reproduce a bug a player described, or to show the user what something looks like.
 ---
 
 1. Start the game: `eyes_start` with the scene to test (default: the main scene). Use `windowed: true` only when you need pictures; headless is lighter on a busy machine. Without the MCP server: `godot --path . res://addons/godot_verify/eyes/eyes_host.tscn -- --scene res://...`, then talk JSON lines to 127.0.0.1 on the port and token it writes to `user://gv_eyes.json`.

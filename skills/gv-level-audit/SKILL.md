@@ -1,9 +1,9 @@
 ---
 name: gv-level-audit
-description: Audit a level with godot-verify area by area (navmesh reach, door clearance per body, cover gaps, one way out, floating/doubled/off-grid pieces, z-fighting, invisible walls and ghost meshes, cost budgets, sightlines), read the A/B/C grades, and route each finding to who fixes it. Use after building or changing a level.
+description: Audit a level with game-dev-verify area by area (navmesh reach, door clearance per body, cover gaps, one way out, floating/doubled/off-grid pieces, z-fighting, invisible walls and ghost meshes, cost budgets, sightlines), read the A/B/C grades, and route each finding to who fixes it. Use after building or changing a level.
 ---
 
-1. Find the level config (usually `verify/<level>.json`; the full key list is at the top of `gv_level_audit.gd` and `gv_level_checks.gd`, and `examples/level/level.json` in the godot-verify repo is a working example). Check its `areas` cover the level and its markers' name prefixes match the scene.
+1. Find the level config (usually `verify/<level>.json`; the full key list is at the top of `gv_level_audit.gd` and `gv_level_checks.gd`, and `examples/level/level.json` in the game-dev-verify repo is a working example). Check its `areas` cover the level and its markers' name prefixes match the scene.
 2. Run `tools/gv.sh level verify/<level>.json --out reports/<level>.md`. Quote, per area: the grade, the navmesh polygon count and the "looked at" counts.
    - 0 navmesh polygons, or 0 markers where you expected some, means the audit couldn't see the level properly. Report that as **NOT ASSESSED** for those checks, not as a pass.
 3. Group the findings by fixer (the report already does). For each, say what to change, with the place and numbers from the finding. Typical routes:

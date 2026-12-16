@@ -1,9 +1,9 @@
 ---
 name: gv-coop-smoke
-description: Run the godot-verify co-op smoke test (a real host and clients as headless processes on this machine, stepped in sync, checking what every peer sees), write or extend the game's smoke adapter and steps, and read the kept logs when it fails. Use after changing networking, spawning or anything replicated.
+description: Run the game-dev-verify co-op smoke test (a real host and clients as headless processes on this machine, stepped in sync, checking what every peer sees), write or extend the game's smoke adapter and steps, and read the kept logs when it fails. Use after changing networking, spawning or anything replicated.
 ---
 
-1. Find the smoke config (usually `verify/smoke.json`) and the adapter it names (extends `GVSmokeAdapter`). `examples/coop/` in the godot-verify repo has a working pair.
+1. Find the smoke config (usually `verify/smoke.json`) and the adapter it names (extends `GVSmokeAdapter`). `examples/coop/` in the game-dev-verify repo has a working pair.
 2. Run `tools/gv.sh coop verify/smoke.json` (`--clients N` to change the count). It prints one line per step, then PASSED or FAILED. A passing run deletes its logs; a failing one keeps every peer's log and result JSON in the folder it prints.
 3. On a failure, read that folder: `host.json` has every step's verdict and each peer's reported state; `<peer>.log` has the engine output. Name the first step that failed and what each peer reported.
 4. To test something new, add to the adapter, not to the harness:

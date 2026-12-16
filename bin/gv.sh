@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One entry point for the godot-verify tools. Runs headless, one tool at a time, with a timeout.
+# One entry point for the game-dev-verify tools. Runs headless, one tool at a time, with a timeout.
 #
 # Usage: bin/gv.sh [--project DIR] <command> [args...]
 #   import                 import assets (refreshes the class cache); run once after pulling
@@ -128,8 +128,8 @@ if [ "${1:-}" = "install-hook" ]; then
 	root="$(git -C "$PROJECT" rev-parse --show-toplevel 2>/dev/null)" || { echo "not a git repository: $PROJECT" >&2; exit 2; }
 	hook="$root/.git/hooks/pre-commit"
 	if [ -f "$hook" ] && ! cmp -s "$HERE/hooks/pre-commit" "$hook"; then
-		cp "$HERE/hooks/pre-commit" "$hook.godot-verify"
-		echo "a pre-commit hook exists: wrote $hook.godot-verify instead (merge by hand)"
+		cp "$HERE/hooks/pre-commit" "$hook.game-dev-verify"
+		echo "a pre-commit hook exists: wrote $hook.game-dev-verify instead (merge by hand)"
 	else
 		cp "$HERE/hooks/pre-commit" "$hook" && chmod +x "$hook"
 		echo "installed $hook (GV_SKIP=1 git commit ... skips it once)"

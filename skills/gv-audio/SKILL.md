@@ -1,9 +1,9 @@
 ---
 name: gv-audio
-description: Audit a Godot project's sound with godot-verify (loudness in LUFS and peaks per category, sounds referred to but missing, unused files, players on buses that don't exist or the wrong bus, 3D sounds heard too far or too near) and prove sounds fire on cue in a running scene. Use after adding or replacing sounds, changing buses, or wiring a sound to an event.
+description: Audit a Godot project's sound with game-dev-verify (loudness in LUFS and peaks per category, sounds referred to but missing, unused files, players on buses that don't exist or the wrong bus, 3D sounds heard too far or too near) and prove sounds fire on cue in a running scene. Use after adding or replacing sounds, changing buses, or wiring a sound to an event.
 ---
 
-1. Config: usually `verify/audio.json` (`examples/audio/audio.json` in godot-verify is a working one). Get loudness targets per category from the user once. Common starting points: UI about -18 LUFS, effects -20 to -14, ambience -30 to -22, peaks below -1 dBFS.
+1. Config: usually `verify/audio.json` (`examples/audio/audio.json` in game-dev-verify is a working one). Get loudness targets per category from the user once. Common starting points: UI about -18 LUFS, effects -20 to -14, ambience -30 to -22, peaks below -1 dBFS.
 2. Run `tools/gv.sh audio verify/audio.json`. Quote the "Looked at" line and the per-file loudness lines. Compressed files (OGG, MP3, QOA WAV) play in real time to be measured, so long music is skipped past `max_seconds` and listed as "not measured", not as fine.
 3. Findings:
    - `loudness` / `peak`: fix the file (gain, limiter) rather than the player's volume_db, unless the user prefers a mix fix. A clipping file (peak 0 dBFS) is broken at the source.

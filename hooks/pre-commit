@@ -5,6 +5,6 @@
 root="$(git rev-parse --show-toplevel)"
 [ -f "$root/tools/gv.sh" ] || exit 0
 if ! (cd "$root" && GV_TIMEOUT="${GV_HOOK_TIMEOUT:-90}" bash tools/gv.sh changed HEAD); then
-	echo "godot-verify: the changed-files check failed; commit stopped (GV_SKIP=1 to skip once)." >&2
+	echo "game-dev-verify: the changed-files check failed; commit stopped (GV_SKIP=1 to skip once)." >&2
 	exit 1
 fi

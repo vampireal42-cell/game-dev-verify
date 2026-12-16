@@ -1,16 +1,16 @@
 {
-  "name": "godot-verify",
+  "name": "game-dev-verify",
   "owner": {
-    "name": "godot-verify"
+    "name": "game-dev-verify"
   },
   "plugins": [
     {
-      "name": "godot-verify",
+      "name": "game-dev-verify",
       "source": "./",
       "description": "Verification tools and skills for AI-assisted Godot 4 development."
     }
   ],
   "metadata": {
-    "description": "godot-verify: verification tools, an MCP server and skills for AI-assisted Godot 4 development."
+    "description": "game-dev-verify: verification tools, an MCP server and skills for AI-assisted Godot 4 development."
   }
 }

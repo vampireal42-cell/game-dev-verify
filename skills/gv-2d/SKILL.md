@@ -1,6 +1,6 @@
 ---
 name: gv-2d
-description: Check a 2D Godot game with godot-verify - levels (can the player reach every goal by walking or jumping, fit through every door, spawn clear of walls), TileSets (collision matching what is drawn, invisible walls), and 2D animation (sprite frames that jitter or change size, Skeleton2D clips whose feet sink or float, bones that pop, loops that don't close, held items that drift). Use after building or changing a 2D level, a TileSet, or a 2D character's animations.
+description: Check a 2D Godot game with game-dev-verify - levels (can the player reach every goal by walking or jumping, fit through every door, spawn clear of walls), TileSets (collision matching what is drawn, invisible walls), and 2D animation (sprite frames that jitter or change size, Skeleton2D clips whose feet sink or float, bones that pop, loops that don't close, held items that drift). Use after building or changing a 2D level, a TileSet, or a 2D character's animations.
 ---
 
 `tools/gv.sh` is the wrapper. Units are pixels and y points down. Configs live in `verify/` (`tools/gv.sh init platformer-2d` or `topdown-2d` writes starting ones).

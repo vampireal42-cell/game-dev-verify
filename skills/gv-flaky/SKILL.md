@@ -1,6 +1,6 @@
 ---
 name: gv-flaky
-description: Find tests that pass only sometimes from the godot-verify scenario history, and sort out which are real bugs and which are bad tests. Use after several scenario runs, when a test failed and then passed, or before trusting a green run.
+description: Find tests that pass only sometimes from the game-dev-verify scenario history, and sort out which are real bugs and which are bad tests. Use after several scenario runs, when a test failed and then passed, or before trusting a green run.
 ---
 
 Adapted from `test-flakiness` in [Claude-Code-Game-Studios](https://github.com/Donchitos/Claude-Code-Game-Studios) (MIT).

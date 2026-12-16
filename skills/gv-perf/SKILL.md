@@ -1,11 +1,11 @@
 ---
 name: gv-perf
-description: Measure a Godot scene's frame cost with godot-verify (baseline, what switching each thing off saves, the costliest per-frame scripts, hitches along a camera tour, memory and object growth) and turn it into a ranked list of what to fix. Use after adding anything that runs every frame, or when a scene feels slow.
+description: Measure a Godot scene's frame cost with game-dev-verify (baseline, what switching each thing off saves, the costliest per-frame scripts, hitches along a camera tour, memory and object growth) and turn it into a ranked list of what to fix. Use after adding anything that runs every frame, or when a scene feels slow.
 ---
 
 Anything new that runs every frame per character or per object gets a with/without number before it is called done: a feature can pass every other test and still cost seconds a frame.
 
-1. Find or write the perf config (usually `verify/perf.json`; `examples/perf/perf.json` in the godot-verify repo is a working example). Point `toggles` at the things worth asking about: the new feature's group or class, shadows, particles, crowds.
+1. Find or write the perf config (usually `verify/perf.json`; `examples/perf/perf.json` in the game-dev-verify repo is a working example). Point `toggles` at the things worth asking about: the new feature's group or class, shadows, particles, crowds.
 2. Check the machine is quiet: the report counts other Godot processes. If there are any, say the numbers may be high, or wait.
 3. Run `tools/gv.sh perf verify/perf.json --out reports/perf.md`. Quote the mode line, the baseline, and every toggle and script line.
 4. Read it:

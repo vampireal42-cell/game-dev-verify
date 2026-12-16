@@ -56,6 +56,6 @@ func _run() -> void:
 		md.append("")
 	print("Looked at %d scene(s) x %d run(s) in %.1f s; commit %s; history: %s" % [scenes.size(), repeat,
 		(Time.get_ticks_msec() - started) / 1000.0, commit, "not written" if history == "none" else GVHistory.path_or_default(history)])
-	GVReport.write_text(GVConfig.arg(args, "--out", "user://scenarios.md"), "\n".join(md) + "\n")
+	GVReport.write_text(GVConfig.arg(args, "--out", GVReport.default_out("scenarios")), "\n".join(md) + "\n")
 	print("SCENARIOS FAILED" if failed else "SCENARIOS PASSED")
 	get_tree().quit(1 if failed else 0)

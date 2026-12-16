@@ -31,7 +31,7 @@ func _run() -> void:
 	add_child(level)
 	var report: Dictionary = await probe(self, level, config)
 	var findings: Array[GVFinding] = report["findings"]
-	var out: String = GVConfig.arg(args, "--out", "user://perf.md")
+	var out: String = GVConfig.arg(args, "--out", GVReport.default_out("perf"))
 	var rows: Dictionary = report.duplicate()
 	rows["findings"] = GVReport.findings_to_array(findings)
 	rows["scene"] = scene_path

@@ -20,7 +20,7 @@ func needs_config() -> bool:
 
 ## Where the short markdown report goes (the .json goes beside it).
 func report_path() -> String:
-	return GVConfig.arg(args, "--out", "user://%s.md" % tool_name())
+	return GVConfig.arg(args, "--out", GVReport.default_out(tool_name()))
 
 
 ## Override. Returns {"count": int (things looked at; 0 = NOT RUN), "looked_at": String,

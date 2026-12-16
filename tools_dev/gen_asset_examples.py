@@ -45,7 +45,7 @@ def gltf(name, nodes):
         if scale != (1, 1, 1):
             node["scale"] = list(scale)
         gnodes.append(node)
-    doc = {"asset": {"version": "2.0", "generator": "godot-verify example"}, "scene": 0,
+    doc = {"asset": {"version": "2.0", "generator": "game-dev-verify example"}, "scene": 0,
            "scenes": [{"nodes": list(range(len(gnodes)))}], "nodes": gnodes, "meshes": meshes,
            "accessors": accessors, "bufferViews": views,
            "buffers": [{"byteLength": len(buf), "uri": "data:application/octet-stream;base64," + base64.b64encode(buf).decode()}]}

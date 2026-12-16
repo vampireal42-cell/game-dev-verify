@@ -19,7 +19,7 @@ func _run() -> void:
 	var md: PackedStringArray = ["# Flakiness", "", "History: `%s`" % GVHistory.path_or_default(history), ""]
 	for line: String in out:
 		md.append(("- " + line.strip_edges()) if line.begins_with("  ") else line)
-	var path: String = GVConfig.arg(args, "--out", "user://flaky.md")
+	var path: String = GVConfig.arg(args, "--out", GVReport.default_out("flaky"))
 	GVReport.write_text(path, "\n".join(md) + "\n")
 	GVReport.write_json(path.get_basename() + ".json", report)
 	var verdict: String = report["verdict"]

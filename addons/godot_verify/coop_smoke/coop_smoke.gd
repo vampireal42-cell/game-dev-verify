@@ -27,7 +27,7 @@ func _run() -> void:
 		print("  step ", line)
 	for problem: String in result["problems"] as PackedStringArray:
 		printerr("  FAIL  ", problem)
-	var out: String = GVConfig.arg(args, "--out", "user://coop_smoke.md")
+	var out: String = GVConfig.arg(args, "--out", GVReport.default_out("coop_smoke"))
 	var md: PackedStringArray = ["# Co-op smoke", "", "Port %d, %d peers, %.1f s. Logs: `%s`" % [result["port"], peers.size(), result["seconds"], result["dir"]], "", "## Steps"]
 	for line: String in lines:
 		md.append("- " + line)

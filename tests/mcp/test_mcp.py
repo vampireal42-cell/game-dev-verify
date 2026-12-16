@@ -36,7 +36,7 @@ class McpTest(unittest.TestCase):
 
     def test_1_handshake_and_tools(self):
         init = self.rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test"}})["result"]
-        self.assertEqual(init["serverInfo"]["name"], "godot-verify")
+        self.assertEqual(init["serverInfo"]["name"], "game-dev-verify")
         self.proc.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
         names = [t["name"] for t in self.rpc("tools/list")["result"]["tools"]]
         for expected in ["gv", "eyes_start", "eyes", "eyes_screenshot", "eyes_stop"]:

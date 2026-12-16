@@ -131,7 +131,7 @@ class SkillTests(unittest.TestCase):
 
     def test_plugin_manifest_lists_what_exists(self):
         manifest = json.loads(read(os.path.join(ROOT, ".claude-plugin", "plugin.json")))
-        self.assertEqual(manifest.get("name"), "godot-verify")
+        self.assertEqual(manifest.get("name"), "game-dev-verify")
         hooks = json.loads(read(os.path.join(ROOT, "hooks", "hooks.json")))
         for cmd in re.findall(r"\$\{CLAUDE_PLUGIN_ROOT\}/([^\"\s\\\\]+)", json.dumps(hooks)):
             self.assertTrue(os.path.exists(os.path.join(ROOT, cmd)), "hooks.json runs %s, which doesn't exist" % cmd)
