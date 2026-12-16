@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "godot-verify": {
+      "command": "python3",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/mcp/gv_mcp.py"],
+      "env": {"GODOT": "${GODOT}"}
+    }
+  }
+}

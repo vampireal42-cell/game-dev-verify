@@ -1,0 +1,309 @@
+{
+  "description": "A single-player 3D action or adventure game, third or first person.",
+  "configs": {
+    "level": {
+      "scene": "res://REPLACE/level.tscn",
+      "bodies": {
+        "player": [
+          0.35,
+          1.8
+        ]
+      },
+      "must_fit": [
+        "player"
+      ],
+      "checks": {
+        "reach": {
+          "from": "door",
+          "to": [
+            "goal"
+          ]
+        },
+        "door_clearance": {
+          "markers": "door"
+        },
+        "floating": {},
+        "doubled": {},
+        "z_fight": {},
+        "budget": {
+          "tris": 300000,
+          "meshes": 600,
+          "lights": 32,
+          "shadow_lights": 4,
+          "shapes": 800
+        }
+      },
+      "markers": {
+        "door": "Door_",
+        "goal": "Goal_",
+        "cover": "Cover_",
+        "hide": "Hide_"
+      },
+      "_todo": "Player capsule [radius, height] from the player scene (bodies.player and agent); mark doors and goals with Door_/Goal_ Marker3D nodes or 'points'; add 'areas' with kind open/tight for sightlines.",
+      "agent": {
+        "radius": 0.35,
+        "height": 1.8,
+        "climb": 0.35,
+        "slope": 45
+      }
+    },
+    "anim": {
+      "characters": [
+        {
+          "scene": "res://REPLACE/player.tscn",
+          "fps": 30,
+          "floor_y": 0.0,
+          "forward": "+z",
+          "feet": [
+            {
+              "bone": "LeftFoot",
+              "sole": 0.05
+            },
+            {
+              "bone": "RightFoot",
+              "sole": 0.05
+            }
+          ],
+          "speeds": {
+            "walk": 1.6,
+            "run": 4.5
+          },
+          "airborne": [
+            "jump*",
+            "fall*"
+          ],
+          "footstep_method": "",
+          "held": [],
+          "body_radius": 0.08,
+          "rig": {
+            "bones": [
+              "Hips",
+              "Spine",
+              "Head",
+              "LeftFoot",
+              "RightFoot"
+            ],
+            "height": [
+              1.5,
+              2.0
+            ],
+            "left": "LeftFoot",
+            "right": "RightFoot"
+          }
+        }
+      ],
+      "_todo": "Measure sole heights from the rest pose; take speeds from the movement code; add held items; bone names from the rig."
+    },
+    "ui": {
+      "screens": [
+        {
+          "scene": "res://REPLACE/main_menu.tscn"
+        }
+      ],
+      "sizes": [
+        [
+          1920,
+          1080
+        ],
+        [
+          1280,
+          800
+        ],
+        [
+          2560,
+          1080
+        ],
+        [
+          1280,
+          720
+        ]
+      ],
+      "min_font_px": 16,
+      "min_contrast": 4.5,
+      "overlap_share": 0.1,
+      "pseudo_stretch": 1.4,
+      "_todo": "List every menu, HUD and dialog scene. Ask the owner for the smallest supported size and minimum text size."
+    },
+    "audio": {
+      "files": [
+        "res://audio/**"
+      ],
+      "roots": [
+        "res://"
+      ],
+      "skip": [
+        "res://addons"
+      ],
+      "categories": {
+        "ui": {
+          "match": [
+            "*/ui/*"
+          ],
+          "lufs": [
+            -24,
+            -16
+          ],
+          "peak_db": -1.0
+        },
+        "music": {
+          "match": [
+            "*/music/*"
+          ],
+          "lufs": [
+            -24,
+            -16
+          ],
+          "peak_db": -1.0
+        },
+        "ambience": {
+          "match": [
+            "*/ambience/*",
+            "*/ambient/*"
+          ],
+          "lufs": [
+            -34,
+            -22
+          ],
+          "peak_db": -1.0
+        },
+        "sfx": {
+          "match": [
+            "*"
+          ],
+          "lufs": [
+            -26,
+            -12
+          ],
+          "peak_db": -1.0
+        }
+      },
+      "bus_for": {
+        "*/ui/*": "UI",
+        "*/music/*": "Music"
+      },
+      "range_3d": [
+        5,
+        120
+      ],
+      "audible_db": -40,
+      "_todo": "Point 'files' at the sound folders; bus names must match the project's bus layout; add cues for sounds that must fire."
+    },
+    "assets": {
+      "models": [
+        "res://assets/**/*.glb",
+        "res://assets/**/*.gltf"
+      ],
+      "textures": [
+        "res://assets/**/*.png",
+        "res://assets/**/*.jpg"
+      ],
+      "types": {
+        "prop": {
+          "match": [
+            "*/props/*"
+          ],
+          "size_min": [
+            0.05,
+            0.05,
+            0.05
+          ],
+          "size_max": [
+            4,
+            4,
+            4
+          ],
+          "pivot": "base",
+          "tris": 8000,
+          "materials": 4,
+          "collision": "required"
+        },
+        "character": {
+          "match": [
+            "*/characters/*"
+          ],
+          "size_min": [
+            0.3,
+            0.5,
+            0.2
+          ],
+          "size_max": [
+            3,
+            3,
+            3
+          ],
+          "upright": true,
+          "pivot": "base",
+          "tris": 40000,
+          "materials": 6,
+          "collision": "optional"
+        },
+        "piece": {
+          "match": [
+            "*/kits/*",
+            "*/pieces/*"
+          ],
+          "size_min": [
+            0.1,
+            0.1,
+            0.1
+          ],
+          "size_max": [
+            12,
+            8,
+            12
+          ],
+          "pivot": "base",
+          "tris": 4000,
+          "materials": 3,
+          "collision": "required"
+        }
+      },
+      "texture_rules": {
+        "max_size": 2048,
+        "power_of_two": true,
+        "mipmaps": [
+          "res://assets/**"
+        ]
+      },
+      "credits": {
+        "file": "res://CREDITS.md",
+        "file_column": "File",
+        "ai_column": "AI tool"
+      },
+      "_todo": "Match the asset folders; set sizes from the player's real size; create CREDITS.md with File | Author | License | AI tool."
+    },
+    "perf": {
+      "scene": "res://REPLACE/level.tscn",
+      "budget_ms": 16.6,
+      "frames": 90,
+      "rounds": 3,
+      "toggles": [
+        {
+          "name": "shadows",
+          "class": "Light3D",
+          "property": "shadow_enabled",
+          "value": false
+        }
+      ],
+      "_todo": "Add toggles for the game's heavy groups (enemies, particles, foliage) and a tour of Marker3D points.",
+      "settle": 30,
+      "per_script": {
+        "top": 10
+      },
+      "hitch_ms": 33.0,
+      "max_hitches": 0
+    },
+    "health": {
+      "roots": [
+        "res://"
+      ],
+      "skip": [
+        "res://addons"
+      ],
+      "entry": [
+        "res://tests/**"
+      ],
+      "_todo": "Add owners (folder globs per lane/person) if the project splits work that way."
+    }
+  }
+}

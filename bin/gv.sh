@@ -24,6 +24,9 @@
 #   audio CONFIG           loudness, peaks, missing/unused sounds, buses, 3D range, sounds on cue
 #   rpc [CONFIG]           RPC trust audit: any_peer RPCs that never check the sender, object decoding
 #   check                  import + load + test: the full self-check
+#   init PRESET            write starting configs into verify/ from presets/PRESET.json (never overwrites;
+#                          presets: action-3d, coop-3d, topdown-3d); then the gv-setup skill fills them in
+#   install-hook           add a git pre-commit hook that runs the changed-only check (asks nothing)
 #   install PROJECT_DIR    copy the addon, this wrapper (as tools/gv.sh) and the skills
 #                          (.claude/skills/gv-*) into a Godot project
 #
@@ -35,7 +38,10 @@
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# The project: --project DIR, else the current folder when it is a Godot project (so gv.sh works from
+# PATH, e.g. as a Claude Code plugin's bin/), else the folder above this script (tools/gv.sh, bin/gv.sh).
 PROJECT="$HERE"
+[ -f "$PWD/project.godot" ] && PROJECT="$PWD"
 if [ "${1:-}" = "--project" ]; then
 	PROJECT="$(cd "$2" && pwd)"
 	shift 2
@@ -70,6 +76,53 @@ if [ "${1:-}" = "install" ]; then
 		echo "copied .claude/skills/$name"
 	done
 	echo "next: tools/gv.sh import, then tools/gv.sh load --skip res://addons (see the gv-setup skill)"
+	exit 0
+fi
+# init and install-hook need no Godot either.
+if [ "${1:-}" = "init" ]; then
+	preset="${2:-}"
+	file="$HERE/presets/$preset.json"
+	if [ -z "$preset" ] || [ ! -f "$file" ]; then
+		echo "usage: gv.sh init PRESET   (presets: $(cd "$HERE/presets" 2>/dev/null && ls *.json | sed 's/.json$//' | tr '\n' ' '))" >&2
+		exit 2
+	fi
+	mkdir -p "$PROJECT/verify"
+	python3 - "$file" "$PROJECT/verify" <<'PY' || python - "$file" "$PROJECT/verify" <<'PY2'
+import json, os, sys
+preset = json.load(open(sys.argv[1]))
+for name, config in preset["configs"].items():
+    out = os.path.join(sys.argv[2], name + ".json")
+    if os.path.exists(out):
+        print("kept verify/%s.json (exists)" % name)
+        continue
+    with open(out, "w", newline="\n") as fh:
+        json.dump(config, fh, indent=2)
+    print("wrote verify/%s.json" % name)
+PY
+import json, os, sys
+preset = json.load(open(sys.argv[1]))
+for name, config in preset["configs"].items():
+    out = os.path.join(sys.argv[2], name + ".json")
+    if os.path.exists(out):
+        print("kept verify/%s.json (exists)" % name)
+        continue
+    with open(out, "w", newline="\n") as fh:
+        json.dump(config, fh, indent=2)
+    print("wrote verify/%s.json" % name)
+PY2
+	echo "next: fill in each file's _todo (the gv-setup skill asks and measures), then run the checks"
+	exit 0
+fi
+if [ "${1:-}" = "install-hook" ]; then
+	root="$(git -C "$PROJECT" rev-parse --show-toplevel 2>/dev/null)" || { echo "not a git repository: $PROJECT" >&2; exit 2; }
+	hook="$root/.git/hooks/pre-commit"
+	if [ -f "$hook" ] && ! cmp -s "$HERE/hooks/pre-commit" "$hook"; then
+		cp "$HERE/hooks/pre-commit" "$hook.godot-verify"
+		echo "a pre-commit hook exists: wrote $hook.godot-verify instead (merge by hand)"
+	else
+		cp "$HERE/hooks/pre-commit" "$hook" && chmod +x "$hook"
+		echo "installed $hook (GV_SKIP=1 git commit ... skips it once)"
+	fi
 	exit 0
 fi
 TIMEOUT="${GV_TIMEOUT:-600}"

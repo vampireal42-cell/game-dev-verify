@@ -1,0 +1,36 @@
+# GitHub Actions template: copy to .github/workflows/godot-verify.yml in a project that has godot-verify
+# installed (tools/gv.sh + addons/godot_verify). Runs the fast gates on every push and pull request;
+# the deep audits (level, perf, soak, co-op) stay on demand. Set GODOT_VERSION to the project's.
+name: godot-verify
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GODOT_VERSION: "4.7.2"
+      GV_TIMEOUT: "900"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get Godot
+        run: |
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot && chmod +x godot
+          echo "GODOT=$PWD/godot" >> "$GITHUB_ENV"
+      - name: Import
+        run: bash tools/gv.sh import
+      - name: Load everything
+        run: bash tools/gv.sh load --skip res://addons
+      - name: Tests
+        run: bash tools/gv.sh test
+      - name: Code health
+        run: bash tools/gv.sh health verify/health.json --out res://reports/health.md
+      - name: RPC audit
+        run: bash tools/gv.sh rpc --out res://reports/rpc.md
+      - name: Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-verify-reports
+          path: reports/

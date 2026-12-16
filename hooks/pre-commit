@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# git pre-commit hook (installed by: gv.sh install-hook): the changed-only load check before each
+# commit, time-boxed. Skip once with GV_SKIP=1 git commit ...
+[ -n "${GV_SKIP:-}" ] && exit 0
+root="$(git rev-parse --show-toplevel)"
+[ -f "$root/tools/gv.sh" ] || exit 0
+if ! (cd "$root" && GV_TIMEOUT="${GV_HOOK_TIMEOUT:-90}" bash tools/gv.sh changed HEAD); then
+	echo "godot-verify: the changed-files check failed; commit stopped (GV_SKIP=1 to skip once)." >&2
+	exit 1
+fi
