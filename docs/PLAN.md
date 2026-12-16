@@ -52,8 +52,8 @@ Status: **P1** = this first pass (ported, tested), **P2/P3** = later phases, in 
 | 10 | **Headless co-op smoke test** | Host + N clients as separate headless processes on one machine (real ENet, random port per run). The host drives steps in sync (no fixed sleeps); every peer reports its state and the host checks expectations, so "client 2 sees client 1 move" is one line of config. A game plugs in with a small adapter (`smoke_step`, `smoke_state`). Engine errors on any peer fail the run; failing runs keep every peer's log. | P2 ✅ |
 | 11 | Scenario runner | Run every `tests/scenarios/*.tscn` in parallel jobs, each exits 0/1, with a timeout per scene and a results history file. | P2 |
 | 12 | Soak and flakiness | Repeat scenarios N times; read the history to call tests "proven flaky" vs "suspected" with honest counts. | P2 |
-| 13 | Perf probes | Per-frame cost of a feature (with/without, N frames), a camera tour that measures frame time at points and what each switch-off saves, hitch log while walking a route. | P2 |
-| 14 | Agent skills | Done: `gv-verify` (pick checks by what changed), `gv-piece-check`, `gv-level-audit`, `gv-coop-smoke`, `gv-setup`, installed with `bin/gv.sh install`. Still to do: `gv-flaky`, `gv-perf` once those tools exist (some may adapt Claude-Code-Game-Studios, MIT, with attribution). | P2 ✅ (most) |
+| 13 | Perf probes | Done: baseline frame, what switching each group/class off (or setting a property) saves as a median over alternating rounds, every per-frame script ranked by what pausing it saves, hitches on a camera tour through markers, object/node/memory growth, a frame budget. Counts other Godot processes, since they skew timings. | P2 ✅ |
+| 14 | Agent skills | Done: `gv-verify` (pick checks by what changed), `gv-piece-check`, `gv-level-audit`, `gv-coop-smoke`, `gv-setup`, installed with `bin/gv.sh install`. Also `gv-perf`. Still to do: `gv-flaky` once that tool exists (some may adapt Claude-Code-Game-Studios, MIT, with attribution). | P2 ✅ (most) |
 | 15 | Pre-commit check | Blocks untyped `var`, missing return types, Godot 3 syntax, `@warning_ignore` on typing, conflict markers, committed secrets. Looks only at added lines. | P2 |
 | 16 | Credits audit (Steam AI disclosure) | Every asset file on disk has a row in `CREDITS.md` saying where it came from (made by hand, licensed, AI-generated with which tool), so the Steam "AI content" form can be filled honestly. | P2 |
 | 17 | Template project | A new Godot 4.7 project with the addon, a `CLAUDE.md`, the skills, hooks and a CI workflow already wired. | P3 |
@@ -85,8 +85,10 @@ Status: **P1** = this first pass (ported, tested), **P2/P3** = later phases, in 
   The game writes a `GVSmokeAdapter` (`smoke_step(action, args)`, `smoke_state() -> Dictionary`).
   Expectations are data: `{"on": "clients", "key": "others_min_x", "op": ">=", "value": 4.9}`. The host
   closes the connection itself at the end, because clients leaving at once made ENet's relay log errors.
-- **Perf probes (P2).** Generic "measure N frames with/without X" where X is a node group or a
-  callable; tour points come from markers.
+- **Perf probes (done).** The game's versions loaded its own level and night. The general one takes any
+  scene and a config: toggles by group, class (engine or class_name) or node name, per-script costs found
+  automatically, a tour along `Tour_*` markers. It switches off the engine's sleep between frames while
+  measuring; headless Godot otherwise sleeps about 6.9 ms a frame, hiding every smaller cost.
 - **Skills (P2).** Rewritten so they call these tools and don't mention any one game. Adapted ones keep
   "Adapted from … (MIT)".
 
@@ -151,7 +153,7 @@ Another reason to choose a different public name.
 
 - **P1 (this pass):** plan, lessons, test project, ported tools 1–5 with passing headless tests on
   4.7.2 and 4.8.
-- **P2:** co-op smoke harness (done), level audit extra checks (done, except light leaks, snags and camera room), skills (done for the existing tools), piece grades, grades page, co-op smoke harness, scenario runner +
+- **P2:** co-op smoke harness (done), perf probes (done), level audit extra checks (done, except light leaks, snags and camera room), skills (done for the existing tools), piece grades, grades page, co-op smoke harness, scenario runner +
   flakiness, perf probes, pre-commit check, credits audit, skills.
 - **P3:** rule-based placer, template project, docs site, CI workflow (GitHub Actions with a Godot
   image) once the owner decides to publish.

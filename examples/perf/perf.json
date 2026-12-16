@@ -1,0 +1,18 @@
+{
+  "scene": "res://examples/perf/perf_scene.tscn",
+  "settle": 30,
+  "frames": 60,
+  "rounds": 3,
+  "budget_ms": 8.0,
+  "hitch_ms": 33.0,
+  "max_hitches": 0,
+  "toggles": [
+    {"name": "shadows", "class": "Light3D", "property": "shadow_enabled", "value": false},
+    {"name": "spinners", "group": "spinners"},
+    {"name": "heavy", "group": "heavy"}
+  ],
+  "per_script": {"top": 10, "min_nodes": 1},
+  "tour": {"markers": "Tour_", "speed": 8.0, "eye": 1.7},
+  "growth": {"seconds": 0, "warn_share": 0.2},
+  "fixers": {"budget": "code", "hitch": "code", "growth": "code"}
+}

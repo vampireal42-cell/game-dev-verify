@@ -9,6 +9,7 @@
 #   pieces CONFIG          kit piece check                                (+ --only, --out)
 #   level CONFIG           level audit                                    (+ --scene, --out)
 #   coop CONFIG            co-op smoke: real host + clients on this PC    (+ --clients, --out)
+#   perf CONFIG            frame cost, toggles, per-script cost, hitches (+ --scene, --out)
 #   check                  import + load + test: the full self-check
 #   install PROJECT_DIR    copy the addon, this wrapper (as tools/gv.sh) and the skills
 #                          (.claude/skills/gv-*) into a Godot project
@@ -114,6 +115,12 @@ case "$command" in
 		config="$1"; shift
 		godot "$ADDON/coop_smoke/coop_smoke.tscn" -- --config "$config" "$@"
 		;;
+	perf)
+		[ $# -ge 1 ] || { echo "usage: bin/gv.sh perf CONFIG [--scene res://...] [--out FILE]" >&2; exit 2; }
+		config="$1"; shift
+		# --fixed-fps 60: every frame steps physics once, so frame times compare
+		godot --fixed-fps 60 "$ADDON/perf/perf_probe.tscn" -- --config "$config" "$@"
+		;;
 	check)
 		do_import || exit 1
 		echo "== Load everything =="
@@ -122,7 +129,7 @@ case "$command" in
 		godot "$ADDON/load_check/run_tests.tscn"
 		;;
 	*)
-		sed -n '2,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+		sed -n '2,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 		exit 2
 		;;
 esac

@@ -88,3 +88,15 @@ none?") cost less than three rebuilds.
 cover limits were long constant tables inside the check scripts, edited by the same agent whose work
 was being checked. A config file keeps the rules visible and diffable, and makes a change to a limit a
 separate, reviewable edit from a change to the level.
+
+## Measuring Godot itself
+
+**21. Headless Godot sleeps between frames.** A window that can't draw makes the engine sleep about
+6.9 ms a frame (`OS.low_processor_usage_mode_sleep_usec`), with or without low-processor mode. A frame
+probe that times frames as they come therefore says a 1.5 ms script costs nothing. Switch the sleep off
+while measuring (or run with `--fixed-fps`), and put it back after. *(Perf probe.)*
+
+**22. Waiting for "ready" can be a silent timeout.** A navmesh map built in code reaches its first sync
+at iteration 1. Code that waited for iteration 2 always hit its 2-second limit instead, and still gave
+the right answers, only 20 times slower. When a check is slow, time its parts before blaming the work.
+*(Level audit.)*

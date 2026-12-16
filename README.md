@@ -18,6 +18,7 @@ for why each check exists.
 | Piece check | `bin/gv.sh pieces CONFIG` | Kit pieces: structure, collision vs mesh, z-fighting (alone and in a run), who fits through, walls block, walkable tops, real climbs. |
 | Level audit | `bin/gv.sh level CONFIG` | Per-area navmesh: reach, door clearance per body, longest stretch without cover, one way out. Plus floating, doubled and off-grid pieces, z-fighting between pieces, invisible walls and ghost meshes, cost budgets and sightlines. A/B/C grade per area, "who fixes" per finding. |
 | Co-op smoke | `bin/gv.sh coop CONFIG` | Starts a real host and N clients on this PC, runs your steps (spawn, move...) in sync and checks what every peer sees, e.g. "each client sees the other client move". Your game plugs in through a small adapter script. |
+| Perf probe | `bin/gv.sh perf CONFIG` | Average and worst frame, what switching each group or class off saves (median of alternating rounds), the costliest per-frame scripts, hitches along a camera tour, object and memory growth. Headless measures CPU; run windowed for GPU. |
 
 Your game's rules (body sizes, door pieces, cover limits, grade rules, who fixes what) live in a
 JSON config. See [examples/pieces/pieces.json](examples/pieces/pieces.json) and
@@ -49,6 +50,7 @@ Claude Code skills in [skills/](skills/), installed by `bin/gv.sh install`:
 | `gv-piece-check` | After making or changing kit pieces: adds rules for new pieces, fixes faults at the source. |
 | `gv-level-audit` | After building or changing a level: reads the grades and routes each finding to its fixer. |
 | `gv-coop-smoke` | After changing networking: runs the smoke, extends the adapter, reads kept logs. |
+| `gv-perf` | After adding per-frame work, or when slow: measures, ranks what to fix by ms saved. |
 | `gv-setup` | First time in a project: installs and writes the first configs from the project's real sizes. |
 
 The skills never let an agent relax a limit to make a check pass; that stays the user's call.
@@ -63,6 +65,7 @@ bin/gv.sh check                                   # import + load everything + a
 bin/gv.sh pieces res://examples/pieces/pieces.json
 bin/gv.sh level res://examples/level/level.json   # exits 1 on purpose: the sample has a one-way-out room
 bin/gv.sh coop res://examples/coop/smoke.json     # host + 2 clients, about 2 s
+bin/gv.sh perf res://examples/perf/perf.json      # finds the example's deliberately slow script
 ```
 
 ## License
