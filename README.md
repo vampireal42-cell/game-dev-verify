@@ -17,11 +17,13 @@ for why each check exists.
 | Tests | `bin/gv.sh test` | Runs `test_*.gd` (extends `GVTest`) under `res://tests`. `await` allowed. |
 | Piece check | `bin/gv.sh pieces CONFIG` | Kit pieces: structure, collision vs mesh, z-fighting (alone and in a run), who fits through, walls block, walkable tops, real climbs. |
 | Level audit | `bin/gv.sh level CONFIG` | Per-area navmesh: reach, door clearance per body, longest stretch without cover, one way out. A/B/C grade per area, "who fixes" per finding. |
+| Co-op smoke | `bin/gv.sh coop CONFIG` | Starts a real host and N clients on this PC, runs your steps (spawn, move...) in sync and checks what every peer sees, e.g. "each client sees the other client move". Your game plugs in through a small adapter script. |
 
 Your game's rules (body sizes, door pieces, cover limits, grade rules, who fixes what) live in a
 JSON config. See [examples/pieces/pieces.json](examples/pieces/pieces.json) and
-[examples/level/level.json](examples/level/level.json); the full key list is at the top of
-`gv_piece_check.gd` and `gv_level_audit.gd`.
+[examples/level/level.json](examples/level/level.json) and [examples/coop/smoke.json](examples/coop/smoke.json)
+(with its adapter [box_adapter.gd](examples/coop/box_adapter.gd)); the full key list is at the top of
+`gv_piece_check.gd`, `gv_level_audit.gd` and `gv_coop_smoke.gd`.
 
 ## Use it in your project
 
@@ -45,6 +47,7 @@ and a sample level:
 bin/gv.sh check                                   # import + load everything + all tests
 bin/gv.sh pieces res://examples/pieces/pieces.json
 bin/gv.sh level res://examples/level/level.json   # exits 1 on purpose: the sample has a one-way-out room
+bin/gv.sh coop res://examples/coop/smoke.json     # host + 2 clients, about 2 s
 ```
 
 ## License

@@ -8,6 +8,7 @@
 #   test                   run test_*.gd under res://tests                (+ --dir, --only)
 #   pieces CONFIG          kit piece check                                (+ --only, --out)
 #   level CONFIG           level audit                                    (+ --scene, --out)
+#   coop CONFIG            co-op smoke: real host + clients on this PC    (+ --clients, --out)
 #   check                  import + load + test: the full self-check
 #
 # Environment:
@@ -75,6 +76,11 @@ case "$command" in
 		config="$1"; shift
 		godot "$ADDON/level_audit/level_audit.tscn" -- --config "$config" "$@"
 		;;
+	coop)
+		[ $# -ge 1 ] || { echo "usage: bin/gv.sh coop CONFIG [--clients N] [--out FILE]" >&2; exit 2; }
+		config="$1"; shift
+		godot "$ADDON/coop_smoke/coop_smoke.tscn" -- --config "$config" "$@"
+		;;
 	check)
 		do_import || exit 1
 		echo "== Load everything =="
@@ -83,7 +89,7 @@ case "$command" in
 		godot "$ADDON/load_check/run_tests.tscn"
 		;;
 	*)
-		sed -n '2,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+		sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 		exit 2
 		;;
 esac

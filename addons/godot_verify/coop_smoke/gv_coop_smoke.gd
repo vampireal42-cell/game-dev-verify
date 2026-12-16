@@ -1,0 +1,112 @@
+class_name GVCoopSmoke
+extends RefCounted
+## Starts a host and N clients as separate headless Godot processes on this machine (real ENet on
+## 127.0.0.1), waits for them under a time limit, stops any left running, and gathers each peer's
+## result. The peers run coop_peer.tscn with the config's adapter (see GVSmokeAdapter).
+##
+## Config (JSON object):
+##   "adapter": "res://path/to/your_adapter.gd"    extends GVSmokeAdapter (required)
+##   "clients": 2                                    clients besides the host (default 1)
+##   "port": 0                                       0 = a random free-looking port per run
+##   "connect_timeout": 15, "step_timeout": 15, "total_timeout": 90   seconds
+##   "keep_logs": false                              keep the run folder even when it passes
+##   "steps": [{"name": "spawn", "do": {"host": "spawn"}, "wait": 0.5,
+##              "expect": [{"on": "all", "key": "players", "op": "==", "value": 3}]}]
+## "do" keys: "all", "host", "clients", or "client1".."clientN" (the most specific wins).
+## "op": == != > >= < <= has missing. Every step also fails if a peer didn't report or had engine errors.
+
+const PEER_SCENE: String = "res://addons/godot_verify/coop_smoke/coop_peer.tscn"
+const PORT_LOW: int = 24000
+const PORT_SPAN: int = 6000
+
+var host: Node
+
+
+func _init(host_node: Node) -> void:
+	host = host_node
+
+
+## Runs one smoke. Returns {"ok": bool, "problems": PackedStringArray, "port": int, "dir": String,
+## "peers": {label: result Dictionary}, "seconds": float}.
+func run(config_path: String, client_override: int = -1) -> Dictionary:
+	var errors: PackedStringArray = []
+	var config: Dictionary = GVConfig.load_json(config_path, errors)
+	var problems: PackedStringArray = []
+	var started: int = Time.get_ticks_msec()
+	var out: Dictionary = {"ok": false, "problems": problems, "port": 0, "dir": "", "peers": {}, "seconds": 0.0}
+	if not errors.is_empty():
+		problems.append_array(errors)
+		return out
+	var clients: int = client_override if client_override > 0 else int(config.get("clients", 1))
+	var port: int = int(config.get("port", 0))
+	if port <= 0:
+		port = PORT_LOW + randi() % PORT_SPAN
+	var dir: String = ProjectSettings.globalize_path("user://gv_smoke").path_join("%d_%d" % [Time.get_unix_time_from_system(), randi() % 100000])
+	DirAccess.make_dir_recursive_absolute(dir)
+	out["port"] = port
+	out["dir"] = dir
+	var total: float = float(config.get("total_timeout", 90.0))
+	var pids: Dictionary[String, int] = {}
+	pids["host"] = _launch("host", 0, port, clients, config_path, dir)
+	# Clients start once the host is listening (it writes host.ready), not after a fixed sleep.
+	var ready_limit: float = float(config.get("connect_timeout", 15.0))
+	while not FileAccess.file_exists(dir.path_join("host.ready")) and OS.is_process_running(pids["host"]) \
+			and (Time.get_ticks_msec() - started) < ready_limit * 1000.0:
+		await host.get_tree().process_frame
+	if FileAccess.file_exists(dir.path_join("host.ready")):
+		for k: int in clients:
+			pids["client%d" % (k + 1)] = _launch("client", k + 1, port, clients, config_path, dir)
+	else:
+		problems.append("the host never started listening on port %d" % port)
+	while _any_running(pids) and (Time.get_ticks_msec() - started) < total * 1000.0:
+		await host.get_tree().process_frame
+	for label: String in pids:
+		if pids[label] > 0 and OS.is_process_running(pids[label]):
+			OS.kill(pids[label])
+			problems.append("%s still running after %.0f s: stopped" % [label, total])
+	var peers: Dictionary = {}
+	for label: String in pids:
+		var path: String = dir.path_join(label + ".json")
+		var result: Dictionary = GVConfig.load_json(path, PackedStringArray()) if FileAccess.file_exists(path) else {}
+		peers[label] = result
+		if result.is_empty():
+			problems.append("%s left no result (crashed or stopped); its log: %s" % [label, dir.path_join(label + ".log")])
+		elif not bool(result.get("ok", false)):
+			problems.append("%s: %s" % [label, result.get("reason", "failed")])
+	out["peers"] = peers
+	out["ok"] = problems.is_empty()
+	out["seconds"] = (Time.get_ticks_msec() - started) / 1000.0
+	# A passing run's logs are deleted; a failing run keeps them for diagnosis.
+	if out["ok"] and not bool(config.get("keep_logs", false)):
+		for file: String in DirAccess.get_files_at(dir):
+			DirAccess.remove_absolute(dir.path_join(file))
+		DirAccess.remove_absolute(dir)
+		out["dir"] = "(deleted: passed)"
+	return out
+
+
+func _launch(role: String, index: int, port: int, clients: int, config_path: String, dir: String) -> int:
+	var label: String = "host" if role == "host" else "client%d" % index
+	var args: PackedStringArray = ["--headless", "--path", ProjectSettings.globalize_path("res://"),
+		"--log-file", dir.path_join(label + ".log"), PEER_SCENE, "--",
+		"--role", role, "--index", str(index), "--port", str(port), "--clients", str(clients),
+		"--config", config_path, "--dir", dir]
+	return OS.create_process(OS.get_executable_path(), args)
+
+
+static func _any_running(pids: Dictionary[String, int]) -> bool:
+	for label: String in pids:
+		if pids[label] > 0 and OS.is_process_running(pids[label]):
+			return true
+	return false
+
+
+## The step lines of a result, for printing: "step: ok" or "step: problems".
+static func step_lines(result: Dictionary) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	var host_result: Dictionary = (result.get("peers", {}) as Dictionary).get("host", {}) as Dictionary
+	for item: Variant in host_result.get("steps", []) as Array:
+		var verdict: Dictionary = item as Dictionary
+		var problems: Array = verdict.get("problems", []) as Array
+		lines.append("%s: %s" % [verdict.get("name", "?"), "ok" if problems.is_empty() else "; ".join(PackedStringArray(problems))])
+	return lines

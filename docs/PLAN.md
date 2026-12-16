@@ -49,7 +49,7 @@ Status: **P1** = this first pass (ported, tested), **P2/P3** = later phases, in 
 | 7 | Level audit, more checks | Sightlines (open vs tight areas), light leaks through walls, collision vs looks mismatch (invisible walls, ghost meshes), navmesh snags for a thinner body, camera room, mesh cost budgets (tris, draw calls, lights, shapes), z-fighting between pieces in a level, floating and doubled pieces, grid snap. | P2 |
 | 8 | Grades page generator | JSON findings → a markdown/HTML table per area, sorted by fixer. | P2 |
 | 9 | Rule-based placer | Fill an area from a plain layout (rects + doors + kinds) with kit pieces by rules in data, then run the audit on the result. Generator + checker in one loop. | P3 |
-| 10 | **Headless co-op smoke test** | Host + N clients on one machine with `--headless`: everyone spawns, the host sees each client move, chosen state replicates. A harness plus hooks your game implements. | P2 |
+| 10 | **Headless co-op smoke test** | Host + N clients as separate headless processes on one machine (real ENet, random port per run). The host drives steps in sync (no fixed sleeps); every peer reports its state and the host checks expectations, so "client 2 sees client 1 move" is one line of config. A game plugs in with a small adapter (`smoke_step`, `smoke_state`). Engine errors on any peer fail the run; failing runs keep every peer's log. | P2 ✅ |
 | 11 | Scenario runner | Run every `tests/scenarios/*.tscn` in parallel jobs, each exits 0/1, with a timeout per scene and a results history file. | P2 |
 | 12 | Soak and flakiness | Repeat scenarios N times; read the history to call tests "proven flaky" vs "suspected" with honest counts. | P2 |
 | 13 | Perf probes | Per-frame cost of a feature (with/without, N frames), a camera tour that measures frame time at points and what each switch-off saves, hitch log while walking a route. | P2 |
@@ -79,9 +79,12 @@ Status: **P1** = this first pass (ported, tested), **P2/P3** = later phases, in 
   tier rules. Now: `areas` are rects in the config (or `Area_*` marker boxes in the scene), markers are
   found by name prefix from the config (`"door": "Door_"`), each check has its parameters in the
   config, and grade rules (`soft` checks, warns per fail, max soft fails for B) and `fixers` are data.
-- **Co-op smoke (P2).** The game's version knew its own menu, morph and RPCs. The general one is a
-  harness: start host and clients with a free port, wait for `SMOKE ...` lines, compare. A small
-  interface (`_smoke_ready()`, `_smoke_state() -> Dictionary`) is what the game implements.
+- **Co-op smoke (done).** The game's version knew its own menu and RPCs, and used fixed sleeps between
+  launching host and clients. The general one: the orchestrator starts the host, starts clients once the
+  host writes a ready file, and the host steps everyone through the config's steps with RPC barriers.
+  The game writes a `GVSmokeAdapter` (`smoke_step(action, args)`, `smoke_state() -> Dictionary`).
+  Expectations are data: `{"on": "clients", "key": "others_min_x", "op": ">=", "value": 4.9}`. The host
+  closes the connection itself at the end, because clients leaving at once made ENet's relay log errors.
 - **Perf probes (P2).** Generic "measure N frames with/without X" where X is a node group or a
   callable; tour points come from markers.
 - **Skills (P2).** Rewritten so they call these tools and don't mention any one game. Adapted ones keep
@@ -147,7 +150,7 @@ Another reason to choose a different public name.
 
 - **P1 (this pass):** plan, lessons, test project, ported tools 1–5 with passing headless tests on
   4.7.2 and 4.8.
-- **P2:** level audit extra checks, piece grades, grades page, co-op smoke harness, scenario runner +
+- **P2:** co-op smoke harness (done), level audit extra checks, piece grades, grades page, co-op smoke harness, scenario runner +
   flakiness, perf probes, pre-commit check, credits audit, skills.
 - **P3:** rule-based placer, template project, docs site, CI workflow (GitHub Actions with a Godot
   image) once the owner decides to publish.

@@ -1,0 +1,12 @@
+{
+  "adapter": "res://examples/coop/box_adapter.gd",
+  "clients": 1,
+  "step_timeout": 10,
+  "total_timeout": 40,
+  "steps": [
+    {"name": "spawn", "do": {"host": "spawn"}, "wait": 0.5,
+     "expect": [{"on": "all", "key": "players", "op": "==", "value": 2}]},
+    {"name": "only the host moves", "do": {"host": "move"}, "wait": 0.5,
+     "expect": [{"on": "all", "key": "others_min_x", "op": ">=", "value": 4.9}]}
+  ]
+}
