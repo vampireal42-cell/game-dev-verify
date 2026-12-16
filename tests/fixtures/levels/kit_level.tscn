@@ -1,0 +1,67 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://examples/pieces/wall_4m.tscn" id="1_wall"]
+[ext_resource type="PackedScene" path="res://examples/pieces/doorway_4m.tscn" id="2_door"]
+[ext_resource type="PackedScene" path="res://examples/pieces/floor_4x4.tscn" id="3_floor"]
+[ext_resource type="PackedScene" path="res://tests/fixtures/pieces/no_collision.tscn" id="4_ghost"]
+
+[sub_resource type="BoxMesh" id="ground_mesh"]
+size = Vector3(44, 1, 24)
+
+[sub_resource type="BoxShape3D" id="ground_shape"]
+size = Vector3(44, 1, 24)
+
+[sub_resource type="BoxShape3D" id="invisible_shape"]
+size = Vector3(0.2, 2, 4)
+
+[node name="kit_level" type="Node3D"]
+
+[node name="Ground" type="StaticBody3D" parent="."]
+position = Vector3(0, -0.5, 10)
+
+[node name="Mesh" type="MeshInstance3D" parent="Ground"]
+mesh = SubResource("ground_mesh")
+
+[node name="Shape" type="CollisionShape3D" parent="Ground"]
+shape = SubResource("ground_shape")
+
+[node name="CleanWallA" parent="." instance=ExtResource("1_wall")]
+position = Vector3(4, 0, 10)
+
+[node name="CleanWallB" parent="." instance=ExtResource("1_wall")]
+position = Vector3(8, 0, 10)
+
+[node name="CleanDoor" parent="." instance=ExtResource("2_door")]
+position = Vector3(12, 0, 10)
+
+[node name="CleanWallC" parent="." instance=ExtResource("1_wall")]
+position = Vector3(16, 0, 10)
+
+[node name="FloatingWall" parent="." instance=ExtResource("1_wall")]
+position = Vector3(-4, 1, 6)
+
+[node name="DoubleWallA" parent="." instance=ExtResource("1_wall")]
+position = Vector3(-10, 0, 6)
+
+[node name="DoubleWallB" parent="." instance=ExtResource("1_wall")]
+position = Vector3(-10, 0, 6)
+
+[node name="SkewedWall" parent="." instance=ExtResource("1_wall")]
+position = Vector3(-16.3, 0, 6)
+rotation = Vector3(0, 0.17453, 0)
+
+[node name="FloorA" parent="." instance=ExtResource("3_floor")]
+position = Vector3(-16, 0.5, 16)
+
+[node name="FloorB" parent="." instance=ExtResource("3_floor")]
+position = Vector3(-14, 0.5, 16)
+
+[node name="GhostBox" parent="." instance=ExtResource("4_ghost")]
+position = Vector3(-6, 0, 14)
+scale = Vector3(2, 2, 2)
+
+[node name="InvisibleWall" type="StaticBody3D" parent="."]
+position = Vector3(-10, 1, 14)
+
+[node name="Shape" type="CollisionShape3D" parent="InvisibleWall"]
+shape = SubResource("invisible_shape")

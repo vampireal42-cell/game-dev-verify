@@ -20,6 +20,8 @@ extends RefCounted
 ##     "cover_gap":      {"from": "door", "to": ["goal"], "max_run": 12, "height": 1.0, "reach": 2.0,
 ##                        "step": 0.5, "cover_markers": ["cover", "hide"], "marker_radius": 0.45},
 ##     "one_way_out":    {"from": "goal", "to": "door", "block_at": 6.0, "block_half": 1.2}}
+##   More checks (floating, doubled, grid, budget, z_fight, sightlines, collision_vs_looks): see
+##   GVLevelChecks. Areas may carry "kind": "open" | "tight" for sightlines.
 ##   "fixers": {"reach": "layout", ...}      who fixes each check's findings (default "layout")
 ##   "grading": {"soft": ["cover_gap"], "warns_per_fail": 2, "b_max_fails": 3}
 
@@ -28,6 +30,11 @@ const REACH_SLACK: float = 0.8
 const AREA_MARGIN: float = 1.0
 ## Markers this close (m) outside an area's rect still belong to it (doors on a shared edge).
 const MARKER_SLACK: float = 0.25
+## collision_vs_looks: the physics layer for temporary copies of the meshes (layer 21), and how close
+## (m along a ray) a hit of the other kind must be to count as a match.
+const VISUAL_LAYER: int = 1 << 20
+const MATCH_SOLID: float = 0.35
+const MATCH_SEEN: float = 0.25
 
 var config: Dictionary
 var host: Node3D
@@ -72,7 +79,8 @@ func areas(level: Node3D) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for item: Variant in config.get("areas", []) as Array:
 		var d: Dictionary = item as Dictionary
-		out.append({"name": str(d.get("name", "area %d" % (out.size() + 1))), "rect": GVConfig.ground_rect(d.get("rect", []))})
+		out.append({"name": str(d.get("name", "area %d" % (out.size() + 1))), "rect": GVConfig.ground_rect(d.get("rect", [])),
+			"kind": str(d.get("kind", ""))})
 	if out.is_empty():
 		var box := AABB()
 		var first: bool = true
@@ -83,7 +91,7 @@ func areas(level: Node3D) -> Array[Dictionary]:
 			var global: AABB = shape_node.global_transform * GVPieceCheck.shape_box(shape_node.shape)
 			box = global if first else box.merge(global)
 			first = false
-		out.append({"name": "level", "rect": Rect2(box.position.x, box.position.z, box.size.x, box.size.z)})
+		out.append({"name": "level", "rect": Rect2(box.position.x, box.position.z, box.size.x, box.size.z), "kind": ""})
 	return out
 
 
@@ -98,18 +106,35 @@ func audit_area(level: Node3D, area: Dictionary, markers: Dictionary[String, Arr
 			if rect.grow(MARKER_SLACK).has_point(Vector2(node.global_position.x, node.global_position.z)):
 				mine[kind].append(node)
 		looked[kind] = mine[kind].size()
+	var checks: Dictionary = config.get("checks", {}) as Dictionary
+	var extra: Dictionary = {}
+	var everything: Array[GVLevelChecks.Piece] = GVLevelChecks.pieces_of(level)
+	var pieces: Array[GVLevelChecks.Piece] = GVLevelChecks.in_area(everything, rect)
+	looked["pieces"] = pieces.size()
+	if checks.has("floating"):
+		GVLevelChecks.floating(pieces, everything, checks["floating"] as Dictionary, _fixer("floating"), findings)
+	if checks.has("doubled"):
+		GVLevelChecks.doubled(pieces, checks["doubled"] as Dictionary, _fixer("doubled"), findings)
+	if checks.has("grid"):
+		GVLevelChecks.grid(pieces, checks["grid"] as Dictionary, _fixer("grid"), findings)
+	if checks.has("budget"):
+		extra["budget"] = GVLevelChecks.budget(level, rect, checks["budget"] as Dictionary, _fixer("budget"), findings)
+	if checks.has("z_fight"):
+		GVLevelChecks.z_fight(level, rect, checks["z_fight"] as Dictionary, _fixer("z_fight"), findings)
+	if checks.has("collision_vs_looks"):
+		await collision_vs_looks(level, rect, checks["collision_vs_looks"] as Dictionary, findings)
 	var source := NavigationMeshSourceGeometryData3D.new()
 	var nav: NavigationMesh = nav_mesh(rect)
 	NavigationServer3D.parse_source_geometry_data(nav, source, level)
 	NavigationServer3D.bake_from_source_geometry_data(nav, source)
 	var result: Dictionary = {"name": area["name"], "rect": [rect.position.x, rect.position.y, rect.end.x, rect.end.y],
 		"polygons": nav.get_polygon_count(), "looked_at": looked, "findings": findings}
+	result.merge(extra)
 	if nav.get_polygon_count() == 0:
 		findings.append(GVFinding.new("navmesh", GVFinding.FAIL, _fixer("navmesh"), "no walkable floor in this area"))
 		result["grade"] = GVReport.grade(findings, config.get("grading", {}) as Dictionary)
 		return result
 	var map: RID = await nav_map(nav)
-	var checks: Dictionary = config.get("checks", {}) as Dictionary
 	if checks.has("reach"):
 		_reach(map, checks["reach"] as Dictionary, mine, findings)
 	if checks.has("door_clearance"):
@@ -118,6 +143,11 @@ func audit_area(level: Node3D, area: Dictionary, markers: Dictionary[String, Arr
 		_cover_gap(map, checks["cover_gap"] as Dictionary, mine, findings)
 	if checks.has("one_way_out"):
 		await _one_way_out(source, rect, map, checks["one_way_out"] as Dictionary, mine, findings)
+	if checks.has("sightlines"):
+		var view: Dictionary = GVLevelChecks.sightlines(host.get_world_3d().direct_space_state, map, rect, str(area.get("kind", "")),
+			checks["sightlines"] as Dictionary, mask, _fixer("sightlines"), findings)
+		if not view.is_empty():
+			result["sightlines"] = view
 	free_map(map)
 	result["grade"] = GVReport.grade(findings, config.get("grading", {}) as Dictionary)
 	return result
@@ -333,3 +363,121 @@ func _fixer(check: String) -> String:
 
 static func _flat(v: Vector3) -> Vector2:
 	return Vector2(v.x, v.z)
+
+
+# ------------------------------------------------------------------ collision against looks
+
+## collision_vs_looks: horizontal rays across the area at body heights, once against the real
+## collision and once against temporary copies of the drawn meshes. A collision hit with no drawn face
+## near it is an invisible wall; a drawn face with no collision near it is a ghost (looks solid, walks
+## through). A piece needs min_hits such hits to be reported (a stray ray is not a wall).
+func collision_vs_looks(level: Node3D, rect: Rect2, spec: Dictionary, findings: Array[GVFinding]) -> void:
+	var heights: Array = spec.get("heights", [0.4, 1.0, 1.7]) as Array
+	var spacing: float = float(spec.get("spacing", 1.0))
+	var min_hits: int = int(spec.get("min_hits", 8))
+	var drawn_only: Variant = spec.get("drawn_only", ["*water*"])
+	var invisible_ok: Variant = spec.get("invisible_ok", ["*blocker*", "*trigger*", "*invisible_ok*"])
+	var copies: Array[StaticBody3D] = []
+	for found: Node in level.find_children("*", "MeshInstance3D", true, false):
+		var visual := found as MeshInstance3D
+		if visual.mesh == null or not visual.is_visible_in_tree() or visual.visibility_range_begin > 0.0:
+			continue
+		var box: AABB = visual.global_transform * visual.get_aabb()
+		if not Rect2(box.position.x, box.position.z, box.size.x, box.size.z).intersects(rect.grow(1.0), true):
+			continue
+		var owner_node: Node = GVLevelChecks._top_piece(visual, level)
+		if GVLevelChecks.named_like(visual.name, drawn_only) or GVLevelChecks.named_like(owner_node.name, drawn_only):
+			continue
+		var faces: PackedVector3Array = visual.mesh.get_faces()
+		if faces.is_empty():
+			continue
+		var shape := ConcavePolygonShape3D.new()
+		shape.set_faces(faces)
+		var body := StaticBody3D.new()
+		body.collision_layer = VISUAL_LAYER
+		body.collision_mask = 0
+		body.set_meta("gv_owner", String(owner_node.name))
+		var shape_node := CollisionShape3D.new()
+		shape_node.shape = shape
+		body.add_child(shape_node)
+		host.add_child(body)
+		body.global_transform = visual.global_transform
+		copies.append(body)
+	await host.get_tree().physics_frame
+	await host.get_tree().physics_frame
+	var space: PhysicsDirectSpaceState3D = host.get_world_3d().direct_space_state
+	var solid_mask: int = mask & ~VISUAL_LAYER
+	var invisible: Dictionary[String, int] = {}
+	var ghost: Dictionary[String, int] = {}
+	var where: Dictionary[String, Vector3] = {}
+	var rays: int = 0
+	for h: Variant in heights:
+		var y: float = float(h)
+		var lines: Array[PackedVector3Array] = []
+		var z: float = rect.position.y + spacing * 0.5
+		while z < rect.end.y:
+			lines.append(PackedVector3Array([Vector3(rect.position.x - 0.5, y, z), Vector3(rect.end.x + 0.5, y, z)]))
+			z += spacing
+		var x: float = rect.position.x + spacing * 0.5
+		while x < rect.end.x:
+			lines.append(PackedVector3Array([Vector3(x, y, rect.position.y - 0.5), Vector3(x, y, rect.end.y + 0.5)]))
+			x += spacing
+		for line: PackedVector3Array in lines:
+			for ends: Array in [[line[0], line[1]], [line[1], line[0]]]:
+				rays += 1
+				var solid: Array[Dictionary] = _hits(space, ends[0] as Vector3, ends[1] as Vector3, solid_mask, level)
+				var seen: Array[Dictionary] = _hits(space, ends[0] as Vector3, ends[1] as Vector3, VISUAL_LAYER, level)
+				for hit: Dictionary in solid:
+					if GVLevelChecks.named_like(str(hit["owner"]), invisible_ok) or GVLevelChecks.named_like(str(hit["name"]), invisible_ok):
+						continue
+					if not _near(seen, float(hit["d"]), MATCH_SOLID):
+						invisible[hit["owner"]] = invisible.get(hit["owner"], 0) + 1
+						where[hit["owner"]] = hit["at"]
+				for hit: Dictionary in seen:
+					if not _near(solid, float(hit["d"]), MATCH_SEEN):
+						ghost[hit["owner"]] = ghost.get(hit["owner"], 0) + 1
+						where["ghost " + str(hit["owner"])] = hit["at"]
+	for body: StaticBody3D in copies:
+		body.queue_free()
+	for owner_name: String in invisible:
+		if invisible[owner_name] >= min_hits:
+			findings.append(GVFinding.new("collision_vs_looks", GVFinding.FAIL, _fixer("collision_vs_looks"),
+				"invisible wall: %s blocks where nothing is drawn (%d of %d rays)" % [owner_name, invisible[owner_name], rays]).at(where[owner_name]))
+	for owner_name: String in ghost:
+		if ghost[owner_name] >= min_hits:
+			findings.append(GVFinding.new("collision_vs_looks", GVFinding.FAIL, _fixer("collision_vs_looks"),
+				"ghost: %s is drawn but has no collision there, so bodies walk through it (%d of %d rays)" % [owner_name, ghost[owner_name], rays]).at(where["ghost " + owner_name]))
+
+
+## Every front-face hit along a ray: {"d": distance from `from`, "at", "owner", "name"}. Continues just
+## past each hit (rays from inside a shape don't hit it), so a body with several shapes is hit at each.
+func _hits(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, layers: int, level: Node) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var dir: Vector3 = (to - from).normalized()
+	var start: Vector3 = from
+	for i: int in 64:
+		var query := PhysicsRayQueryParameters3D.create(start, to, layers)
+		query.hit_back_faces = false
+		var hit: Dictionary = space.intersect_ray(query)
+		if hit.is_empty():
+			break
+		var at: Vector3 = hit["position"]
+		var collider := hit["collider"] as Node
+		var owner_name: String = ""
+		if collider != null and collider.has_meta("gv_owner"):
+			owner_name = str(collider.get_meta("gv_owner"))
+		elif collider != null and level.is_ancestor_of(collider):
+			owner_name = String(GVLevelChecks._top_piece(collider, level).name)
+		if not owner_name.is_empty():
+			out.append({"d": from.distance_to(at), "at": at, "owner": owner_name, "name": String(collider.name)})
+		start = at + dir * 0.01
+		if from.distance_to(start) >= from.distance_to(to):
+			break
+	return out
+
+
+static func _near(hits: Array[Dictionary], d: float, slack: float) -> bool:
+	for hit: Dictionary in hits:
+		if absf(float(hit["d"]) - d) <= slack:
+			return true
+	return false

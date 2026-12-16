@@ -6,7 +6,7 @@
   "must_fit": ["small"],
   "markers": {"door": "Door_", "goal": "Goal_", "cover": "Cover_", "hide": "Hide_"},
   "areas": [
-    {"name": "yard", "rect": [-15, -15, 0, 15]},
+    {"name": "yard", "rect": [-15, -15, 0, 15], "kind": "open"},
     {"name": "store", "rect": [0, -15, 15, 15]}
   ],
   "checks": {
@@ -14,9 +14,19 @@
     "door_clearance": {"markers": "door", "depth": 1.0},
     "cover_gap": {"from": "door", "to": ["goal"], "max_run": 10, "height": 1.0, "reach": 2.0, "step": 0.5,
                   "cover_markers": ["cover", "hide"], "marker_radius": 0.45},
-    "one_way_out": {"from": "goal", "to": "door", "block_at": 6.0, "block_half": 1.2}
+    "one_way_out": {"from": "goal", "to": "door", "block_at": 6.0, "block_half": 1.2},
+    "floating": {"ground_y": 0.0, "touch": 0.05},
+    "doubled": {"slack": 0.05},
+    "grid": {"step": 2.0, "slack": 0.02, "quarter_turns": true},
+    "budget": {"tris": 250000, "meshes": 450, "lights": 6, "shadow_lights": 2, "shapes": 450},
+    "z_fight": {"min_area": 0.25, "min_floor_area": 0.5},
+    "collision_vs_looks": {"heights": [0.4, 1.0, 1.7], "spacing": 1.0, "min_hits": 8,
+                           "drawn_only": ["*water*"], "invisible_ok": ["*blocker*", "*trigger*"]},
+    "sightlines": {"eye": 1.6, "rays": 16, "open_share": 0.6, "tight_median": 9.0}
   },
-  "fixers": {"reach": "layout", "door_clearance": "art", "cover_gap": "dressing", "one_way_out": "layout", "navmesh": "layout"},
-  "grading": {"soft": ["cover_gap"], "warns_per_fail": 2, "b_max_fails": 3},
+  "fixers": {"reach": "layout", "door_clearance": "art", "cover_gap": "dressing", "one_way_out": "layout", "navmesh": "layout",
+             "floating": "placer", "doubled": "placer", "grid": "placer", "budget": "art", "z_fight": "art",
+             "collision_vs_looks": "art", "sightlines": "layout"},
+  "grading": {"soft": ["cover_gap", "budget", "sightlines"], "warns_per_fail": 2, "b_max_fails": 3},
   "fail_grade": "C"
 }
