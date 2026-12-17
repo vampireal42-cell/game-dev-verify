@@ -1,0 +1,7 @@
+{
+  "scene": "Assets/Scenes/Drift.unity",
+  "seed": 1,
+  "frames": 300,
+  "every": 10,
+  "tolerance": 0.001
+}

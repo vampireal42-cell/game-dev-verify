@@ -1,0 +1,10 @@
+{
+  "name": "GameDevVerify.Editor.Play",
+  "rootNamespace": "GameDevVerify",
+  "references": ["GameDevVerify.Editor", "Unity.InputSystem"],
+  "includePlatforms": ["Editor"],
+  "autoReferenced": false,
+  "defineConstraints": ["GV_INPUTSYSTEM"],
+  "versionDefines": [{"name": "com.unity.inputsystem", "expression": "1.0.0", "define": "GV_INPUTSYSTEM"}],
+  "noEngineReferences": false
+}

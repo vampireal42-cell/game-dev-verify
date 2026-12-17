@@ -33,6 +33,15 @@ namespace GameDevVerify
         /// <summary>Checks in other assemblies (compiled only when their package is there) add themselves here.</summary>
         public static void Register(string name, Func<string[], Dictionary<string, object>, Result> check) => Checks[name] = check;
 
+        /// <summary>Checks that run in play mode: they start, return, and finish later themselves (PlayRunner).</summary>
+        static readonly Dictionary<string, Action<string[], Dictionary<string, object>>> PlayChecks =
+            new Dictionary<string, Action<string[], Dictionary<string, object>>>();
+
+        public static void RegisterPlay(string name, Action<string[], Dictionary<string, object>> start) => PlayChecks[name] = start;
+
+        /// <summary>RunCommand's answer for a check that is still running: Run doesn't exit Unity.</summary>
+        public const int Pending = -1;
+
         public static string Project => Path.GetDirectoryName(Application.dataPath);
 
         public static void Print(string line) =>
@@ -51,7 +60,7 @@ namespace GameDevVerify
                 Print("NOT RUN: the check stopped with an exception");
                 code = 2;
             }
-            EditorApplication.Exit(code);
+            if (code != Pending) EditorApplication.Exit(code);
         }
 
         /// <summary>Everything after -gv on Unity's command line.</summary>
@@ -69,9 +78,15 @@ namespace GameDevVerify
                 Print("UI NOT RUN: the ui check needs the uGUI package (com.unity.ugui) in the project");
                 return 2;
             }
-            if (args.Length == 0 || !Checks.ContainsKey(args[0]))
+            var play = new[] { "monkey", "determinism", "replay", "bot" };
+            if (args.Length > 0 && play.Contains(args[0]) && !PlayChecks.ContainsKey(args[0]))
             {
-                Print("unknown command: " + (args.Length > 0 ? args[0] : "(none)") + "; known: " + string.Join(", ", Checks.Keys));
+                Print($"{args[0].ToUpperInvariant()} NOT RUN: the play checks drive the game through the Input System: add com.unity.inputsystem (it ships with Unity 6) and set Active Input Handling to Input System or Both");
+                return 2;
+            }
+            if (args.Length == 0 || !(Checks.ContainsKey(args[0]) || PlayChecks.ContainsKey(args[0])))
+            {
+                Print("unknown command: " + (args.Length > 0 ? args[0] : "(none)") + "; known: " + string.Join(", ", Checks.Keys.Concat(PlayChecks.Keys)));
                 return 2;
             }
             string name = args[0];
@@ -91,6 +106,11 @@ namespace GameDevVerify
                     Print(name.ToUpperInvariant() + " NOT RUN");
                     return 2;
                 }
+            }
+            if (PlayChecks.TryGetValue(name, out var start))
+            {
+                start(rest, config);
+                return Pending;
             }
             var result = Checks[name](rest, config);
             string outPath = Arg(rest, "--out");

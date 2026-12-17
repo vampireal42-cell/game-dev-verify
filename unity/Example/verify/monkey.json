@@ -1,0 +1,8 @@
+{
+  "scene": "Assets/Scenes/Runner.unity",
+  "seeds": [1, 2, 3],
+  "frames": 900,
+  "kill_y": -20,
+  "track": ["Player"],
+  "skip": ["*Mouse*position", "*Mouse*delta"]
+}

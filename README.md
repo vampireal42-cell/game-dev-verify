@@ -265,12 +265,16 @@ tools/gv-unity.sh save verify/save.json         # the game's save and load, roun
 tools/gv-unity.sh shots verify/shots.json       # screenshots against baselines (the same comparison as Godot)
 tools/gv-unity.sh assets verify/assets.json     # model scale, pivots, textures, pixel art, credits
 tools/gv-unity.sh audio verify/audio.json       # loudness, clipping, 3D sounds heard everywhere, mixer groups
+tools/gv-unity.sh monkey verify/monkey.json     # play mode: random presses per seed; exceptions, NaN, falling out
+tools/gv-unity.sh replay verify/replay.json     # play mode: recorded inputs again; do things still end the same?
+tools/gv-unity.sh bot verify/bot.json           # play mode: walks to each goal with the real controls
 tools/gv-unity.sh anim        # Animator states that never play, renamed parameters and bones, events, snapping loops
 tools/gv-unity.sh test        # the project's Unity Test Framework tests (--playmode for PlayMode)
 ```
 
 | Skill | When |
 |---|---|
+| `gvu-playtest` | Unity: random input, a bot that walks to each goal, recorded replays and determinism, in real play mode. |
 | `gvu-verify` | After any change to a Unity project: load everything, level reach and doors, physics, UI, input, animation, save and load, screenshots, assets, audio, the tests. |
 
 Each run starts Unity in batch mode (about 10 to 30 s); `bin/gv-unity.sh demo` runs them all on the example. [unity/Example](unity/Example) is a small Unity

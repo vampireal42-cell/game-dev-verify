@@ -1,0 +1,33 @@
+{
+ "scene": "Assets/Scenes/Runner.unity",
+ "seed": 1,
+ "frames": 200,
+ "events": [{
+   "frame": 5,
+   "path": "<Gamepad>/leftStick",
+   "value": [1, 0]
+  }, {
+   "frame": 65,
+   "path": "<Gamepad>/leftStick",
+   "value": [0, 0]
+  }, {
+   "frame": 80,
+   "path": "<Gamepad>/buttonSouth",
+   "value": 1
+  }, {
+   "frame": 85,
+   "path": "<Gamepad>/buttonSouth",
+   "value": 0
+  }, {
+   "frame": 120,
+   "path": "<Gamepad>/leftStick",
+   "value": [0, 1]
+  }, {
+   "frame": 170,
+   "path": "<Gamepad>/leftStick",
+   "value": [0, 0]
+  }],
+ "end": {
+  "Player": [4.764557, 0.5, 4.016054]
+ }
+}

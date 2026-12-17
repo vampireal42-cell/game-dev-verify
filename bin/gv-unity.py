@@ -15,6 +15,13 @@ usage: gv-unity [--project DIR] COMMAND [args]
                          (size, power of two, mipmaps, pixel art imported blurred) and a credits row for each
   audio CONFIG           loudness and peaks per category (measured by the core), 3D sounds heard everywhere or
                          too near or far, sources on the wrong mixer group, sounds nothing uses
+  monkey CONFIG          play mode: random presses of the bound controls per seed; errors, NaN, falling out of
+                         the world; each failing run saved as a replay
+  determinism CONFIG     play mode: the same seeded inputs twice; the first frame where the runs split
+  replay CONFIG|FILE     play mode: recorded inputs again; errors, and whether things end where they did
+                         (record one in the editor: Tools > Game-Dev-Verify > Record a replay)
+  bot CONFIG             play mode: walks to each goal with the real controls along a NavMesh baked in memory;
+                         stuck, timed out, errors; the route saved as a replay
   physics CONFIG         step each scene's physics: bodies falling out, exploding apart, never resting; thin walls
                          a fast ball goes through
   ui CONFIG              uGUI screens at several sizes: off-screen, cut text, overlaps, font size, contrast,
@@ -44,7 +51,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gv  # noqa: E402  (bin/gv.py: history, post-run, dashboard, stopping a process tree; it adds core/ to the path)
 
-COMMANDS = {"load", "physics", "ui", "input", "level", "anim", "save", "shots", "assets", "audio"}  # run inside Unity by GameDevVerify.Gv.Run
+COMMANDS = {"load", "physics", "ui", "input", "level", "anim", "save", "shots", "assets", "audio", "monkey", "determinism", "replay", "bot"}  # run inside Unity by GameDevVerify.Gv.Run
 SHOW = re.compile(r"error CS\d+|Aborting batchmode|another Unity instance is running|No valid Unity Editor license|executeMethod class")
 
 
@@ -273,7 +280,8 @@ def cmd_install(target):
 
 
 DEMO = ["load", "level verify/level.json", "physics verify/physics.json", "ui verify/ui.json", "input", "anim", "save verify/save.json", "shots verify/shots.json", "assets verify/assets.json",
-        "audio verify/audio.json", "test"]
+        "audio verify/audio.json", "monkey verify/monkey.json", "determinism verify/determinism.json",
+        "replay verify/replay.json", "bot verify/bot.json", "test"]
 
 
 def cmd_demo():

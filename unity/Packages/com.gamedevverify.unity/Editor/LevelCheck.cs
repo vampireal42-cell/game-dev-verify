@@ -131,7 +131,7 @@ namespace GameDevVerify
             return r;
         }
 
-        static NavMeshData Bake(Dictionary<string, object> agent, int mask)
+        public static NavMeshData Bake(Dictionary<string, object> agent, int mask)
         {
             var settings = NavMesh.CreateSettings();
             settings.agentRadius = (float)Gv.Number(agent, "radius", 0.3);

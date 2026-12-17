@@ -1,0 +1,19 @@
+---
+name: gvu-playtest
+description: Play a Unity game automatically with game-dev-verify instead of by hand, in real play mode - random presses of the game's bound controls from a seed (gv-unity monkey: exceptions, NaN positions, falling out of the world), a bot that walks to each goal with the real controls (gv-unity bot: reached, stuck, timed out), recorded inputs played again after a change (gv-unity replay: errors, and whether things still end where they did), and the same seeded inputs run twice (gv-unity determinism: where replays, lockstep or rollback netcode, or seeded levels drift apart). Use after changing player controls, movement, physics or level layout in a Unity project, when someone asks to "playtest", "smoke test" or "fuzz" it, when a bug only shows up after mashing buttons, and when replays or multiplayer desync.
+---
+
+These need the Input System (com.unity.inputsystem, which ships with Unity 6) and Active Input Handling set to Input System or Both: the checks press keys and sticks on virtual devices, which the old Input Manager can't see. The frame time is fixed (1/60 s a frame) and the random seed set, so a run plays the same way each time. Close the Unity editor on the project first. `unity/Example/verify` in game-dev-verify has working configs.
+
+1. **Random input** (`tools/gv-unity.sh monkey verify/monkey.json`): presses the controls the project's `.inputactions` assets bind, at random, one run per seed in `seeds`, for `frames` frames. Leave out controls that end or pause the run (`skip`: globs on paths like `*Keyboard*escape`).
+   - `monkey_error`: an exception or error logged, with the seed, the frame and the line in the game's code. `monkey_nan`: a position became NaN. `monkey_out`: something fell below `kill_y`.
+   - A run with a problem saves its inputs to `reports/gv/monkey/`: `tools/gv-unity.sh replay reports/gv/monkey/FILE.json` plays it again. Once fixed, copy it to `verify/replays/` so it stays fixed.
+2. **Replay** (`tools/gv-unity.sh replay verify/replay.json`): plays every recording in `verify/replays/` and compares where things end with where they ended when recorded (`tolerance` metres).
+   - A person records one in the editor: Tools > Game-Dev-Verify > Record a replay, then play. Ask them to record the important routes (the tutorial, a level start to finish).
+   - `replay_diverged` after a change to movement or physics: the same inputs no longer do the same thing. If the change was meant (the player is faster now), ask the person to record the replay again; don't delete it or raise the tolerance.
+3. **Bot** (`tools/gv-unity.sh bot verify/bot.json`): heads for each goal (objects named by `goals`, prefixes ending in `_`) in name order, pushing the `move` stick along a NavMesh baked in memory and pressing `jump` when blocked or the path climbs. Set `camera_relative` for games whose stick moves relative to the camera.
+   - `bot_stuck` (no closer for `stuck_seconds`) and `bot_timeout` say where it stopped. A stuck bot hasn't proven the goal can't be reached: say so, and check the level with `tools/gv-unity.sh level` (`reach`).
+   - The route is saved to `reports/gv/bot/`: copy it to `verify/replays/` to catch a later change that breaks it.
+4. **Determinism** (`tools/gv-unity.sh determinism verify/determinism.json`): only for games that need it (ask: replays, lockstep or rollback netcode, seeded levels). The same seeded inputs twice; `determinism_split` names the first frame and object where the runs differ. Look there for `new System.Random()` without a seed, `DateTime.Now`, `Time.realtimeSinceStartup`, or a static field that keeps state from the first run.
+
+Report each check's verdict and what it played. Never loosen a limit or edit the config to make a check pass: limits are the user's call. A run that played nothing (exit 2) is not a pass.

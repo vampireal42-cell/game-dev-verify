@@ -24,7 +24,8 @@ game-dev-verify runs Unity in batch mode (no window) through `tools/gv-unity.sh`
    | Sounds, AudioSources, mixer groups | `tools/gv-unity.sh audio verify/audio.json`: loudness and peaks per category, `audio_heard_everywhere` (Logarithmic rolloff still loud at max distance: Unity stops lowering it there), range, mixer group, unused sounds |
    | Input actions, controls code, Player settings | `tools/gv-unity.sh input`: `input_missing` (an action or Input Manager axis the code asks for doesn't exist), `input_legacy_disabled` / `input_system_disabled` (the Active Input Handling setting turns off what the code uses), unbound, shared, no gamepad, no rebinding |
 
-3. If the project has tests: `tools/gv-unity.sh test` runs the EditMode tests (`--playmode` for PlayMode). `test_failed` quotes the test and its message. It needs the Unity Test Framework package (`com.unity.test-framework`); without it the run is "not run".
-4. Each run takes about 10 to 30 seconds (Unity starts each time). Quote the "Looked at" line and every fail finding.
+3. After changes to controls, movement, physics or levels, play it: `/gvu-playtest` (random input, recorded replays, determinism, in real play mode).
+4. If the project has tests: `tools/gv-unity.sh test` runs the EditMode tests (`--playmode` for PlayMode). `test_failed` quotes the test and its message. It needs the Unity Test Framework package (`com.unity.test-framework`); without it the run is "not run".
+5. Each run takes about 10 to 30 seconds (Unity starts each time). Quote the "Looked at" line and every fail finding.
 
 Exit 0 passed, 1 failed, 2 not run. A run that looked at nothing (exit 2: the editor had the project open, no licence, no tests) is not a pass: say what stopped it. Never loosen a limit or edit the config to make a check pass: limits are the user's call. `--accept-known` and `--new` work as in Godot's `gv` (known findings in `verify/known/`).

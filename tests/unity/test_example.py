@@ -22,7 +22,7 @@ EXPECTED = {
     "ui verify/ui.json": [("offscreen", "Credits"), ("text_cut", "Tip"), ("overlap", "Score"), ("font_size", "FinePrint"),
                           ("contrast", "FinePrint"), ("focus_unreachable", "Secret"), ("pseudo_text_cut", "Tip")],
     "input": [("input_unbound", "Dash"), ("input_no_gamepad", "Interact"), ("input_shared", "space"), ("input_missing", "Crouch"),
-              ("input_missing", "Player/Sprint"), ("input_system_disabled", ""), ("input_no_remap", "")],
+              ("input_missing", "Player/Sprint"), ("input_no_remap", "")],
     "level verify/level.json": [("reach", "Goal_Vault"), ("door_clearance", "medium"), ("stuck", "Goal_Buried"), ("budget", "shadow lights")],
     "anim": [("anim_unreachable_state", "Wave"), ("anim_param_missing", "'Jump'"), ("anim_loop_snap", "Walk"), ("anim_no_receiver", "Land()"),
              ("anim_broken_binding", "ArmR"), ("anim_param_unknown", "Play(\"Run\")"), ("anim_param_unknown", "SetTrigger(\"Attack\")")],
@@ -33,6 +33,10 @@ EXPECTED = {
                                   ("credits_missing", "barrel.obj"), ("credits_ai_blank", "crate.obj"), ("model_collision", "barrel.obj")],
     "audio verify/audio.json": [("audio_unused", "old_jingle"), ("audio_heard_everywhere", "Generator"), ("audio_range", "Tick"),
                                 ("audio_bus", "MenuClick"), ("loudness", "click.wav"), ("peak", "click.wav"), ("loudness", "hum.wav")],
+    "monkey verify/monkey.json": [("monkey_error", "Runner.cs:37")],
+    "determinism verify/determinism.json": [("determinism_split", "Leaf")],
+    "replay verify/replay.json": [("replay_diverged", "Player ends")],
+    "bot verify/bot.json": [("bot_stuck", "Goal_B_Pen")],
     "test": [("test_failed", "NoisyStartsWithAPositiveSpeed")],
 }
 # Clean things that must stay clean.
@@ -45,6 +49,8 @@ NOT_EXPECTED = {
     "shots verify/shots.json": ["menu:"],
     "assets verify/assets.json": ["crate.obj has", "crate.obj is", "bark.png"],
     "audio verify/audio.json": ["door_open.wav", "Door"],
+    "determinism verify/determinism.json": ["Crate is"],
+    "bot verify/bot.json": ["Goal_A_Corner"],
     "save verify/save.json": ["GameState.health", "Player:position", "Chest_1", "Chest_2"],
 }
 
