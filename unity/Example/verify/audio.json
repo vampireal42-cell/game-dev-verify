@@ -1,0 +1,11 @@
+{
+  "files": ["Assets/Audio/*.wav"],
+  "scenes": ["Assets/Scenes/Audio.unity"],
+  "categories": {
+    "ui": {"match": ["*click*"], "lufs": [-26, -14], "peak_db": -1.0},
+    "sfx": {"match": ["*"], "lufs": [-30, -12], "peak_db": -1.0}
+  },
+  "bus_for": {"*click*": "UI"},
+  "range_3d": [5, 120],
+  "audible_db": -40
+}

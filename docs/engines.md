@@ -53,6 +53,8 @@ in the shared format. [unity/Example](../unity/Example) is a Unity 6 project wit
 | `anim` | Animator Controllers (unreachable states, conditions on missing parameters), clips against models (curves on renamed bones, events with no receiver, loops that snap), and the code's `SetTrigger`/`Play` names |
 | `save` | The game's own save and load methods, called in edit mode with the scene's scripts woken: changed values compared after a fresh reopen and load |
 | `shots` | Unity renders each shot (with a GPU, overlay canvases drawn by the camera); `core/shots.py` compares it with the baseline. The comparison is engine-neutral and matches Godot's GVShots |
+| `assets` | Models (size per type, centimetres, lying down, pivot, triangles, materials, collision), textures (size, power of two, mipmaps, pixel art), a credits row per asset (the Godot asset audit's config) |
+| `audio` | Unity hands each clip's samples to `core/audio.py` (loudness and peaks, shared with any engine); in Unity: 3D rolloff heard everywhere or out of range, mixer groups, unused sounds |
 | next | `anim` held items and feet, `shots`, `assets`, `audio`, play-mode checks, setup |
 
 The editor can't have the project open while a check runs (batch mode would refuse it); the command says so.

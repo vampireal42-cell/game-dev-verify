@@ -28,6 +28,11 @@ EXPECTED = {
              ("anim_broken_binding", "ArmR"), ("anim_param_unknown", "Play(\"Run\")"), ("anim_param_unknown", "SetTrigger(\"Attack\")")],
     "save verify/save.json": [("save_lost_value", "GameState.gold")],
     "shots verify/shots.json": [("shot_changed", "courtyard")],
+    "assets verify/assets.json": [("model_pivot", "barrel.obj"), ("model_size", "centimetres"), ("model_upright", "fence_pole"),
+                                  ("texture_pixel_art", "hero.png"), ("texture_grid", "hero.png"), ("texture_size", "ground.png"),
+                                  ("credits_missing", "barrel.obj"), ("credits_ai_blank", "crate.obj"), ("model_collision", "barrel.obj")],
+    "audio verify/audio.json": [("audio_unused", "old_jingle"), ("audio_heard_everywhere", "Generator"), ("audio_range", "Tick"),
+                                ("audio_bus", "MenuClick"), ("loudness", "click.wav"), ("peak", "click.wav"), ("loudness", "hum.wav")],
     "test": [("test_failed", "NoisyStartsWithAPositiveSpeed")],
 }
 # Clean things that must stay clean.
@@ -38,6 +43,8 @@ NOT_EXPECTED = {
     "level verify/level.json": ["Goal_Field: can't", "small ("],
     "anim": ["Idle loops", "Footstep", "\"Speed\""],
     "shots verify/shots.json": ["menu:"],
+    "assets verify/assets.json": ["crate.obj has", "crate.obj is", "bark.png"],
+    "audio verify/audio.json": ["door_open.wav", "Door"],
     "save verify/save.json": ["GameState.health", "Player:position", "Chest_1", "Chest_2"],
 }
 

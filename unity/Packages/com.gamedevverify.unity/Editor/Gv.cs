@@ -26,6 +26,8 @@ namespace GameDevVerify
                 ["anim"] = AnimCheck.Run,
                 ["save"] = SaveCheck.Run,
                 ["shots"] = ShotsCheck.Run,
+                ["assets"] = AssetsCheck.Run,
+                ["audio"] = AudioCheck.Run,
             };
 
         /// <summary>Checks in other assemblies (compiled only when their package is there) add themselves here.</summary>
@@ -110,6 +112,22 @@ namespace GameDevVerify
 
         public static Dictionary<string, object> Object(Dictionary<string, object> config, string key) =>
             config.TryGetValue(key, out var v) && v is Dictionary<string, object> d ? d : new Dictionary<string, object>();
+
+        /// <summary>Glob match on asset paths: * within a folder name, ** across folders, ? one character.
+        /// A pattern with no folder part matches the file name anywhere.</summary>
+        public static bool Glob(string path, string pattern)
+        {
+            if (!pattern.Contains("/")) path = path.Substring(path.LastIndexOf('/') + 1);
+            string rx = "^" + System.Text.RegularExpressions.Regex.Escape(pattern).Replace("\\*\\*/", "(.*/)?").Replace("\\*\\*", ".*")
+                .Replace("\\*", "[^/]*").Replace("\\?", "[^/]") + "$";
+            return System.Text.RegularExpressions.Regex.IsMatch(path, rx, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        }
+
+        public static bool AnyGlob(string path, IEnumerable<string> patterns) => patterns.Any(p => Glob(path, p));
+
+        /// <summary>Asset paths under Assets matching any pattern (relative to the project, like "Assets/Art/**/*.fbx").</summary>
+        public static List<string> Find(IEnumerable<string> patterns) =>
+            UnityEditor.AssetDatabase.GetAllAssetPaths().Where(p => p.StartsWith("Assets/") && AnyGlob(p, patterns)).OrderBy(p => p).ToList();
 
         public static double Number(Dictionary<string, object> config, string key, double fallback) =>
             config.TryGetValue(key, out var v) && v is double d ? d : fallback;

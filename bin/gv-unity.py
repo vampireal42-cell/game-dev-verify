@@ -11,6 +11,10 @@ usage: gv-unity [--project DIR] COMMAND [args]
   shots CONFIG [--accept NAME|all]
                          renders each shot (needs a GPU) and compares it with its baseline, tolerant of GPU
                          noise; --accept makes the new picture the baseline
+  assets CONFIG          models (size, centimetres, lying down, pivot, triangles, materials, collision), textures
+                         (size, power of two, mipmaps, pixel art imported blurred) and a credits row for each
+  audio CONFIG           loudness and peaks per category (measured by the core), 3D sounds heard everywhere or
+                         too near or far, sources on the wrong mixer group, sounds nothing uses
   physics CONFIG         step each scene's physics: bodies falling out, exploding apart, never resting; thin walls
                          a fast ball goes through
   ui CONFIG              uGUI screens at several sizes: off-screen, cut text, overlaps, font size, contrast,
@@ -40,7 +44,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gv  # noqa: E402  (bin/gv.py: history, post-run, dashboard, stopping a process tree; it adds core/ to the path)
 
-COMMANDS = {"load", "physics", "ui", "input", "level", "anim", "save", "shots"}  # run inside Unity by GameDevVerify.Gv.Run
+COMMANDS = {"load", "physics", "ui", "input", "level", "anim", "save", "shots", "assets", "audio"}  # run inside Unity by GameDevVerify.Gv.Run
 SHOW = re.compile(r"error CS\d+|Aborting batchmode|another Unity instance is running|No valid Unity Editor license|executeMethod class")
 
 
@@ -168,10 +172,11 @@ def cmd_check(unity, project, command, args, timeout):
         rest = ["--config", rest[0]] + rest[1:]
     rc, text = run_unity(unity, project, ["-executeMethod", "GameDevVerify.Gv.Run", "-gv", command] + rest, timeout, log,
                          graphics=command == "shots")
-    if command == "shots" and rc in (0, 1) and args and not args[0].startswith("-"):
-        # Unity rendered the pictures; the comparison is the core's, shared by every engine.
-        import shots as core_shots
-        return core_shots.main([project] + list(args))
+    if command in ("shots", "audio") and rc in (0, 1) and args and not args[0].startswith("-"):
+        # Unity rendered the pictures or handed over the samples; comparing and measuring are the core's,
+        # shared by every engine.
+        core = __import__(command)
+        return core.main([project] + list(args))
     if rc in (0, 1, 2) and os.path.exists(os.path.join(project, "reports", "gv", ".last")):  # the check wrote its report
         return rc
     why = explain(rc, text)
@@ -267,7 +272,8 @@ def cmd_install(target):
     return 0
 
 
-DEMO = ["load", "level verify/level.json", "physics verify/physics.json", "ui verify/ui.json", "input", "anim", "save verify/save.json", "shots verify/shots.json", "test"]
+DEMO = ["load", "level verify/level.json", "physics verify/physics.json", "ui verify/ui.json", "input", "anim", "save verify/save.json", "shots verify/shots.json", "assets verify/assets.json",
+        "audio verify/audio.json", "test"]
 
 
 def cmd_demo():
