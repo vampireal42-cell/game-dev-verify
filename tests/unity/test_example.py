@@ -27,6 +27,7 @@ EXPECTED = {
     "anim": [("anim_unreachable_state", "Wave"), ("anim_param_missing", "'Jump'"), ("anim_loop_snap", "Walk"), ("anim_no_receiver", "Land()"),
              ("anim_broken_binding", "ArmR"), ("anim_param_unknown", "Play(\"Run\")"), ("anim_param_unknown", "SetTrigger(\"Attack\")")],
     "save verify/save.json": [("save_lost_value", "GameState.gold")],
+    "shots verify/shots.json": [("shot_changed", "courtyard")],
     "test": [("test_failed", "NoisyStartsWithAPositiveSpeed")],
 }
 # Clean things that must stay clean.
@@ -36,6 +37,7 @@ NOT_EXPECTED = {
     "ui verify/ui.json": ["Title", "Box/Play"],
     "level verify/level.json": ["Goal_Field: can't", "small ("],
     "anim": ["Idle loops", "Footstep", "\"Speed\""],
+    "shots verify/shots.json": ["menu:"],
     "save verify/save.json": ["GameState.health", "Player:position", "Chest_1", "Chest_2"],
 }
 

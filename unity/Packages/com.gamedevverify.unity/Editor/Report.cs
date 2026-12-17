@@ -31,6 +31,7 @@ namespace GameDevVerify
         public string LookedAt = "";
         public Dictionary<string, object> Data = new Dictionary<string, object>();
         public string Error;  // set when the check couldn't run (exit 2)
+        public bool Partial;  // a first step whose report gv-unity writes (shots: Unity renders, the core compares)
     }
 
     /// <summary>Writes reports/gv/NAME.md and NAME.json and names the .json in reports/gv/.last.</summary>
@@ -49,6 +50,7 @@ namespace GameDevVerify
             }
             foreach (var line in r.Lines) Gv.Print(line);
             foreach (var f in r.Findings) Gv.Print("  " + f);
+            if (r.Partial) return 0;
             Gv.Print(r.LookedAt);
             outMd = outMd ?? Path.Combine(Folder(project), name + ".md");
             Directory.CreateDirectory(Path.GetDirectoryName(outMd));

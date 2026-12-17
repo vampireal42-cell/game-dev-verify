@@ -262,13 +262,14 @@ tools/gv-unity.sh physics verify/physics.json   # falling through floors, overla
 tools/gv-unity.sh ui verify/ui.json             # uGUI screens at several sizes, gamepad navigation, touch
 tools/gv-unity.sh input       # Input System actions and Input Manager axes against the code
 tools/gv-unity.sh save verify/save.json         # the game's save and load, round trip, value by value
+tools/gv-unity.sh shots verify/shots.json       # screenshots against baselines (the same comparison as Godot)
 tools/gv-unity.sh anim        # Animator states that never play, renamed parameters and bones, events, snapping loops
 tools/gv-unity.sh test        # the project's Unity Test Framework tests (--playmode for PlayMode)
 ```
 
 | Skill | When |
 |---|---|
-| `gvu-verify` | After any change to a Unity project: load everything, level reach and doors, physics, UI, input, animation, save and load, the tests. |
+| `gvu-verify` | After any change to a Unity project: load everything, level reach and doors, physics, UI, input, animation, save and load, screenshots, the tests. |
 
 Each run starts Unity in batch mode (about 10 to 30 s); `bin/gv-unity.sh demo` runs them all on the example. [unity/Example](unity/Example) is a small Unity
 project with a bug of each kind planted. More checks follow one at a time; Unreal after Unity

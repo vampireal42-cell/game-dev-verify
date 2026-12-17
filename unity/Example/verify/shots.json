@@ -1,0 +1,10 @@
+{
+  "shots": [
+    {"name": "courtyard", "scene": "Assets/Scenes/Shots.unity", "size": [480, 270]},
+    {"name": "menu", "scene": "Assets/Scenes/Menu.unity", "size": [480, 270]}
+  ],
+  "baselines": "verify/baselines",
+  "pixel_tolerance": 0.1,
+  "max_changed": 0.0005,
+  "shift": 1
+}

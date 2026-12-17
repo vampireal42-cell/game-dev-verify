@@ -8,6 +8,9 @@ usage: gv-unity [--project DIR] COMMAND [args]
   anim [CONFIG]          Animator Controllers, clips and the code driving them: unreachable states, missing and
                          unknown parameters, curves pointing at renamed bones, events with no receiver, loops that snap
   save CONFIG            the game's own save and load, round trip: every changed value compared after loading
+  shots CONFIG [--accept NAME|all]
+                         renders each shot (needs a GPU) and compares it with its baseline, tolerant of GPU
+                         noise; --accept makes the new picture the baseline
   physics CONFIG         step each scene's physics: bodies falling out, exploding apart, never resting; thin walls
                          a fast ball goes through
   ui CONFIG              uGUI screens at several sizes: off-screen, cut text, overlaps, font size, contrast,
@@ -37,7 +40,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gv  # noqa: E402  (bin/gv.py: history, post-run, dashboard, stopping a process tree; it adds core/ to the path)
 
-COMMANDS = {"load", "physics", "ui", "input", "level", "anim", "save"}  # run inside Unity by GameDevVerify.Gv.Run
+COMMANDS = {"load", "physics", "ui", "input", "level", "anim", "save", "shots"}  # run inside Unity by GameDevVerify.Gv.Run
 SHOW = re.compile(r"error CS\d+|Aborting batchmode|another Unity instance is running|No valid Unity Editor license|executeMethod class")
 
 
@@ -90,12 +93,12 @@ def find_unity(project):
     return "", "no Unity editor found: install one with Unity Hub, or set UNITY to Unity.exe"
 
 
-def run_unity(unity, project, extra, timeout, log):
+def run_unity(unity, project, extra, timeout, log, graphics=False):
     """Runs Unity in batch mode, printing the check's own lines (and compile errors) as they come.
     Returns (exit code, the log's text)."""
     if os.path.exists(log):
         os.remove(log)
-    cmd = [unity, "-batchmode", "-nographics", "-projectPath", project, "-logFile", log] + extra
+    cmd = [unity, "-batchmode"] + ([] if graphics else ["-nographics"]) + ["-projectPath", project, "-logFile", log] + extra
     kw = {"creationflags": 0x00000200} if os.name == "nt" else {"start_new_session": True}
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kw)
     state = {"pos": 0, "text": "", "shown": set()}
@@ -163,7 +166,12 @@ def cmd_check(unity, project, command, args, timeout):
     rest = list(args)
     if rest and not rest[0].startswith("-"):
         rest = ["--config", rest[0]] + rest[1:]
-    rc, text = run_unity(unity, project, ["-executeMethod", "GameDevVerify.Gv.Run", "-gv", command] + rest, timeout, log)
+    rc, text = run_unity(unity, project, ["-executeMethod", "GameDevVerify.Gv.Run", "-gv", command] + rest, timeout, log,
+                         graphics=command == "shots")
+    if command == "shots" and rc in (0, 1) and args and not args[0].startswith("-"):
+        # Unity rendered the pictures; the comparison is the core's, shared by every engine.
+        import shots as core_shots
+        return core_shots.main([project] + list(args))
     if rc in (0, 1, 2) and os.path.exists(os.path.join(project, "reports", "gv", ".last")):  # the check wrote its report
         return rc
     why = explain(rc, text)
@@ -259,7 +267,7 @@ def cmd_install(target):
     return 0
 
 
-DEMO = ["load", "level verify/level.json", "physics verify/physics.json", "ui verify/ui.json", "input", "anim", "save verify/save.json", "test"]
+DEMO = ["load", "level verify/level.json", "physics verify/physics.json", "ui verify/ui.json", "input", "anim", "save verify/save.json", "shots verify/shots.json", "test"]
 
 
 def cmd_demo():

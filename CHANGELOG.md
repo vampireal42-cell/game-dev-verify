@@ -8,7 +8,8 @@
   `unity/Example`, a Unity 6 project with a bug of each kind planted. Tested on Unity 6000.7.0f1.
 - Unity checks: `level` (a NavMesh baked in memory: reach, door clearance per body, stuck markers,
   budgets), `anim` (unreachable states, missing and unknown parameters and states, curves on renamed
-  bones, events with no receiver, loops that snap), `save` (the game's own save and load, round trip, value by value), `physics` (falls, overlaps at spawn, bodies that never rest, tunneling through thin box
+  bones, events with no receiver, loops that snap), `save` (the game's own save and load, round trip, value by value), `shots` (Unity renders, `core/shots.py` compares: the screenshot
+  comparison is now in the shared core for every engine), `physics` (falls, overlaps at spawn, bodies that never rest, tunneling through thin box
   colliders), `ui` (uGUI at several sizes, as the Godot ui check), `input` (Input System assets and Input
   Manager axes against the code, Active Input Handling). `gv-unity demo`, and a test that runs every
   Unity check on the example when Unity is installed (part of `gv check`).
