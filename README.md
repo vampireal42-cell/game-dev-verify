@@ -1,150 +1,243 @@
-# game-dev-verify (working title)
+# Game-Dev-Verify
 
-**A verification harness for AI-assisted Godot 4 development.** Agents can already edit and run Godot
-projects. These tools let them (and you) *check* the result across the whole game: does every file
-load, does the gun stay in the hand and out of the body, do feet slide, does a menu break at 1280x800,
-is a sound clipping, does a client that joins late see the world, does a model come in 100x too big,
-does the level leave a goal with only one way out. Every tool runs headless (pictures need a window),
-exits 0/1/2, prints what it looked at, and writes a report with numbers in every finding. Agents can
-also *look at* the running game: a bridge and an MCP server give them its tree, state, input and
-screenshots.
+**AI agents can write your game. They can't see it. Game-Dev-Verify measures what they can't see.**
 
-Status: early, private. See [docs/PLAN.md](docs/PLAN.md) for the plan and [docs/LESSONS.md](docs/LESSONS.md)
-for why each check exists.
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Godot 4.7+](https://img.shields.io/badge/Godot-4.7%2B-478cbf.svg)](https://godotengine.org)
+[![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757.svg)](#install)
+[![Checks](https://img.shields.io/badge/checks-28-blue.svg)](#the-checks)
+[![Skills](https://img.shields.io/badge/skills-17-blue.svg)](#skills-for-agents)
 
-## Tools
+An agent can add a door, retarget a rifle animation or restyle a menu in seconds, and then tell you it
+works. It doesn't know that the player no longer fits through the door, that the stock now goes through
+the character's face, or that the Quit button falls off the screen at 1280x800. Neither do you, until
+you play it.
 
-| Tool | Run | What it answers |
-|------|-----|-----------------|
-| Load everything | `bin/gv.sh load` | Does every script, scene and resource load and instance with no engine errors? |
-| Changed only | `bin/gv.sh changed [REF]` | Same, for files changed since a git ref plus everything that uses them. |
-| Tests | `bin/gv.sh test` | Runs `test_*.gd` (extends `GVTest`) under `res://tests`. `await` allowed. |
-| Piece check | `bin/gv.sh pieces CONFIG` | Kit pieces: structure, collision vs mesh, z-fighting (alone and in a run), who fits through, walls block, walkable tops, real climbs. |
-| Level audit | `bin/gv.sh level CONFIG` | Per-area navmesh: reach, door clearance per body, longest stretch without cover, one way out. Plus floating, doubled and off-grid pieces, z-fighting between pieces, invisible walls and ghost meshes, cost budgets and sightlines. A/B/C grade per area, "who fixes" per finding. |
-| Co-op smoke | `bin/gv.sh coop CONFIG` | Starts a real host and N clients on this PC, runs your steps (spawn, move...) in sync and checks what every peer sees, e.g. "each client sees the other client move". Your game plugs in through a small adapter script. |
-| Perf probe | `bin/gv.sh perf CONFIG` | Average and worst frame, what switching each group or class off saves (median of alternating rounds), the costliest per-frame scripts, hitches along a camera tour, object and memory growth. Headless measures CPU; run windowed for GPU. |
-| Scenarios | `bin/gv.sh scenarios` | Runs every scenario scene (quits 0 or 1) as its own process, a few at a time, with a time limit each. A failure gets one retry on its own: passing then is recorded as flaky, never as a pass. Every result goes into a history file with its commit. `--repeat N` is a flakiness soak. |
-| Flakiness | `bin/gv.sh flaky` | Reads the history: proven flaky, suspected (under 3 runs), fixed or flaky (read that commit), failing, stable. No history is NOT ASSESSED, never "stable". |
-| Animation | `bin/gv.sh anim CONFIG` | Every clip, frame by frame: held items (grip in the hand, not through the body or floor, second hand on the foregrip, barrel forward, not on its side), limbs passing through the body (capsules per bone, beyond what the rest pose already overlaps), feet (sinking, floating, sliding against the clip's speed, footstep events off the touchdowns), loops, one-frame snaps, AnimationTree states (unreachable, dead ends, no cross-fade), the rig (bones, height, facing). Any rig, any clip source; code-driven animation is sampled while the scene runs. `--sheets` (windowed) renders each bad clip's worst frame. |
-| Grip fit | `bin/gv.sh fit CONFIG` | Where a held item should sit in the hand: searches position and rotation against every sampled frame of the hold and aim clips (grip in the palm, body, floor, foregrip, aim, upright), re-checks the result for real, prints before → after and the transform; then fits each clip alone to say whether the clips disagree or a clip's pose can't hold it. `--write` saves it into the scene, `--sheets` (windowed) renders before and after. About 2 s on the example, 35 s on a 58-bone Mixamo rig with 5 clips. |
-| Render sheets | `bin/gv.sh sheet CONFIG` | Front, side and top orthographic views with bounds, size in metres, bones and marked points, as one PNG (opens a window). |
-| Project map | `bin/gv.sh map` | PROJECT_MAP.md: every class, signal, public function, export, scene, connection, autoload, input action and group, for agents to read before guessing a name. |
-| Code health | `bin/gv.sh health [CONFIG]` | Scene connections to signals or methods that are gone, `$Node/Path`s to nodes a scene doesn't have, files nothing uses, files changed outside an owner's folders. |
-| Data | `bin/gv.sh data CONFIG` | Resource files: required fields, ranges, allowed values, existing paths, unique ids, and a balance table of every value side by side. |
-| Assets | `bin/gv.sh assets CONFIG` | Models per type: real size, pivot at the base, upright, mirrored or unapplied scale, triangles, materials, collision present and simple. Textures: size, power of two, mipmaps. A credits row per asset with the AI tool used, summed up as an AI disclosure. |
-| UI | `bin/gv.sh ui CONFIG` | Every screen at several window sizes: off-screen controls, cut-off text, overlaps, font px, contrast, gamepad focus (unreachable, dead ends, nothing focused), and again with every string 40% longer. |
-| Audio | `bin/gv.sh audio CONFIG` | Loudness (LUFS) and peaks per category, missing and unused sounds, buses that don't exist, 3D sounds heard too far, and sounds that must play when something happens (cues; `GVAudioSpy` in scenarios). |
-| RPC audit | `bin/gv.sh rpc` | `any_peer` RPCs that never check the sender, RPCs taking objects, object decoding switched on. |
-| Eyes | MCP `eyes_*`, or `eyes_host.tscn` | The running game, for an agent: scene tree, get/set/call, actions, keys and mouse, hold and wait, snapshots (position, velocity, animation, state-machine state), record and replay input, screenshots from any camera. Localhost only, token protected. |
-| 2D level | `bin/gv.sh level2d CONFIG` | Platformer: can a chain of jumps (height, distance, falls) reach every goal? Top-down: a navmesh path for the body's size. Both: does the body fit through every door, does anything spawn inside a wall, node/light/shape budgets. |
-| TileSet | `bin/gv.sh tiles CONFIG` | Each tile's collision against its drawn pixels: invisible walls, collision over empty space or missing under a solid drawing, polygons sticking out of the tile, sheets that don't divide into tiles. |
-| 2D animation | `bin/gv.sh anim2d CONFIG` | Sprite frames whose feet move between frames or whose sizes differ (`--sheets` writes a frame strip); Skeleton2D clips with feet below or never on the floor, one-frame pops, loops that don't close, held items drifting from the hand. |
-| Design brief | `bin/gv.sh brief FILE.md` | Grades each line of a design brief as built, broken (quoting the finding), missing or unchecked, from a tag naming the check that proves it: `- Every door fits <!-- gv: level verify/level.json \| check=door_clearance -->`. Each check runs once. |
-| Soak | `bin/gv.sh soak CONFIG` | Runs one scene for minutes, sampling objects, orphan nodes, resources, memory and frame time. Steady orphan climbs fail; other climbs and late hitches are concerns. A run shorter than `min_seconds` is never a pass. |
-
-The co-op smoke also runs through a bad network (latency, jitter, loss), measures each peer's
-bandwidth per step against a budget, and has clients leave, join late and rejoin
-([examples/coop/smoke_net.json](examples/coop/smoke_net.json)).
-
-Your game's rules (body sizes, budgets, limits, who fixes what) live in JSON configs, one per check,
-usually in `verify/`. Every example under [examples/](examples/) is a working config with a tiny neutral
-scene that is right in one place and wrong in others; each tool's full key list is at the top of its
-`gv_*.gd` file. Starting points per kind of game are in [presets/](presets/) (`gv.sh init PRESET`: `action-3d`, `coop-3d`,
-`topdown-3d`, `platformer-2d`, `topdown-2d`). 2D games use the 2D level, TileSet and animation checks plus
-every shared one (UI, audio with `range_2d`, assets with `pixel_art`, perf, soak, co-op, health, eyes).
-
-## Use it in your project
-
-1. Install, either way:
-   - **Claude Code plugin** (skills, the after-edit hook, the MCP server, `gv.sh` on the PATH):
-     `/plugin install game-dev-verify --marketplace vampireal42-cell/game-dev-verify` (the repo is its own
-     marketplace; while it is private, clone it and use `/plugin marketplace add /path/to/game-dev-verify`).
-     Then in the game: `gv.sh install .` for the addon and `tools/gv.sh`.
-   - **Without the plugin:** `bin/gv.sh install /path/to/game` copies the addon to `addons/godot_verify/`,
-     the wrapper to `tools/gv.sh` and the skills to `.claude/skills/gv-*`.
-2. In the project: `tools/gv.sh import`, then `tools/gv.sh load --skip res://addons`.
-3. `tools/gv.sh init action-3d` (or `coop-3d`, `topdown-3d`, `platformer-2d`, `topdown-2d`) writes starting configs into `verify/`; the
-   `gv-setup` skill measures the real sizes and asks you the rest. Or call Godot directly:
+Game-Dev-Verify is **checks, not hands**: 28 tools that look inside the running engine and answer with
+numbers, and 17 skills that tell an agent which checks to run, how to read them, and what it must never
+do to make them pass. Godot 4 today, built so Unity and Unreal can follow ([docs/engines.md](docs/engines.md)).
 
 ```
-godot --headless --path /path/to/game res://addons/godot_verify/load_check/load_all.tscn -- --skip res://addons
+$ tools/gv.sh level verify/level.json
+  B  yard    1 fails, 0 warns, 1 notes  (navmesh 42 polygons; looked at 3 door, 1 goal, 0 cover, 1 hide, 0 pieces)
+      fail cover_gap (dressing): 20.0 m without cover on the route Door_Gate to Goal_Yard near (-3, 12), limit 10 m
+  C  store   1 fails, 0 warns, 0 notes  (navmesh 20 polygons; looked at 1 door, 1 goal, 0 cover, 0 hide, 0 pieces)
+      fail one_way_out (layout): Goal_Store has one way out: block it at (7, -0) and nothing gets out
+level audit: 2 areas in 0.2 s
+LEVEL AUDIT FAILED (an area graded C or worse)
 ```
 
-`GODOT` sets the console executable, `GV_TIMEOUT` the time limit in seconds (default 600), `GV_WINDOWED=1`
-runs with a window (for images). Godot 4.7 or newer (tested on 4.7.2 and 4.8). Scripts are fully
-statically typed.
+---
 
-**In the editor:** enable the plugin (Project Settings > Plugins > game-dev-verify). The Verify dock runs
-any check, streams its output and lists its findings; clicking one selects its node.
+## Why
 
-**Automatic checks** (each optional): the plugin's after-edit hook runs the changed-only check after an
-agent edits a script or scene and tells it what broke (`GV_HOOK=off` or a `.gv-no-hook` file turns it
-off); `tools/gv.sh install-hook` adds a git pre-commit check; [ci/github/game-dev-verify.yml](ci/github/game-dev-verify.yml)
-is a GitHub Actions template. Deep audits (level, perf, soak, co-op) stay on demand.
+| What agents get wrong | What catches it |
+|---|---|
+| "It compiles", but a scene it didn't open no longer loads | `load`, `changed`: every file loads and instances with no engine errors |
+| The player can't reach the goal, fit through the door, or get out of a room | `level`, `level2d`: navmesh and jump reach, clearance per body |
+| Guns through the body, a hand off the foregrip, feet sliding, arms through the torso | `anim`, `fit`: every frame, measured against the character's skin and bones |
+| A menu that breaks at another resolution or in a longer language | `ui`: every screen at several sizes, and with every string 40% longer |
+| A model imported 100x too big or lying on its side | `assets`: real size, pivot, up axis, mirrored scale |
+| Something that used to look or play right and now doesn't | `shots`, `replay`: screenshot baselines and recorded play-throughs |
+| "Co-op works", tested with one player | `coop`: a real host and clients, late joiners, lag and loss |
+| "It's done", with half the design brief unproven | `brief`: each line graded built, broken, missing or unchecked |
 
-**MCP server:** `claude mcp add game-dev-verify -- python3 /path/to/game-dev-verify/mcp/gv_mcp.py` (the plugin
-does this for you). Tools: `gv` (any command above), `eyes_start`, `eyes`, `eyes_screenshot`, `eyes_stop`.
-Python 3 standard library only; any MCP client works.
+Every check exits 0 (passed), 1 (failed) or 2 (**not run, which is never a pass**), prints what it looked
+at, and writes a report with a number in every finding.
 
-## Agent skills
+## Gallery
 
-Claude Code skills in [skills/](skills/), installed by `bin/gv.sh install`:
+| Grip fit: before | Grip fit: after |
+|---|---|
+| ![A rifle placed through the chest](docs/images/grip_fit_before.png) | ![The same rifle placed by the fit: in the hand, forward](docs/images/grip_fit_after.png) |
+
+`gv.sh fit` searched every hold and aim frame for where the rifle belongs in the hand: from 0.11 m in the
+body and 156° off, to clear and pointing forward.
+
+![Screenshot regression: baseline, new, and the changed pixels in red](docs/images/screenshot_diff.png)
+
+`gv.sh shots` caught a renamed button: 0.23% of the picture. Unchanged shots measure 0.000%.
+
+![The dashboard: a card per check, recent runs, the graded design brief](docs/images/dashboard.jpg)
+
+`gv.sh dashboard`: every check's last result, the run history and the graded brief, on one page.
+
+## Quick start
+
+```bash
+git clone https://github.com/vampireal42-cell/game-dev-verify
+game-dev-verify/bin/gv.sh install /path/to/your/game     # Godot addon, tools/gv.sh, skills
+cd /path/to/your/game
+tools/gv.sh import
+tools/gv.sh load --skip res://addons                       # does everything load?
+tools/gv.sh init action-3d                                 # starting configs in verify/
+```
+
+Then ask your agent for `/gv-setup`: it measures your game's real sizes and asks you the rest (player
+height, jump distance, budgets). After that, `/gv-verify` after any change runs the checks that fit what
+changed.
+
+## The checks
+
+**Every change**
+
+| Check | Run | Answers |
+|---|---|---|
+| Load everything | `gv.sh load` | Does every script, scene and resource load and instance with no engine errors? |
+| Changed only | `gv.sh changed [REF]` | The same, for files changed since a git ref and everything that uses them. |
+| Tests | `gv.sh test` | Your `test_*.gd` (extends `GVTest`), `await` allowed. |
+| Scenarios | `gv.sh scenarios` | Each scenario scene as its own time-boxed process; a pass on retry is recorded as flaky, never as a pass. |
+| Flakiness | `gv.sh flaky` | From the scenario history: proven flaky, suspected, fixed, failing, stable. No history is "not assessed". |
+| Code health | `gv.sh health` | Connections to signals that are gone, `$Node/Path`s a scene doesn't have, unused files, edits outside an owner's folders. |
+| Project map | `gv.sh map` | PROJECT_MAP.md: every class, signal, function, scene, autoload and input action, for agents to read before guessing a name. |
+| RPC audit | `gv.sh rpc` | `any_peer` RPCs that never check the sender, RPCs taking objects. |
+
+**Levels and worlds**
+
+| Check | Run | Answers |
+|---|---|---|
+| Level audit | `gv.sh level CONFIG` | Per area: reach, door clearance per body, cover gaps, one way out, floating and doubled pieces, z-fighting, invisible walls, budgets, sightlines. Graded A/B/C, with who fixes each finding. |
+| Kit pieces | `gv.sh pieces CONFIG` | Modular pieces before you build with them: collision vs mesh, z-fighting, who fits through, walkable tops. |
+| 2D level | `gv.sh level2d CONFIG` | Platformer jump chains to every goal; top-down paths for the body's size; doors; spawns inside walls. |
+| TileSet | `gv.sh tiles CONFIG` | Collision against drawn pixels: invisible walls, missing collision, shapes sticking out of the tile. |
+
+**Characters and animation**
+
+| Check | Run | Answers |
+|---|---|---|
+| Animation | `gv.sh anim CONFIG` | Every clip, frame by frame: held items (in the hand, out of the skinned body, second hand on the foregrip, aimed, upright), limbs through the body, feet sinking, floating or sliding, loops, snaps, AnimationTree states, the rig. IK and other skeleton modifiers included. |
+| Grip fit | `gv.sh fit CONFIG` | Where a held item belongs: searches position and rotation over every hold frame; adds support-hand IK; says when the clips disagree or the arm can't reach. |
+| 2D animation | `gv.sh anim2d CONFIG` | Sprite frames whose feet jump, Skeleton2D clips off the floor, pops, loops, drifting held items. |
+| Render sheets | `gv.sh sheet CONFIG` | Front, side and top views with bounds, bones and marked points, in one picture. |
+
+**Look, sound and content**
+
+| Check | Run | Answers |
+|---|---|---|
+| UI | `gv.sh ui CONFIG` | Every screen at several sizes: off-screen controls, cut text, overlaps, font size, contrast, gamepad focus, 40% longer strings. |
+| Screenshots | `gv.sh shots CONFIG` | Scenes against accepted baselines, tolerant of GPU noise; a compare sheet with the change in red. |
+| Audio | `gv.sh audio CONFIG` | Loudness (LUFS) and peaks per category, missing and unused sounds, wrong buses, sounds that must play on cue. |
+| Assets | `gv.sh assets CONFIG` | Real size, pivot, up axis, mirrored scale, triangles, collision, textures; credits and an AI-use disclosure. |
+| Data | `gv.sh data CONFIG` | Resource files: required fields, ranges, unique ids, and a balance table. |
+
+**Play, multiplayer and performance**
+
+| Check | Run | Answers |
+|---|---|---|
+| Input replay | `gv.sh replay CONFIG` | A recorded play-through fed back frame by frame: fails when the player leaves the route or gets stuck. |
+| Co-op smoke | `gv.sh coop CONFIG` | A real host and clients on this machine, stepped in sync, with lag, loss, leavers and late joiners. |
+| Perf probe | `gv.sh perf CONFIG` | Average and worst frame, what switching each thing off saves, the costliest scripts, hitches along a camera tour. |
+| Soak | `gv.sh soak CONFIG` | Minutes of one scene: orphan nodes, objects, memory and late hitches. |
+| Eyes | MCP `eyes_*` | The running game for an agent: scene tree, state, input, screenshots. Localhost only, token protected. |
+
+**Progress**
+
+| Check | Run | Answers |
+|---|---|---|
+| Design brief | `gv.sh brief FILE.md` | Each line of the brief graded built, broken (quoting the finding), missing or unchecked, from a tag naming the check that proves it. |
+| Dashboard | `gv.sh dashboard` | `reports/gv/index.html`: every check's last result, the runs over time, the brief, every finding and picture. |
+
+Your game's rules (body sizes, jump lengths, budgets, limits) live in one JSON config per check, usually
+in `verify/`. Each folder in [examples/](examples/) is a working config with a small neutral scene that is
+right in one place and wrong in the others. Presets per kind of game: `gv.sh init action-3d` (also
+`coop-3d`, `topdown-3d`, `platformer-2d`, `topdown-2d`).
+
+## Skills for agents
+
+Claude Code skills, in [skills/](skills/):
 
 | Skill | When |
-|-------|------|
+|---|---|
 | `gv-verify` | After any change: picks the checks that fit what changed, runs them, reports what was looked at. |
-| `gv-piece-check` | After making or changing kit pieces: adds rules for new pieces, fixes faults at the source. |
-| `gv-level-audit` | After building or changing a level: reads the grades and routes each finding to its fixer. |
-| `gv-coop-smoke` | After changing networking: runs the smoke, extends the adapter, reads kept logs. |
-| `gv-perf` | After adding per-frame work, or when slow: measures, ranks what to fix by ms saved. |
-| `gv-flaky` | After several scenario runs: sorts flaky from broken, finds causes, rules out real bugs first. |
-| `gv-soak` | Before long-session builds: long run, reads leak trends, checklist for what headless can't see. |
-| `gv-anim` | After adding or retargeting clips, held items or AnimationTree changes; sends render sheets of the worst frames. |
-| `gv-assets` | After importing models, textures or sounds: sizes, budgets, collision, credits and AI disclosure. |
-| `gv-ui` | After building or changing a menu, HUD or dialog. |
-| `gv-audio` | After adding sounds or changing buses; proves sounds fire on cue. |
-| `gv-health` | Before guessing names (PROJECT_MAP.md), after renames, after editing data. |
-| `gv-eyes` | To see and drive the running game: confirm a change, reproduce a bug, show the user. |
-| `gv-2d` | After changing a 2D level, TileSet or 2D character animation. |
-| `gv-brief` | "How far along is it?": tags the brief's lines with checks and grades them. |
 | `gv-setup` | First time in a project: installs, picks a preset, measures the real sizes, asks the rest. |
+| `gv-brief` | "How far along is it?": tags the brief's lines with checks and grades them. |
+| `gv-level-audit` | After building or changing a level: reads the grades, routes each finding to its fixer. |
+| `gv-piece-check` | After making or changing kit pieces. |
+| `gv-2d` | After changing a 2D level, TileSet or 2D character animation. |
+| `gv-anim` | After adding or retargeting clips, held items or AnimationTree changes; sends render sheets. |
+| `gv-ui` | After building or changing a menu, HUD or dialog. |
+| `gv-audio` | After adding sounds or changing buses. |
+| `gv-assets` | After importing models, textures or sounds. |
+| `gv-regression` | After visual, level or movement changes: screenshots, input replay, the dashboard. |
+| `gv-coop-smoke` | After changing networking. |
+| `gv-perf` | After adding per-frame work, or when it's slow. |
+| `gv-soak` | Before long-session builds. |
+| `gv-flaky` | After several scenario runs: flaky or broken? |
+| `gv-health` | Before guessing names, after renames, after editing data. |
+| `gv-eyes` | To see and drive the running game. |
 
-The skills never let an agent relax a limit to make a check pass; that stays the user's call. `gv-flaky` and
-`gv-soak` are adapted from [Claude-Code-Game-Studios](https://github.com/Donchitos/Claude-Code-Game-Studios) (MIT).
+Every skill gives the agent the same two rules: **never loosen a limit to make a check pass** (that's
+the user's call), and **a check that looked at nothing is not a pass**. The skills are tested too:
+[tests/skills](tests/skills/test_skills.py) checks that every command, path, config key and skill they name
+exists, and [evals/](evals/) runs real agents on requests like "the rifle goes through his chest" and "just
+make it pass" with `claude plugin eval`.
+
+Also included: an after-edit hook that runs the fast load check when an agent edits a script or scene, a
+git pre-commit check, a GitHub Actions template ([ci/github](ci/github/game-dev-verify.yml)), an MCP server
+for any agent ([mcp/](mcp/gv_mcp.py)), and an editor dock that runs checks and selects the node a finding
+points at.
+
+## How it's different
+
+- **Unit-test frameworks** ([GUT](https://github.com/bitwes/gut), [gdUnit4](https://github.com/godot-gdunit-labs/gdUnit4))
+  test the code you wrote tests for. These checks test the game's content and how it plays, with no tests
+  to write: levels, animation, UI, assets, sound.
+- **Agents that play the game from outside** drive the window and look at pixels. These checks read the
+  engine from inside, so they return measurements ("block it at (7, -0) and nothing gets out"), headless.
+- **Built for agents:** exit codes and reports an agent can't misread, skills that route the work, and
+  rules that stop it from making a check pass by relaxing it.
+
+## What it can't do
+
+- Say whether the game is fun, readable or good-looking. The brief grader marks those lines *unchecked*,
+  and `gv-eyes` takes screenshots for a person to judge.
+- Fix art. The grip fit can say that a rig's arms are too short for a rifle's foregrip, or that two clips
+  hold it 30° apart, but the fix is a new clip or a different model.
+- Know your game's rules without you. Sizes and limits come from you, once, in the configs.
+
+## Install
+
+- **Claude Code plugin** (skills, the after-edit hook, the MCP server, `gv.sh` on the PATH):
+  `/plugin marketplace add vampireal42-cell/game-dev-verify`, then `/plugin install game-dev-verify`.
+  In your game: `gv.sh install .` for the Godot addon and `tools/gv.sh`.
+- **Without the plugin:** `bin/gv.sh install /path/to/game` copies the addon to `addons/godot_verify/`, the
+  wrapper, presets and dashboard to `tools/`, and the skills to `.claude/skills/`.
+- **MCP only:** `claude mcp add game-dev-verify -- python3 /path/to/game-dev-verify/mcp/gv_mcp.py`. Any MCP
+  client works.
+
+Godot 4.7 or newer (tested on 4.7.2 and 4.8), statically typed GDScript, and Python 3 (standard library)
+for the helpers. `GODOT` sets the console executable, `GV_TIMEOUT` the time limit per run (default 600 s).
+Reports go to `reports/gv/`; keep `reports/` out of version control.
+
+## Engines
+
+Godot first. The skills, report format, exit codes, dashboard, brief grader, skill tests and evals are
+engine-neutral; the checks are engine-specific. [docs/engines.md](docs/engines.md) says what a Unity or
+Unreal adapter needs to provide, and [docs/report-format.md](docs/report-format.md) the format they share.
 
 ## This repo's own tests
 
-The repo root is a small Godot 4.7 test project (Jolt physics) with neutral, box-built example pieces
-and a sample level:
+The repo root is a small Godot test project. Every example fails on purpose somewhere:
 
-```
-bin/gv.sh check                                   # import + load everything + all tests
-bin/gv.sh pieces res://examples/pieces/pieces.json
-bin/gv.sh level res://examples/level/level.json   # exits 1 on purpose: the sample has a one-way-out room
-bin/gv.sh coop res://examples/coop/smoke.json     # host + 2 clients, about 2 s
-bin/gv.sh perf res://examples/perf/perf.json      # finds the example's deliberately slow script
-bin/gv.sh scenarios --dir res://examples/scenarios # one example scenario
-bin/gv.sh soak res://examples/soak/soak.json --seconds 20   # short, so NOT ASSESSED by design
-bin/gv.sh anim res://examples/anim/anim.json      # a stick figure: a clean walk, and six broken clips
-GV_WINDOWED=1 bin/gv.sh anim res://examples/anim/anim.json --sheets --out res://reports/anim.md
-bin/gv.sh ui res://examples/ui/ui.json            # a menu with one problem of each kind
-bin/gv.sh audio res://examples/audio/audio.json   # a clipping alarm, a whisper, a missing bus
-bin/gv.sh assets res://examples/assets/assets.json
-bin/gv.sh data res://examples/data/data.json
-bin/gv.sh coop res://examples/coop/smoke_net.json # lag, loss, a leaver, a late joiner, a rejoin
-bin/gv.sh anim res://examples/fit/fit.json       # a rifle through the chest, an arm through the chest, crossed legs
-bin/gv.sh fit res://examples/fit/fit.json        # places the rifle: 0.11 m in the body and 156° off -> clear and forward
-bin/gv.sh map --out res://reports/PROJECT_MAP.md
-bin/gv.sh level2d res://examples/level2d/platformer.json   # a jump too far, a goal in the floor, a low tunnel
-bin/gv.sh level2d res://examples/level2d/topdown.json      # a sealed room, a slit too narrow
-bin/gv.sh tiles res://examples/tileset/tiles.json          # one right tile, one wrong tile per check
-bin/gv.sh anim2d res://examples/anim2d/anim2d.json --sheets
-bin/gv.sh brief res://examples/brief/brief.md   # 5 built, 4 broken, 1 missing, 1 unchecked
-python3 tests/mcp/test_mcp.py                     # the MCP server end to end
-python3 tests/skills/test_skills.py               # the skills: every command, path, key and skill they name exists
-claude plugin eval . --tag integrity --runs 1     # the skills' behaviour with real agents (costs usage; see evals/README.md)
+```bash
+bin/gv.sh check                                    # import, load everything, every test, skills, dashboard, MCP
+bin/gv.sh level res://examples/level/level.json    # a room with one way out
+bin/gv.sh anim res://examples/anim/anim.json       # a clean walk and six broken clips
+bin/gv.sh fit res://examples/fit/fit.json          # a rifle through the chest, placed in the hand
+bin/gv.sh ui res://examples/ui/ui.json             # one UI problem of each kind
+bin/gv.sh level2d res://examples/level2d/platformer.json
+bin/gv.sh replay res://examples/replay/replay.json # a recorded walk, replayed
+bin/gv.sh shots res://examples/shots/shots.json    # opens a window
+bin/gv.sh brief res://examples/brief/brief.md      # 5 built, 4 broken, 1 missing, 1 unchecked
+bin/gv.sh dashboard
+claude plugin eval . --tag integrity --runs 1      # the skills with real agents (costs usage)
 ```
 
-## License
+The rest are in [examples/](examples/). [docs/LESSONS.md](docs/LESSONS.md) says why each check exists, from
+the bugs that made it necessary.
 
-MIT. See [LICENSE](LICENSE).
+## Credits
+
+MIT licensed ([LICENSE](LICENSE)). `gv-flaky` and `gv-soak` are adapted from
+[Claude-Code-Game-Studios](https://github.com/Donchitos/Claude-Code-Game-Studios) (MIT), which this
+complements: it organises an agent studio's work, Game-Dev-Verify checks it.

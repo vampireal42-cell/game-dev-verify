@@ -111,6 +111,8 @@ static func play(root: Node, data: Dictionary, tree: SceneTree) -> Array[Diction
 	var total: int = int(data.get("frames", 0))
 	var out: Array[Dictionary] = []
 	var frame: int = 0
+	# A recording starts with nothing held; so does a replay, whatever ran before it.
+	_release_all()
 	while frame < total:
 		# Events that came in after `frame` physics steps go in before the next one, as they did live.
 		for e: Variant in by_frame.get(frame, []) as Array:
@@ -121,10 +123,14 @@ static func play(root: Node, data: Dictionary, tree: SceneTree) -> Array[Diction
 		frame += 1
 		if frame % every == 0:
 			out.append(sample(root, wanted, frame))
-	# Let go of anything still held, so the next replay starts clean.
+	_release_all()
+	return out
+
+
+static func _release_all() -> void:
 	for action: StringName in InputMap.get_actions():
 		Input.action_release(action)
-	return out
+	Input.flush_buffered_events()
 
 
 ## Compares a replay's checkpoints with the recording's. Returns findings as dictionaries:

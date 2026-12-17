@@ -279,3 +279,11 @@ human or skill job.
 - `gv.sh brief FILE.md`: grades a design brief's tagged lines built / broken / missing / unchecked from the checks; skill `gv-brief`.
 - `tests/skills/test_skills.py` (in `gv.sh check`): the skills' text against the repo. It found 7 skills with no "don't loosen limits" rule on its first run.
 - `evals/`: 5 behaviour cases (routing, integrity) for `claude plugin eval`; not run in CI (they cost usage).
+
+## Public release (Game-Dev-Verify)
+
+Decided 2026-12-16: renamed to Game-Dev-Verify; Godot first with an engine-neutral core
+([engines.md](engines.md), [report-format.md](report-format.md)); for developers using AI agents.
+Done before launch: input replay (`replay`), screenshot regression (`shots`), the dashboard
+(`dashboard`, `core/dashboard.py`, run history), skill `gv-regression`, README in the style of
+Claude-Code-Game-Studios. Next: Unity and Unreal adapters, one check at a time.

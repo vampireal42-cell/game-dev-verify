@@ -77,6 +77,9 @@ if [ "${1:-}" = "install" ]; then
 		cp "$src/bin/gv.sh" "$target/tools/gv.sh"
 		echo "copied tools/gv.sh"
 	fi
+	rm -rf "$target/tools/core"
+	cp -r "$src/core" "$target/tools/core"
+	echo "copied tools/core (dashboard)"
 	rm -rf "$target/tools/presets"
 	cp -r "$src/presets" "$target/tools/presets"
 	echo "copied tools/presets (for gv.sh init)"
@@ -187,7 +190,7 @@ ARGS_TEXT="$*"
 # Every check run goes on one line of reports/gv/history.jsonl, for the dashboard's recent-runs strip.
 record_history() {
 	local rc=$1
-	case "$command" in ""|dashboard|help|-h|--help) return ;; esac
+	case "$command" in ""|dashboard|import|help|-h|--help) return ;; esac
 	mkdir -p "$PROJECT/reports/gv" 2>/dev/null || return
 	local args_json
 	args_json="$(printf '%s' "$ARGS_TEXT" | sed 's/\\/\\\\/g; s/"/\\"/g')"

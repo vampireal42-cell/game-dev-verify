@@ -1,8 +1,18 @@
 {
   "name": "game-dev-verify",
-  "version": "0.3.0",
-  "description": "Checks, not hands, for AI-assisted Godot 4 development: load and test gates, kit pieces, level audits, animation, UI, audio, assets, netcode, perf, soak, flakiness, a project map, eyes on the running game (MCP), and skills that run them and say what they mean.",
-  "author": {"name": "game-dev-verify"},
+  "version": "0.4.0",
+  "description": "AI agents can write your game; they can't see it. 28 checks that look inside the running engine (levels, animation and held items, UI, screenshots, input replay, audio, assets, co-op, perf, a graded design brief, a dashboard) and 17 skills that run them and never relax a limit to pass. Godot 4 first.",
+  "author": {
+    "name": "Game-Dev-Verify"
+  },
   "license": "MIT",
-  "keywords": ["godot", "gamedev", "testing", "verification", "mcp"]
+  "keywords": [
+    "gamedev",
+    "godot",
+    "testing",
+    "verification",
+    "ai-agents",
+    "mcp",
+    "qa"
+  ]
 }

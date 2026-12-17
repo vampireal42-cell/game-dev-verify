@@ -27,6 +27,7 @@ Checks pick themselves by what changed. Running everything after every small edi
    | anything a player sees or does, when the numbers aren't enough | `/gv-eyes`: run it and look |
    | spawning or loading over time, before a long-session build | `/gv-soak` |
    | the design brief or feature list, or "how far along is it?" | `/gv-brief` |
+   | looks (UI, lighting, materials), movement or a level the player walks through; "it used to work" | `/gv-regression` (screenshots, input replay) |
    | end of a work phase, or before handing a build to players | `tools/gv.sh check`, `tools/gv.sh scenarios`, then every check above that applies; `/gv-flaky` if anything passed only on a retry |
 4. If a check needs an import first (new files, "class not found" errors), run `tools/gv.sh import` once and retry.
 5. Report a table: each check run, its verdict, and what it looked at. Name every check skipped and why.
