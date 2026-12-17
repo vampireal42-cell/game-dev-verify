@@ -218,6 +218,25 @@ record_history() {
 		>> "$PROJECT/reports/gv/history.jsonl" 2>/dev/null
 }
 trap 'record_history $?' EXIT
+# After a check: known findings (--accept-known, --new) and the trend line, by core/postrun.py from the
+# report the check names in reports/gv/.last. Without Python the check's own exit code stands.
+CORE="$HERE/core"
+[ -d "$CORE" ] || CORE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/core"
+PY="$(command -v python3 || command -v python || true)"
+rm -f "$PROJECT/reports/gv/.last" 2>/dev/null
+postrun() {
+	local rc=$1; shift
+	case "$command" in test|check|changed|load|scenarios|flaky) rm -f "$PROJECT/reports/gv/.last"; return "$rc" ;; esac
+	if [ -f "$PROJECT/reports/gv/.last" ]; then
+		if [ -n "$PY" ] && [ -f "$CORE/postrun.py" ]; then
+			"$PY" -I "$CORE/postrun.py" "$PROJECT" "$rc" "$@"; return $?
+		fi
+		case " $* " in *" --new "*|*" --accept-known "*) echo "--new and --accept-known need Python 3 (core/postrun.py)" >&2 ;; esac
+		rm -f "$PROJECT/reports/gv/.last"
+	fi
+	return "$rc"
+}
+dispatch() {
 case "$command" in
 	import) do_import ;;
 	load) godot "$ADDON/load_check/load_all.tscn" -- "$@" ;;
@@ -351,11 +370,12 @@ PY2
 		godot "$ADDON/load_check/load_all.tscn" -- "$@" || exit 1
 		echo "== Tests =="
 		godot "$ADDON/load_check/run_tests.tscn" || exit 1
-		if [ -f "$PROJECT/tests/core/test_dashboard.py" ]; then
-			echo "== Dashboard =="
-			python3 -I "$PROJECT/tests/core/test_dashboard.py" 2>&1 | tail -3
+		for t in "$PROJECT"/tests/core/test_*.py; do
+			[ -f "$t" ] || continue
+			echo "== Core: $(basename "$t" .py) =="
+			python3 -I "$t" 2>&1 | tail -3
 			[ "${PIPESTATUS[0]}" -eq 0 ] || exit 1
-		fi
+		done
 		if [ -f "$PROJECT/tests/skills/test_skills.py" ]; then
 			echo "== Skills =="
 			python3 -I "$PROJECT/tests/skills/test_skills.py" 2>&1 | tail -3
@@ -372,3 +392,8 @@ PY2
 		exit 2
 		;;
 esac
+}
+dispatch "$@"
+postrun $? $ARGS_TEXT
+exit $?
+

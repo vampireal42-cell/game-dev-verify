@@ -3,8 +3,8 @@ extends Node
 ## Base for a command-line tool scene: reads --config, runs the check, prints findings and a "Looked at"
 ## line, writes --out (markdown) and a .json beside it, and quits 0 (pass), 1 (fail) or 2 (could not run
 ## or nothing checked). A subclass overrides tool_name() and run_tool(); "fail_on": "warn" in the config
-## makes warnings fail too. Every tool takes --accept-known (save today's findings as known, in
-## verify/known/) and --new (known findings become notes: only new problems fail).
+## makes warnings fail too. --accept-known and --new (known findings) are done after the run by the
+## wrapper's core/postrun.py, from the report this writes.
 
 var args: PackedStringArray = []
 var config: Dictionary = {}
@@ -64,12 +64,6 @@ func finish(result: Dictionary) -> int:
 	var findings: Array[GVFinding] = []
 	for item: Variant in result.get("findings", []) as Array:
 		findings.append(item as GVFinding)
-	# --accept-known: what's found now is accepted for now. --new: only findings not accepted fail.
-	if args.has("--accept-known"):
-		print("%d finding(s) saved as known in %s" % [GVReport.save_known(tool_name(), findings), GVReport.known_path(tool_name())])
-	if args.has("--new"):
-		var known: int = GVReport.apply_known(tool_name(), findings)
-		print("%d known finding(s) shown as notes; only new ones count (%s)" % [known, GVReport.known_path(tool_name())])
 	var lines: PackedStringArray = result.get("lines", PackedStringArray()) as PackedStringArray
 	for line: String in lines:
 		print(line)
@@ -89,8 +83,10 @@ func finish(result: Dictionary) -> int:
 	var data: Dictionary = (result.get("data", {}) as Dictionary).duplicate()
 	data["findings"] = GVReport.findings_to_array(findings)
 	data["count"] = count
+	data["fail_on"] = str(config.get("fail_on", "fail"))
 	GVReport.write_json(out.get_basename() + ".json", data)
-	GVReport.record_trend(out.get_file().get_basename(), count, findings)
+	# The wrapper's post-run step (core/postrun.py) reads this: known findings, the trend line.
+	GVReport.mark_last(out.get_basename() + ".json")
 	print("%s: -> %s" % [tool_name(), ProjectSettings.globalize_path(out)])
 	if count == 0:
 		print("%s NOT RUN: nothing checked" % tool_name().to_upper())

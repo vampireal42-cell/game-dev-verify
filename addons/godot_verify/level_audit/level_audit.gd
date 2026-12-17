@@ -44,7 +44,6 @@ func _run() -> void:
 		print("%d known finding(s) shown as notes; only new ones count" % GVReport.apply_known("level_audit", every))
 		for result: Dictionary in results:
 			result["grade"] = GVReport.grade(result["findings"] as Array[GVFinding], config.get("grading", {}) as Dictionary)
-	GVReport.record_trend("level_audit", results.size(), every)
 	var fail_grade: String = str(config.get("fail_grade", "C"))
 	var failed: bool = false
 	var rows: Array[Dictionary] = []
@@ -62,7 +61,9 @@ func _run() -> void:
 				print("      %s %s (%s): %s" % [f.level, f.check, f.fixer, f.text])
 	var out: String = GVConfig.arg(args, "--out", GVReport.default_out("level_audit"))
 	GVReport.write_text(out, markdown(scene_path, results))
-	GVReport.write_json(out.get_basename() + ".json", {"scene": scene_path, "areas": rows})
+	# known_handled: --new regraded the areas here; core/postrun.py only adds the trend line.
+	GVReport.write_json(out.get_basename() + ".json", {"scene": scene_path, "areas": rows, "count": rows.size(), "known_handled": true})
+	GVReport.mark_last(out.get_basename() + ".json")
 	print("level audit: %d areas in %.1f s -> %s" % [results.size(), (Time.get_ticks_msec() - started) / 1000.0, ProjectSettings.globalize_path(out)])
 	print("LEVEL AUDIT FAILED (an area graded %s or worse)" % fail_grade if failed else "LEVEL AUDIT PASSED")
 	get_tree().quit(1 if failed else 0)

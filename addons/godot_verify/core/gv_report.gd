@@ -27,21 +27,17 @@ static func hide_from_import() -> void:
 			f.close()
 
 
-## Appends one line per run to reports/gv/trend.jsonl, for the dashboard's trend lines:
-## {"time", "report", "count", "fails", "warns"}.
-static func record_trend(report: String, looked_at: int, findings: Array[GVFinding]) -> void:
-	var path: String = DIR + "/trend.jsonl"
+## Tells the wrapper which report this run wrote (reports/gv/.last), for core/postrun.py.
+static func mark_last(json_path: String) -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
-	var f := FileAccess.open(path, FileAccess.READ_WRITE) if FileAccess.file_exists(path) else FileAccess.open(path, FileAccess.WRITE)
-	if f == null:
-		return
-	f.seek_end()
-	f.store_line(JSON.stringify({"time": Time.get_datetime_string_from_system(true), "report": report, "count": looked_at,
-		"fails": count(findings, GVFinding.FAIL), "warns": count(findings, GVFinding.WARN)}))
-	f.close()
+	var f := FileAccess.open(DIR + "/.last", FileAccess.WRITE)
+	if f != null:
+		f.store_string(ProjectSettings.globalize_path(json_path))
 
 
 ## Known findings (accepted for now, so only new ones fail): verify/known/TOOL.json, a list of keys.
+## Most checks get this from core/findings.py after the run; the level audit uses these because its grades
+## depend on it. Both make the same keys (tests/test_known.gd and tests/core/test_findings.py).
 ## A key is the check, the node and the text with its numbers taken out, so "0.2 m" becoming
 ## "0.3 m" is still the same known problem; a new place or a new kind of problem is new.
 static func known_key(f: GVFinding) -> String:

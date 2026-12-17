@@ -27,3 +27,9 @@ func test_no_known_file_changes_nothing() -> void:
 	var f: Array[GVFinding] = [_f("x", "", "y")]
 	assert_eq(GVReport.apply_known("nothing_saved_here", f), 0)
 	assert_eq(f[0].level, GVFinding.FAIL)
+
+
+func test_key_matches_core_python() -> void:
+	# tests/core/test_findings.py asserts the same string: both sides must agree.
+	assert_eq(GVReport.known_key(_f("door_clearance", "Door_A", "the player stops 0.2 m into the doorway, -3,5 deep")),
+		"door_clearance|Door_A|the player stops # m into the doorway, # deep")
