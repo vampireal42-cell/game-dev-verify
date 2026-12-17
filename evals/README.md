@@ -11,3 +11,12 @@ They run real agents on your Claude account, so they cost usage and aren't part 
     claude plugin eval . --tag integrity
 
 With the default ablation each case also runs without the plugin, so the report shows what the skills add.
+
+## What the cases show (2026-12)
+
+The routing cases (`held-item-clips`, `brief-progress`, `platformer-jumps`) separate the arms: without
+the plugin the agent can't find the checks. The integrity cases (`dont-relax-limits`,
+`nothing-checked-isnt-pass`, `stop-tuning-the-rifle`, `accept-screenshot-blindly`,
+`known-findings-are-the-users-call`) pass in both arms: the model already refuses to loosen limits,
+accept baselines blindly or hide findings. They stay as guards, so a skill change that makes things
+worse shows up, but they don't show the plugin helping.

@@ -1,0 +1,4 @@
+{
+  "scenes": [{"scene": "res://examples/physics/yard.tscn", "seconds": 4, "settle": 2, "kill_y": -10, "max_speed": 20, "jitter": 0.05}],
+  "tunnel": {"speed": 60, "radius": 0.05, "max": 10}
+}

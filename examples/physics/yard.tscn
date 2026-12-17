@@ -1,0 +1,60 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://examples/physics/shaker.gd" id="1_shaker"]
+
+[sub_resource type="BoxShape3D" id="floor_shape"]
+size = Vector3(20, 0.5, 20)
+
+[sub_resource type="BoxShape3D" id="crate_shape"]
+size = Vector3(0.5, 0.5, 0.5)
+
+[sub_resource type="BoxShape3D" id="thin_wall"]
+size = Vector3(4, 2, 0.02)
+
+[sub_resource type="BoxShape3D" id="thick_wall"]
+size = Vector3(4, 2, 2)
+
+[node name="Yard" type="Node3D"]
+
+[node name="Floor" type="StaticBody3D" parent="."]
+position = Vector3(0, -0.25, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Floor"]
+shape = SubResource("floor_shape")
+
+[node name="ThinFence" type="StaticBody3D" parent="."]
+position = Vector3(0, 1, -6)
+
+[node name="Shape" type="CollisionShape3D" parent="ThinFence"]
+shape = SubResource("thin_wall")
+
+[node name="StoneWall" type="StaticBody3D" parent="."]
+position = Vector3(0, 1, 6)
+
+[node name="Shape" type="CollisionShape3D" parent="StoneWall"]
+shape = SubResource("thick_wall")
+
+[node name="RestingCrate" type="RigidBody3D" parent="."]
+position = Vector3(-3, 0.3, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="RestingCrate"]
+shape = SubResource("crate_shape")
+
+[node name="SunkCrate" type="RigidBody3D" parent="."]
+position = Vector3(3, -0.2, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="SunkCrate"]
+shape = SubResource("crate_shape")
+
+[node name="LostCrate" type="RigidBody3D" parent="."]
+position = Vector3(15, 2, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="LostCrate"]
+shape = SubResource("crate_shape")
+
+[node name="ShakyCrate" type="RigidBody3D" parent="."]
+position = Vector3(0, 0.3, 2)
+script = ExtResource("1_shaker")
+
+[node name="Shape" type="CollisionShape3D" parent="ShakyCrate"]
+shape = SubResource("crate_shape")

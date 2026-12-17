@@ -1,0 +1,12 @@
+{
+  "saves": [{
+    "name": "midgame",
+    "scene": "res://examples/save/game.tscn",
+    "frames": 3,
+    "save": {"node": ".", "method": "save_game"},
+    "load": {"node": ".", "method": "load_game"},
+    "change": {"Player": {"health": 37, "gold": 250, "position": [4, 0, -2]}, "ChestB": {"opened": true}},
+    "track": {"Player": ["health", "gold", "position"]},
+    "group": "persist"
+  }]
+}
