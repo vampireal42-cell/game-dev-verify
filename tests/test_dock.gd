@@ -31,6 +31,34 @@ func test_ui_findings_carry_nodes() -> void:
 
 
 func test_every_dock_check_exists() -> void:
+	var gv_text: String = FileAccess.get_file_as_string("res://bin/gv.py")
 	for key: String in GVDock.CHECKS:
-		var scene: String = GVDock.ADDON + str((GVDock.CHECKS[key] as Array)[0])
-		assert_true(ResourceLoader.exists(scene), "%s -> %s" % [key, scene])
+		assert_true(gv_text.contains("\"%s\"" % key), "gv.py runs %s" % key)
+		var scene: String = str((GVDock.CHECKS[key] as Array)[0])
+		if not scene.is_empty():
+			assert_true(ResourceLoader.exists(GVDock.ADDON + scene), "%s -> %s" % [key, scene])
+
+
+func test_gv_args_and_finding_gv() -> void:
+	assert_eq(GVDock.gv_args("level", " res://verify/level.json ", true), PackedStringArray(["level", "res://verify/level.json", "--new"]))
+	assert_eq(GVDock.gv_args("load", "res://ignored.json", false), PackedStringArray(["load"]), "load takes no config")
+	assert_eq(GVDock.gv_args("input", "", false), PackedStringArray(["input"]), "an optional config can be empty")
+	var gv: PackedStringArray = GVDock.find_gv()
+	assert_eq(gv.size(), 2, "this repository has bin/gv.py and Python")
+	assert_true(gv[1].ends_with("gv.py"))
+
+
+func test_runs_a_check_through_gv() -> void:
+	var dock := GVDock.new()
+	stage.add_child(dock)
+	dock._check.select(GVDock.CHECKS.keys().find("tiles"))
+	dock._config.text = "res://examples/tileset/tiles.json"
+	dock.run_selected()
+	var waited: float = 0.0
+	while not dock._pipe.is_empty() and waited < 60.0:
+		await stage.get_tree().create_timer(0.25).timeout
+		waited += 0.25
+	assert_true(dock._pipe.is_empty(), "the run finished")
+	assert_true(dock._status.text.begins_with("failed (exit 1)"), dock._status.text)
+	assert_true(dock.findings.size() >= 4, "the report's findings are listed: %d" % dock.findings.size())
+	dock.queue_free()

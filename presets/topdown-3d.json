@@ -290,6 +290,91 @@
         "res://tests/**"
       ],
       "_todo": "Add owners (folder globs per lane/person) if the project splits work that way."
+    },
+    "physics": {
+      "scenes": [
+        {
+          "scene": "res://REPLACE/level.tscn",
+          "seconds": 4,
+          "settle": 2,
+          "kill_y": -50,
+          "max_speed": 60,
+          "ignore": [
+            "Player"
+          ]
+        }
+      ],
+      "_todo": "List levels with physics props. Ask the owner for the fastest legit speed (max_speed) and the lowest y anything should reach (kill_y). Bodies driven by code or input go in ignore. tunnel.speed: the fastest thing that must not pass through walls (bullets, thrown props), in m/s.",
+      "tunnel": {
+        "speed": 40,
+        "radius": 0.05,
+        "max": 20
+      }
+    },
+    "save": {
+      "saves": [
+        {
+          "name": "midgame",
+          "scene": "res://REPLACE/main.tscn",
+          "frames": 10,
+          "save": {
+            "node": "/root/REPLACE_SaveSystem",
+            "method": "save_game",
+            "args": []
+          },
+          "load": {
+            "node": "/root/REPLACE_SaveSystem",
+            "method": "load_game",
+            "args": []
+          },
+          "change": {
+            "REPLACE/Player": {
+              "position": [
+                4,
+                0,
+                -2
+              ]
+            }
+          },
+          "track": {
+            "REPLACE/Player": [
+              "position"
+            ]
+          },
+          "group": "persist"
+        }
+      ],
+      "_todo": "Read the game's save code: which node and methods save and load, and what they store. Put a value of each saved kind in change (not the defaults) and track it; nodes that persist go in the group."
+    },
+    "input": {
+      "gamepad": true,
+      "keyboard": true,
+      "remap": true,
+      "contexts": [],
+      "ignore": [
+        "debug_*"
+      ],
+      "_todo": "Ask the owner whether gamepads are supported and whether players can rebind keys. Actions only live in some screens (menus vs gameplay) go in separate contexts."
+    },
+    "export": {
+      "_todo": "Defaults read export_presets.cfg and the main scene; nothing to fill in unless data lives outside res:// scans (add scan) or only some presets matter (add only)."
+    },
+    "a11y": {
+      "colors": [
+        {
+          "name": "REPLACE (e.g. teams)",
+          "colors": [
+            "#REPLACE",
+            "#REPLACE"
+          ],
+          "min_delta": 15
+        }
+      ],
+      "images": [
+        "res://verify/baselines/*.png"
+      ],
+      "subtitles": [],
+      "_todo": "Find colours that carry meaning (teams, rarity, good/bad, map markers) and list each group. Add subtitle files (srt, json, csv) if the game has voice lines. images: the screenshot baselines, for colour-blind views."
     }
   }
 }

@@ -14,7 +14,10 @@ description: Install game-dev-verify into a Godot 4 project and set up its check
    - read the rig for bone names and the rest pose for the feet's sole heights; list held items and their grip markers;
    - list the UI screens, the sound folders and buses, and the asset folders;
    - `tools/gv.sh map` writes PROJECT_MAP.md: use its names, don't guess.
-   Then ask the user, in one multiple-choice batch, only what can't be measured: smallest supported screen size, minimum text size, loudness targets, triangle and bandwidth budgets, which areas should feel open or tight. Propose numbers; the user decides.
+   - `save.json`: read the game's save code for the node and the save/load methods; put a non-default value of each saved kind in `change` and `track` it (a round trip from a fresh state proves nothing);
+   - `input.json` and `export.json` mostly work as written; `physics.json` needs the levels with physics props and the fastest legitimate speed;
+   - `a11y.json`: colours that carry meaning (teams, rarity, good/bad, map markers) and any subtitle files.
+   Then ask the user, in one multiple-choice batch, only what can't be measured: smallest supported screen size, minimum text size, loudness targets, gamepad support and key rebinding, triangle and bandwidth budgets, which areas should feel open or tight. Propose numbers; the user decides.
 5. Run each check once (`gv-verify` says which skill explains each) and show the results, so the user can tell if a limit is wrong before relying on it. The first numbers are findings, not baselines.
 6. Automatic checks (ask first, each is optional): the plugin's after-edit hook runs the fast changed-only check after an agent edits a script or scene (`GV_HOOK=off` or a `.gv-no-hook` file turns it off); `tools/gv.sh install-hook` adds a git pre-commit check; `ci/github/game-dev-verify.yml` in the game-dev-verify repo is a GitHub Actions template for push and pull requests. Deep audits (level, perf, soak, co-op) stay on demand: they load the machine.
 7. Note in the project's CLAUDE.md (or tell the user to) that `/gv-verify` runs after changes and PROJECT_MAP.md is read before guessing names.
