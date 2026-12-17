@@ -29,6 +29,7 @@
 #   fit CONFIG             where each held item should sit in the hand (anim config); --write, --sheets
 #   physics CONFIG         bodies falling out of the world, exploding, jittering; thin walls fast things pass
 #   save CONFIG            save, reload, compare: values and nodes the game's save loses
+#   input [CONFIG]         actions the code asks for but don't exist, unbound, shared keys, no gamepad, no rebinding
 #   measure                find player bodies, rigs, levels, screens and settings, for setup
 #   again [COMMAND]        run the last check (or COMMAND's last run) again, as it ran: fix, then again
 #   demo                   (this repository) run every example check, one line each, then the dashboard
@@ -271,6 +272,7 @@ case "$command" in
 	fit) need_config fit "$@"; config="$1"; shift; godot "$ADDON/anim/grip_fit.tscn" -- --config "$config" "$@" ;;
 	physics) need_config physics "$@"; config="$1"; shift; godot "$ADDON/physics/physics_check.tscn" -- --config "$config" "$@" ;;
 	save) need_config save "$@"; config="$1"; shift; godot "$ADDON/saveload/save_check.tscn" -- --config "$config" "$@" ;;
+	input) godot "$ADDON/input/input_check.tscn" -- ${1:+--config "$1"} "${@:2}" ;;
 	measure) godot "$ADDON/measure/measure.tscn" -- "$@" ;;
 	again)
 		# Re-run a check exactly as it last ran (from reports/gv/history.jsonl), plus any extra args:

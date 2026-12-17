@@ -1,0 +1,5 @@
+{
+  "input_from": "res://examples/input/input_map.godot",
+  "scan": ["res://examples/input"],
+  "skip": []
+}
