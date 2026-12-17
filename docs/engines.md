@@ -73,7 +73,10 @@ and enables it with its two engine plugins.
 |---|---|
 | `load` | Every asset under `/Game` loaded, every Blueprint compiled, every map opened. The log's errors and warnings are sorted by the asset being loaded (a marker is logged before each); the asset registry's dependencies catch references Unreal drops quietly (a material instance whose parent is gone). `load_missing_reference`, `load_missing_class`, `load_blueprint_error`, `load_empty_mesh`, `load_broken_asset`, `load_error` |
 | `test` | Automation tests (`-ExecCmds "Automation RunTests Project."`), read from the exported `index.json`: `test_failed`, `test_skipped`. `Project.Maps.PIE` comes with the engine and plays each map |
-| next | `level` (NavigationSystem), `physics`, `anim`, `shots`, the play checks; the same configs as Godot and Unity where they fit |
+| `input` | Enhanced Input: Input Actions and mapping contexts (unmapped, deleted, shared keys, no gamepad, no keyboard), the player input class, player-mappable keys |
+| `assets` | Static meshes and textures against rules per type (the Godot and Unity config, in metres with height up), credits through the shared `core/credits.py` |
+| `level` | Runs in the editor rather than a commandlet (`-ExecCmds "py ..."`, stopped by `-TestExit` when the check logs `GV\|done`): navigation builds over editor ticks, set to the config's agent and a cell a quarter of its radius in memory; reach, door clearance, stuck markers (capsule overlaps), budgets |
+| next | `audio`, `physics`, `anim`, `shots`, the play checks |
 
 `unreal/Example` is Blueprint-only, built by editor Python, with three assets deleted on purpose. A
 planted failing test would need a C++ module (and a compiler for everyone running the demo), so the

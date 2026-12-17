@@ -1,0 +1,13 @@
+{
+  "scene": "/Game/Maps/L_Level",
+  "agent": {"radius": 0.3, "height": 1.8, "climb": 0.25, "slope": 45},
+  "bodies": {"small": [0.3, 1.0], "medium": [0.5, 1.6], "large": [0.75, 1.95]},
+  "must_fit": ["small", "medium"],
+  "markers": {"spawn": "Spawn_", "door": "Door_", "goal": "Goal_"},
+  "checks": {
+    "reach": {"from": "spawn", "to": ["goal"]},
+    "door_clearance": {"markers": "door", "depth": 1.0},
+    "stuck": {"markers": ["spawn", "goal"]},
+    "budget": {"lights": 6, "shadow_lights": 2}
+  }
+}

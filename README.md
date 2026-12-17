@@ -292,12 +292,15 @@ plugin, so there is nothing to compile:
 game-dev-verify/bin/gv-unreal.sh install /path/to/unreal/project  # plugin, tools/gv-unreal.sh, gvx-* skills
 cd /path/to/unreal/project                                        # close the Unreal editor on it first
 tools/gv-unreal.sh load       # every asset, Blueprint and map: deleted references, missing parents, empty meshes
+tools/gv-unreal.sh input      # Enhanced Input: unmapped actions, shared keys, no gamepad, no rebinding
+tools/gv-unreal.sh assets verify/assets.json    # mesh scale (made in metres?), pivots, textures, pixel art, credits
+tools/gv-unreal.sh level verify/level.json      # navigation reach to every goal, doors each body fits through
 tools/gv-unreal.sh test       # the project's automation tests (Project.Maps.PIE plays each map)
 ```
 
 | Skill | When |
 |---|---|
-| `gvx-verify` | After any change to an Unreal project: load everything, run the automation tests. |
+| `gvx-verify` | After any change to an Unreal project: load everything, input, assets, level reach and doors, the automation tests. |
 
 Each run starts the editor headless (about 15 to 60 s). [unreal/Example](unreal/Example) is a small
 Blueprint-only project with assets deleted on purpose. Tested on Unreal 5.9.

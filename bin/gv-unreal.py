@@ -3,6 +3,12 @@
 usage: gv-unreal [--project DIR] COMMAND [args]
   load [--skip /Game/A,..]  load every asset under /Game, compile every Blueprint, open every map: missing
                          references, deleted parent classes, Blueprint compile errors, errors logged while loading
+  input [CONFIG]         Enhanced Input: actions no context maps, deleted actions, shared keys, no gamepad, the
+                         player input class, no rebinding
+  assets CONFIG          static meshes (size, made in metres, lying down, pivot, triangles, materials, collision),
+                         textures (size, power of two, mipmaps, pixel art loaded blurred) and a credits row for each
+  level CONFIG           navigation built for the config's agent: goals it can't reach, doors a body doesn't fit
+                         through, markers inside geometry, budgets (runs the editor, not a commandlet)
   test [--filter NAME]   the project's automation tests (default filter: Project.)
   install PROJECT_DIR    copy the GameDevVerify plugin, tools/gv-unreal.* and the gvx-* skills into a project
   demo                   every check on unreal/Example (it hides bugs on purpose), one line each
@@ -22,7 +28,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gv  # noqa: E402  (bin/gv.py: history, post-run, dashboard, stopping a process tree; it adds core/ to the path)
 
-COMMANDS = {"load", "test"}
+COMMANDS = {"load", "test", "input", "assets", "level", "audio"}
+# Checks that need the editor running (navigation builds over ticks, physics): started with -ExecCmds "py ..."
+# instead of as a commandlet, and stopped when they log GV|done.
+EDITOR_CHECKS = {"level"}
+
+
+def core_dir():
+    """core/ in a checkout, tools/core in a project it was installed into."""
+    for d in (os.path.join(os.path.dirname(HERE), "core"), os.path.join(HERE, "core")):
+        if os.path.isfile(os.path.join(d, "report.py")):
+            return d
+    return ""
 STAMP = re.compile(r"^\[[^\]]*\]\[[^\]]*\]")
 LAUNCHER = os.path.join(os.environ.get("PROGRAMDATA", "C:/ProgramData"), "Epic", "UnrealEngineLauncher", "LauncherInstalled.dat")
 
@@ -104,7 +121,8 @@ def run_unreal(unreal, project, extra, timeout, log):
         os.remove(log)
     cmd = [unreal, uproject(project)] + extra + ["-unattended", "-nop4", "-nosplash", "-NullRHI", "-nosound", "-NoLiveCoding", "-abslog=" + log]
     kw = {"creationflags": 0x00000200} if os.name == "nt" else {"start_new_session": True}
-    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kw)
+    env = dict(os.environ, GV_CORE=core_dir(), GV_PROJECT=project)
+    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env, **kw)
     state = {"pos": 0, "text": ""}
 
     def drain():
@@ -118,7 +136,7 @@ def run_unreal(unreal, project, extra, timeout, log):
         state["text"] += chunk
         for line in chunk.splitlines():
             m = re.search(r"GV\| (.*)", line)
-            if m:
+            if m and "LogInit: Display:" not in line:  # the exit summary repeats every error
                 print(m.group(1), flush=True)
 
     started = time.time()
@@ -247,6 +265,35 @@ def cmd_load(unreal, project, args, timeout):
                                         len(assets), kinds.get("World", 0), sum(1 for a in assets if a.get("compiled")))})
 
 
+def cmd_check(unreal, project, command, args, timeout):
+    """A check that runs inside Unreal and writes its own report (with the core): the exit code comes from it."""
+    plugin = plugin_dir(project)
+    if not plugin:
+        print("%s NOT RUN: the GameDevVerify plugin isn't in the project: gv-unreal install PROJECT" % command.upper())
+        return 2
+    rest = list(args)
+    if rest and not rest[0].startswith("-"):
+        rest = ["--config", rest[0]] + rest[1:]
+    script = os.path.join(plugin, "Content", "Python", "gv_run.py").replace("\\", "/")
+    log = os.path.join(project, "Saved", "Logs", "gv-unreal-%s.log" % command)
+    os.makedirs(os.path.dirname(log), exist_ok=True)
+    line = " ".join([script, command] + [a.replace("\\", "/") for a in rest])
+    if command in EDITOR_CHECKS:
+        extra = ["-ExecCmds=py " + line, "-TestExit=GV|done"]
+    else:
+        extra = ["-run=pythonscript", "-script=" + line]
+    rc, text = run_unreal(unreal, project, extra, timeout, log)
+    marker = os.path.join(project, "reports", "gv", ".last")
+    if not os.path.exists(marker):
+        print("%s NOT RUN: %s (Unreal exit %d; log: %s)" % (command.upper(), explain(rc, text) or "the check didn't finish", rc, log))
+        return 2
+    data = json.load(open(open(marker, encoding="utf-8").read().strip(), encoding="utf-8"))
+    if data.get("count", 0) == 0:
+        return 2
+    levels = ("fail", "warn") if data.get("fail_on") == "warn" else ("fail",)
+    return 1 if any(f["level"] in levels for f in data.get("findings", [])) else 0
+
+
 def cmd_test(unreal, project, args, timeout):
     flt = args[args.index("--filter") + 1] if "--filter" in args[:-1] else "Project."
     folder = os.path.join(project, "reports", "gv", "unreal_tests")
@@ -337,7 +384,7 @@ def cmd_install(target):
     return 0
 
 
-DEMO = ["load", "test"]
+DEMO = ["load", "input", "assets verify/assets.json", "level verify/level.json", "test"]
 
 
 def cmd_demo():
@@ -395,7 +442,12 @@ def main(argv):
         print("  " + note)
     timeout = int(os.environ.get("GV_TIMEOUT", "1800"))
     try:
-        rc = cmd_load(unreal, project, args, timeout) if command == "load" else cmd_test(unreal, project, args, timeout)
+        if command == "load":
+            rc = cmd_load(unreal, project, args, timeout)
+        elif command == "test":
+            rc = cmd_test(unreal, project, args, timeout)
+        else:
+            rc = cmd_check(unreal, project, command, args, timeout)
     except KeyboardInterrupt:
         rc = 130
     known = [a for a in args if a in ("--accept-known", "--new")]

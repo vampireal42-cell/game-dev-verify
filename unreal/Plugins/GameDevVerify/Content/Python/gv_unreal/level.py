@@ -1,0 +1,248 @@
+"""level CONFIG: reach, door clearance, stuck markers and budgets for a map, with the keys of the Godot and Unity
+level configs (metres). Runs in the editor, not a commandlet: navigation builds over editor ticks, so the check
+waits for it (gv-unreal starts the editor with -ExecCmds and stops it when the check logs GV|done).
+The map's RecastNavMesh is set to the config's agent (radius, height, climb, slope) in memory, and a nav
+bounds volume is added around the level if it has none; nothing is saved.
+  reach            no path from a start marker to a goal for the agent                         FAIL
+  door_clearance   a body in must_fit doesn't fit through a door (others: a note)              FAIL
+  stuck            a marker inside solid geometry: whatever spawns there is stuck              FAIL
+  budget           more triangles, meshes, lights or shadow-casting lights than the budget     WARN
+  navmesh          the navigation build produced nothing to walk on                            FAIL
+Config: {"scene": "/Game/Maps/Level1", "agent": {"radius": 0.35, "height": 1.8, "climb": 0.35, "slope": 45},
+  "bodies": {"small": [0.3, 1.0]}, "must_fit": ["small"], "markers": {"spawn": "Spawn_", "door": "Door_", "goal": "Goal_"},
+  "checks": {"reach": {"from": "spawn", "to": ["goal"]}, "door_clearance": {"markers": "door", "depth": 1.0},
+             "stuck": {"markers": ["spawn", "goal"]}, "budget": {"tris": 1500000, "meshes": 2000, "lights": 32, "shadow_lights": 4}}}
+Markers are actors whose label (the name in the Outliner) starts with the prefix; a door's forward (X, red) axis
+points through it."""
+import traceback
+
+import unreal
+
+from gv_unreal import common
+
+STATIC = [unreal.ObjectTypeQuery.OBJECT_TYPE_QUERY1, unreal.ObjectTypeQuery.OBJECT_TYPE_QUERY2]  # WorldStatic, WorldDynamic
+
+
+def world():
+    return unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+
+
+def actors():
+    return unreal.get_editor_subsystem(unreal.EditorActorSubsystem).get_all_level_actors()
+
+
+def set_props(obj, values):
+    for k, v in values.items():
+        try:
+            obj.set_editor_property(k, v)
+        except Exception:  # noqa: BLE001 - names move between engine versions; the rest still applies
+            pass
+
+
+def fmt(v):
+    return "(%.1f, %.1f, %.1f)" % (v.x / 100, v.y / 100, v.z / 100)
+
+
+def capsule_blocked(at, radius_cm, height_cm, ignore):
+    half = max(radius_cm, height_cm / 2)
+    centre = unreal.Vector(at.x, at.y, at.z + half + 5)
+    hits = unreal.SystemLibrary.capsule_overlap_actors(world(), centre, radius_cm, half, STATIC, None, ignore)
+    if isinstance(hits, tuple):
+        hits = hits[-1]
+    return [a for a in (hits or []) if a is not None]
+
+
+class Level:
+    def __init__(self, argv):
+        self.cfg = common.config(argv)
+        self.ticks = 0
+        self.stage = "load"
+        self.handle = None
+        self.found, self.lines = [], []
+        self.count = 0
+        agent = self.cfg.get("agent", {})
+        self.radius = agent.get("radius", 0.35) * 100
+        self.height = agent.get("height", 1.8) * 100
+        self.climb = agent.get("climb", 0.35) * 100
+        self.slope = agent.get("slope", 45)
+        self.cell = agent.get("cell", 0) * 100 or max(5.0, self.radius / 4)
+        self.name = self.cfg.get("scene", "").rsplit("/", 1)[-1]
+
+    def start(self):
+        scene = self.cfg.get("scene", "")
+        if not scene or not unreal.EditorAssetLibrary.does_asset_exist(scene):
+            self.found.append(common.finding("navmesh", "fail", "", "map not found: %s (set \"scene\" in the config)" % scene))
+            return self.finish(count=0)
+        unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).load_level(scene)
+        self.handle = unreal.register_slate_post_tick_callback(self.tick)
+
+    def tick(self, _dt):
+        try:
+            self.ticks += 1
+            if self.stage == "load" and self.ticks >= 3:
+                # A first build makes the RecastNavMesh actor (if the map has none); then it gets the config's agent.
+                self.bounds()
+                unreal.SystemLibrary.execute_console_command(world(), "RebuildNavigation")
+                self.stage, self.waited = "first", 0
+            elif self.stage == "first":
+                self.waited += 1
+                navs = [a for a in actors() if isinstance(a, unreal.RecastNavMesh)]
+                if (navs and not unreal.NavigationSystemV1.is_navigation_being_built(world()) and self.waited > 10) or self.waited > 1200:
+                    for nav in navs:
+                        set_props(nav, {"agent_radius": self.radius, "agent_height": self.height, "agent_max_step_height": self.climb,
+                                        "agent_max_slope": float(self.slope), "cell_size": self.cell, "cell_height": 10.0})
+                        self.resolution(nav)
+                    unreal.SystemLibrary.execute_console_command(world(), "RebuildNavigation")
+                    self.stage, self.waited = "building", 0
+            elif self.stage == "building":
+                self.waited += 1
+                if self.waited % 10 == 0 and ((not unreal.NavigationSystemV1.is_navigation_being_built(world()) and self.ready()) or self.waited > 3000):
+                    self.stage = "done"
+                    self.measure()
+                    self.finish()
+        except Exception:  # noqa: BLE001 - reported, and the editor still stops
+            for line in traceback.format_exc().splitlines():
+                unreal.log_error("GV| " + line)
+            self.finish(count=0)
+
+    def resolution(self, nav):
+        """Unreal 5 keeps the cell size per resolution (low, default, high). Its default (19 cm) closes a doorway a
+        little wider than the agent; a quarter of the radius, or "cell" (metres) when given, keeps it open."""
+        try:
+            params = list(nav.get_editor_property("nav_mesh_resolution_params"))
+            for p in params:
+                set_props(p, {"cell_size": self.cell, "cell_height": 10.0, "agent_max_step_height": self.climb})
+            nav.set_editor_property("nav_mesh_resolution_params", params)
+        except Exception as e:  # noqa: BLE001
+            self.lines.append("couldn't set the navigation's cell size (%s): narrow doorways may read as closed" % e)
+
+    def ready(self):
+        """The navigation answers near the first start marker (or there is none to ask about)."""
+        starts = self.markers().get(self.cfg.get("checks", {}).get("reach", {}).get("from", ""), [])
+        if not starts:
+            return self.waited > 30
+        a = starts[0].get_actor_location()
+        p = unreal.NavigationSystemV1.find_path_to_location_synchronously(world(), a, a + unreal.Vector(30, 0, 0))
+        return bool(p and list(p.get_editor_property("path_points")))
+
+    def bounds(self):
+        everything = actors()
+        if not [a for a in everything if isinstance(a, unreal.NavMeshBoundsVolume)]:
+            lo, hi = None, None
+            for a in everything:
+                if isinstance(a, unreal.StaticMeshActor):
+                    origin, extent = a.get_actor_bounds(False)
+                    lo = origin - extent if lo is None else unreal.Vector(min(lo.x, origin.x - extent.x), min(lo.y, origin.y - extent.y), min(lo.z, origin.z - extent.z))
+                    hi = origin + extent if hi is None else unreal.Vector(max(hi.x, origin.x + extent.x), max(hi.y, origin.y + extent.y), max(hi.z, origin.z + extent.z))
+            if lo is not None:
+                vol = unreal.get_editor_subsystem(unreal.EditorActorSubsystem).spawn_actor_from_class(unreal.NavMeshBoundsVolume, (lo + hi) * 0.5)
+                vol.set_actor_scale3d((hi - lo) * 0.005 + unreal.Vector(0.1, 0.1, 1))  # the volume's brush is 200 cm across
+                self.lines.append("added a nav bounds volume around the level (in memory)")
+
+    def markers(self):
+        prefixes = self.cfg.get("markers", {})
+        everything = actors()
+        return {kind: sorted([a for a in everything if prefix and a.get_actor_label().startswith(prefix)], key=lambda a: a.get_actor_label())
+                for kind, prefix in prefixes.items()}
+
+    def measure(self):
+        checks = self.cfg.get("checks", {})
+        marks = self.markers()
+        self.lines.append("%s: %s" % (self.name, ", ".join("%d %s" % (len(v), k) for k, v in marks.items())))
+        w = world()
+        reach = checks.get("reach")
+        if reach:
+            for kind in reach.get("to", []):
+                for goal in marks.get(kind, []):
+                    for start in marks.get(reach.get("from", ""), []):
+                        self.count += 1
+                        why = self.path(w, start.get_actor_location(), goal.get_actor_location())
+                        if why:
+                            self.found.append(common.finding("reach", "fail", "layout", "%s: %s can't be reached from %s: %s" % (
+                                self.name, goal.get_actor_label(), start.get_actor_label(), why), goal.get_actor_label()))
+        door = checks.get("door_clearance")
+        if door:
+            depth = door.get("depth", 1.0) * 100
+            must = self.cfg.get("must_fit", [])
+            for d in marks.get(door.get("markers", "door"), []):
+                for body, size in self.cfg.get("bodies", {}).items():
+                    self.count += 1
+                    r, h = size[0] * 100, size[1] * 100
+                    fwd = d.get_actor_forward_vector()
+                    o = -depth / 2
+                    while o <= depth / 2 + 0.1:
+                        at = d.get_actor_location() + fwd * o
+                        hit = capsule_blocked(at, r, h, [d])
+                        if hit:
+                            ok = body in must
+                            self.found.append(common.finding("door_clearance", "fail" if ok else "note", "art",
+                                "%s: %s (%.2f m wide, %.2f m tall) doesn't fit through %s: blocked %.2f m into the doorway by %s%s" % (
+                                    self.name, body, size[0] * 2, size[1], d.get_actor_label(), (o + depth / 2) / 100, hit[0].get_actor_label(),
+                                    "" if ok else " (not in must_fit)"), d.get_actor_label()))
+                            break
+                        o += 10
+        stuck = checks.get("stuck")
+        if stuck:
+            for kind in stuck.get("markers", []):
+                for m in marks.get(kind, []):
+                    self.count += 1
+                    hit = capsule_blocked(m.get_actor_location(), self.radius * 0.9, self.height, [m])
+                    if hit:
+                        self.found.append(common.finding("stuck", "fail", "layout", "%s: %s: whatever is placed there is inside %s" % (
+                            self.name, m.get_actor_label(), hit[0].get_actor_label()), m.get_actor_label()))
+        budget = checks.get("budget")
+        if budget:
+            self.count += 1
+            self.budget(budget)
+
+    def path(self, w, a, b):
+        p = unreal.NavigationSystemV1.find_path_to_location_synchronously(w, a, b)
+        points = list(p.get_editor_property("path_points")) if p else []
+        if not points:
+            return "no path at all: the start %s or the goal %s isn't on the navigation mesh" % (fmt(a), fmt(b))
+        end = points[-1]
+        gap = ((end.x - b.x) ** 2 + (end.y - b.y) ** 2) ** 0.5
+        if p.is_partial() or gap > max(100, self.radius * 2):
+            return "the closest the agent gets is %.1f m away, at %s" % (gap / 100, fmt(end))
+        return None
+
+    def budget(self, budget):
+        tris = meshes = 0
+        lights = shadows = 0
+        for a in actors():
+            for comp in a.get_components_by_class(unreal.StaticMeshComponent):
+                mesh = comp.get_editor_property("static_mesh")
+                meshes += 1
+                if mesh:
+                    try:
+                        tris += mesh.get_num_triangles(0)
+                    except Exception:  # noqa: BLE001
+                        pass
+            meshes += len(a.get_components_by_class(unreal.SkeletalMeshComponent))
+            for comp in a.get_components_by_class(unreal.LightComponent):
+                if comp.get_editor_property("visible"):
+                    lights += 1
+                    shadows += 1 if comp.get_editor_property("cast_shadows") else 0
+        have = {"tris": tris, "meshes": meshes, "lights": lights, "shadow_lights": shadows}
+        for key, value in have.items():
+            if key in budget and value > budget[key]:
+                self.found.append(common.finding("budget", "warn", "art", "%s: %d %s, budget %d" % (self.name, value, key.replace("_", " "), budget[key])))
+        self.lines.append("    %d triangle(s), %d mesh(es), %d light(s), %d casting shadows" % (tris, meshes, lights, shadows))
+
+    def finish(self, count=None):
+        if self.handle is not None:
+            unreal.unregister_slate_post_tick_callback(self.handle)
+            self.handle = None
+        res = {"count": self.count if count is None else count, "findings": self.found, "lines": self.lines,
+               "looked_at": "Looked at %d measurement(s) in %s, after %d editor tick(s) for navigation." % (self.count, self.name, self.ticks)}
+        common.finish("level", res, self.cfg)
+        common.done()
+
+
+LEVEL = None
+
+
+def run(argv):
+    global LEVEL
+    LEVEL = Level(argv)  # kept alive for its tick callback
+    LEVEL.start()

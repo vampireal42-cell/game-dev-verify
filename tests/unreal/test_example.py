@@ -30,6 +30,30 @@ class UnrealExample(unittest.TestCase):
         for clean in ("BP_Lamp", "L_Clean", "M_Fine", "SM_Crate"):
             self.assertEqual([f["text"] for f in found if clean in f["node"]], [], "%s should be clean" % clean)
 
+    def expect(self, args, wanted, clean=()):
+        rc, found = self.run_check(*args)
+        self.assertEqual(rc, 1, "%s should fail on its example" % args[0])
+        for check, text in wanted:
+            self.assertTrue(any(f["check"] == check and text in f["text"] for f in found), "%s: no %s about %s in %s" % (args[0], check, text, [f["text"] for f in found]))
+        for name in clean:
+            self.assertEqual([f["text"] for f in found if f["level"] != "note" and name in f.get("node", "")], [], "%s should be clean" % name)
+
+    def test_input(self):
+        self.expect(["input"], [("input_unbound", "IA_Dash"), ("input_shared", "SpaceBar"), ("input_no_gamepad", "IA_Interact"), ("input_no_remap", "")],
+                    clean=["IA_Move"])
+
+    def test_assets(self):
+        self.expect(["assets", "verify/assets.json"], [("model_pivot", "barrel"), ("model_size", "made in metres"), ("model_upright", "fence_pole"),
+                                                       ("texture_pixel_art", "hero"), ("texture_grid", "hero"), ("texture_size", "ground"),
+                                                       ("credits_missing", "barrel"), ("credits_ai_blank", "crate")],
+                    clean=["/bark"])
+
+    def test_level(self):
+        self.expect(["level", "verify/level.json"], [("reach", "Goal_Vault"), ("door_clearance", "medium"), ("stuck", "Goal_Buried"), ("budget", "shadow lights")],
+                    clean=["Goal_Field"])
+        rc, found = self.run_check("level", "verify/level.json")
+        self.assertFalse(any(f["check"] == "door_clearance" and "small (" in f["text"] for f in found), "the small body fits through the gate")
+
     def test_project_tests_run(self):
         rc, found = self.run_check("test")
         self.assertEqual(rc, 0, found)

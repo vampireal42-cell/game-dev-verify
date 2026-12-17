@@ -7,18 +7,33 @@ import traceback
 import unreal
 
 
+CHECKS = ("input", "assets", "level", "audio")
+# Checks that need the editor running (ticks, physics, navigation): they say GV|done themselves.
+EDITOR = ("level",)
+
+
 def main(argv):
     check = argv[0] if argv else ""
     try:
         if check == "load":
             from gv_unreal import load
             load.run(argv[1:])
+        elif check in CHECKS:
+            module = __import__("gv_unreal." + check, fromlist=["run"])
+            module.run(argv[1:])
+            if check not in EDITOR:
+                unreal.log("GV|done")
         else:
             unreal.log_error("GV| unknown check: %s" % check)
     except Exception:  # noqa: BLE001 - reported, not swallowed: gv-unreal sees "GV| failed"
         for line in traceback.format_exc().splitlines():
             unreal.log_error("GV| " + line)
         unreal.log_error("GV| failed")
+        unreal.log("GV|done")
+        try:
+            unreal.SystemLibrary.quit_editor()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 main(sys.argv[1:])

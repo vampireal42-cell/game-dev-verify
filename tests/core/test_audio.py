@@ -30,6 +30,21 @@ class Audio(unittest.TestCase):
         self.assertAlmostEqual(db, -6.02, delta=0.05)
         self.assertAlmostEqual(peak, 0.5, delta=0.001)
 
+    def test_read_wav(self):
+        import struct
+        import tempfile
+        import wave
+        path = os.path.join(tempfile.mkdtemp(), "s.wav")
+        with wave.open(path, "wb") as w:
+            w.setnchannels(2)
+            w.setsampwidth(2)
+            w.setframerate(RATE)
+            w.writeframes(b"".join(struct.pack("<hh", int(16384 * math.sin(i / 10)), 0) for i in range(4800)))
+        chans, rate = audio.read_wav(path)
+        self.assertEqual((len(chans), rate, len(chans[0])), (2, RATE, 4800))
+        self.assertAlmostEqual(max(chans[0]), 0.5, delta=0.01)
+        self.assertEqual(max(chans[1]), 0.0)
+
     def test_categories_and_findings(self):
         cats = {"ui": {"match": ["*click*"], "lufs": [-26, -16], "peak_db": -1.0}, "sfx": {"match": ["*"], "lufs": [-30, -12]}}
         self.assertEqual(audio.category_for("Assets/Audio/click.wav", cats)["name"], "ui")

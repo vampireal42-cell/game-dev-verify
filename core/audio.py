@@ -108,6 +108,24 @@ def measure(sound, categories):
     return line, found
 
 
+def read_wav(path, max_seconds=30.0):
+    """(channels as lists of floats, rate) of a PCM WAV (8, 16, 24 or 32 bit), at most max_seconds of it."""
+    import wave
+    with wave.open(path, "rb") as w:
+        n, width, rate = w.getnchannels(), w.getsampwidth(), w.getframerate()
+        frames = min(w.getnframes(), int(rate * max_seconds))
+        raw = w.readframes(frames)
+    if width == 1:
+        data = [(b - 128) / 128.0 for b in raw]
+    elif width == 2:
+        data = [v / 32768.0 for v in array.array("h", raw)]
+    elif width == 3:
+        data = [int.from_bytes(raw[i:i + 3], "little", signed=True) / 8388608.0 for i in range(0, len(raw), 3)]
+    else:
+        data = [v / 2147483648.0 for v in array.array("i", raw)]
+    return [data[i::n] for i in range(n)], rate
+
+
 def main(argv):
     if len(argv) < 2:
         print(__doc__)

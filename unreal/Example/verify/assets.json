@@ -1,0 +1,12 @@
+{
+  "models": ["/Game/Art/Models/*"],
+  "textures": ["/Game/Art/Textures/*", "/Game/Art/Sprites/*"],
+  "types": {
+    "pole": {"match": ["*pole*"], "size_min": [0.05, 0.5, 0.05], "size_max": [1, 6, 1], "upright": true, "pivot": "base",
+             "tris": 500, "materials": 2, "collision": "optional"},
+    "prop": {"match": ["*"], "size_min": [0.1, 0.1, 0.1], "size_max": [5, 5, 5], "pivot": "base",
+             "tris": 2000, "materials": 3, "collision": "required"}
+  },
+  "texture_rules": {"max_size": 256, "power_of_two": true, "mipmaps": ["*ground*"], "pixel_art": ["/Game/Art/Sprites/*"], "multiple_of": 16},
+  "credits": {"file": "CREDITS.md", "file_column": "File", "ai_column": "AI tool"}
+}

@@ -27,6 +27,9 @@
   compile errors, empty meshes) and `test` (automation tests), a content-only editor-Python plugin,
   `gv-unreal install`, the `gvx-verify` skill, and `unreal/Example` with assets deleted on purpose.
   Tested on Unreal 5.9.
+- Unreal checks: `input` (Enhanced Input), `assets` (meshes, textures; credits through the new shared
+  `core/credits.py`), `level` (navigation built in the running editor for the config's agent: reach,
+  door clearance, stuck markers, budgets), each with planted bugs in `unreal/Example`.
 - `gv-unity demo`, and a test that runs every Unity check on the example when Unity is installed (part
   of `gv check`).
 
