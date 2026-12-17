@@ -27,6 +27,7 @@
 #   tiles CONFIG           TileSets: collision vs what's drawn, invisible walls, bounds, grid
 #   anim2d CONFIG          2D animation: sprite frames (sizes, jitter), Skeleton2D clips (feet, pops, loops, held items)
 #   fit CONFIG             where each held item should sit in the hand (anim config); --write, --sheets
+#   demo                   (this repository) run every example check, one line each, then the dashboard
 #   dashboard              build reports/gv/index.html from every check's last report and the run history
 #   shots CONFIG           screenshot regression against baselines (windowed; --accept NAME|all)
 #   replay CONFIG          replay recorded input; fail if the route changed (--record NAME, --update)
@@ -264,6 +265,21 @@ case "$command" in
 	tiles) need_config tiles "$@"; config="$1"; shift; godot "$ADDON/tileset/tileset_check.tscn" -- --config "$config" "$@" ;;
 	anim2d) need_config anim2d "$@"; config="$1"; shift; godot "$ADDON/anim2d/anim_check_2d.tscn" -- --config "$config" "$@" ;;
 	fit) need_config fit "$@"; config="$1"; shift; godot "$ADDON/anim/grip_fit.tscn" -- --config "$config" "$@" ;;
+	demo)
+		# Every example check, one line each, then the dashboard: the first five minutes.
+		[ -d "$PROJECT/examples" ] || { echo "demo runs in the game-dev-verify repository (it uses examples/)" >&2; exit 2; }
+		for spec in "load --skip res://addons" "level res://examples/level/level.json" "anim res://examples/anim/anim.json" \
+			"fit res://examples/fit/fit.json" "ui res://examples/ui/ui.json" "assets res://examples/assets/assets.json" \
+			"audio res://examples/audio/audio.json" "level2d res://examples/level2d/platformer.json" \
+			"tiles res://examples/tileset/tiles.json" "replay res://examples/replay/replay.json" "brief res://examples/brief/brief.md"; do
+			out="$("${BASH_SOURCE[0]}" --project "$PROJECT" $spec 2>&1)"
+			rc=$?
+			first="$(grep -m1 -E '^ *(\[fail\]|fail |BROKEN)' <<<"$out" | sed -E 's/^ +//' | cut -c1-110)"
+			case $rc in 0) verdict="pass" ;; 1) verdict="FAIL" ;; *) verdict="not run" ;; esac
+			printf '%-8s %-8s %s\n' "${spec%% *}" "$verdict" "$first"
+		done
+		"${BASH_SOURCE[0]}" --project "$PROJECT" dashboard
+		;;
 	dashboard)
 		core="$HERE/core"
 		[ -d "$core" ] || core="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/core"
