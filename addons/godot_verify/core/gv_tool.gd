@@ -8,6 +8,12 @@ extends Node
 
 var args: PackedStringArray = []
 var config: Dictionary = {}
+## Set before adding the tool to the tree to run it inside another scene (core/batch.tscn): it takes
+## these arguments instead of the command line and emits finished instead of quitting.
+var batch: bool = false
+var batch_args: PackedStringArray = []
+
+signal finished(code: int)
 
 
 ## Short name for messages and the default report file, e.g. "anim".
@@ -37,7 +43,7 @@ func _ready() -> void:
 
 
 func _main() -> void:
-	args = OS.get_cmdline_user_args()
+	args = batch_args if batch else OS.get_cmdline_user_args()
 	var errors: PackedStringArray = []
 	var config_path: String = GVConfig.arg(args, "--config")
 	if not config_path.is_empty():
@@ -62,10 +68,17 @@ func _main() -> void:
 		for e: String in errors:
 			printerr("  ", e)
 		print("%s NOT RUN" % tool_name().to_upper())
-		get_tree().quit(2)
+		_done(2)
 		return
 	var code: int = finish(result)
-	get_tree().quit(code)
+	_done(code)
+
+
+func _done(code: int) -> void:
+	if batch:
+		finished.emit(code)
+	else:
+		get_tree().quit(code)
 
 
 ## Prints and writes the result; returns the exit code. Public so tests can check the wording.

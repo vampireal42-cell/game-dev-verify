@@ -37,6 +37,8 @@ Usage: gv [--project DIR] <command> [args...]
   shots CONFIG           screenshot regression against baselines (windowed; --accept NAME|all)
   replay CONFIG          replay recorded input; fail if the route changed (--record NAME, --update)
   brief FILE             grade a design brief's tagged lines: built / broken / missing / unchecked
+  all [--skip a,b]       every check with a config in verify/ (verify/ui.json runs ui, ...): the GVTool checks
+                         in one Godot launch, the rest one by one; a table at the end (+ --new, --only a,b)
   again [COMMAND]        run the last check (or COMMAND's last run) again, as it ran: fix, then again
   dashboard              build reports/gv/index.html from every check's last report and the run history
   demo                   (this repository) run every example check, one line each, then the dashboard
@@ -103,8 +105,12 @@ TOOLS = {
     "shots": ("shots/shots.tscn", "required", True),
     "replay": ("replay/replay.tscn", "required", False),
 }
+# Checks built on GVTool: "gv all" runs them in one Godot process.
+BATCHABLE = {"anim", "fit", "anim2d", "assets", "audio", "data", "health", "level2d", "rpc", "replay", "tiles", "ui",
+             "physics", "save", "input", "export"}
+REPORT_NAMES = {"level": "level_audit", "pieces": "piece_check", "coop": "coop_smoke"}
 # Commands that aren't checks: no known findings or trend line after them.
-NOT_CHECKS = {"", "import", "load", "changed", "test", "check", "scenarios", "flaky", "dashboard", "again", "demo",
+NOT_CHECKS = {"", "import", "load", "changed", "test", "check", "scenarios", "flaky", "dashboard", "again", "demo", "all",
               "help", "-h", "--help", "init", "install", "install-hook"}
 DEMO = ["load --skip res://addons", "level res://examples/level/level.json", "anim res://examples/anim/anim.json",
         "fit res://examples/fit/fit.json", "ui res://examples/ui/ui.json", "assets res://examples/assets/assets.json",
@@ -379,6 +385,76 @@ def cmd_demo(project):
     return cmd_dashboard(project)
 
 
+def first_finding(report):
+    try:
+        data = json.load(open(report, encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    found = []
+    def walk(v):
+        if isinstance(v, dict):
+            if v.get("level") in ("fail", "warn") and "check" in v and "text" in v:
+                found.append(v)
+            for x in v.values():
+                walk(x)
+        elif isinstance(v, list):
+            for x in v:
+                walk(x)
+    walk(data)
+    found.sort(key=lambda f: f["level"] != "fail")
+    return ("%s %s: %s" % (found[0]["level"], found[0]["check"], found[0]["text"]))[:100] if found else ""
+
+
+def cmd_all(runner, project, args):
+    """Every check with a config in verify/: GVTool checks in one Godot launch, the rest one by one."""
+    skip = set(args[args.index("--skip") + 1].split(",")) if "--skip" in args else set()
+    only = set(args[args.index("--only") + 1].split(",")) if "--only" in args else set()
+    extra = [a for a in ("--new", "--accept-known") if a in args]
+    verify = os.path.join(project, "verify")
+    configs = sorted(f[:-5] for f in os.listdir(verify) if f.endswith(".json")) if os.path.isdir(verify) else []
+    wanted = [c for c in configs if (c in TOOLS or c == "a11y") and c not in skip and (not only or c in only)]
+    if not wanted:
+        print("no configs in verify/ for any check (gv init PRESET writes them)", file=sys.stderr)
+        return 2
+    folder = os.path.join(project, "reports", "gv")
+    os.makedirs(folder, exist_ok=True)
+    batch = [c for c in wanted if c in BATCHABLE]
+    rows = []
+    if batch:
+        plan = [{"command": c, "scene": ADDON + "/" + TOOLS[c][0], "args": ["--config", "res://verify/%s.json" % c]} for c in batch]
+        plan_path = os.path.join(folder, "batch_plan.json")
+        with open(plan_path, "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(plan, fh, indent=1)
+        print("== %d check(s) in one Godot launch: %s ==" % (len(batch), ", ".join(batch)), flush=True)
+        runner.godot([ADDON + "/core/batch.tscn", "--", "--plan", plan_path, "--seconds", str(int(runner.timeout))])
+        try:
+            results = json.load(open(os.path.join(folder, "batch.json"), encoding="utf-8"))["results"]
+        except (OSError, ValueError, KeyError):
+            results = [{"command": c, "code": 2, "report": ""} for c in batch]
+        for r in results:
+            rc = r["code"]
+            if r["report"]:
+                with open(os.path.join(folder, ".last"), "w", encoding="utf-8") as fh:
+                    fh.write(r["report"])
+                import postrun as post
+                rc = post.main([project, str(rc)] + extra)
+            record_history(project, r["command"], ["res://verify/%s.json" % r["command"]] + extra, rc)
+            rows.append((r["command"], rc, first_finding(r["report"]) if r["report"] else ""))
+    for c in wanted:
+        if c in BATCHABLE:
+            continue
+        print("== %s ==" % c, flush=True)
+        rc = main(["--project", project, c, "res://verify/%s.json" % c] + extra)
+        rows.append((c, rc, first_finding(os.path.join(folder, REPORT_NAMES.get(c, c) + ".json"))))
+    print("")
+    for c, rc, first in rows:
+        print("%-8s %-8s %s" % (c, {0: "pass", 1: "FAIL"}.get(rc, "not run"), first))
+    failed = [c for c, rc, _ in rows if rc == 1]
+    not_run = [c for c, rc, _ in rows if rc not in (0, 1)]
+    print("%d check(s): %d failed, %d not run" % (len(rows), len(failed), len(not_run)))
+    return 1 if failed else (2 if not_run and len(not_run) == len(rows) else 0)
+
+
 def cmd_dashboard(project):
     import dashboard  # core/dashboard.py
     folder = os.path.join(project, "reports", "gv")
@@ -436,6 +512,8 @@ def dispatch(project, command, args):
         return cmd_dashboard(project)
     if command == "check":
         return cmd_check(runner, project, args)
+    if command == "all":
+        return cmd_all(runner, project, args)
     if command == "a11y":
         if not args:
             print("usage: gv a11y CONFIG", file=sys.stderr)

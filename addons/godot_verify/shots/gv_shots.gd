@@ -41,12 +41,12 @@ static func compare(baseline: Image, now: Image, pixel_tolerance: float = 0.1, s
 		var y: int = p / w
 		var moved: bool = masked[p] == 0 and _differs(da, db, i, i, limit)
 		if moved and shift > 0:
-			# Anti-aliasing and other GPUs move edges by a pixel: a match close by isn't a change.
+			# Anti-aliasing and other GPUs move edges by a pixel. That moves a whole patch: excuse the pixel only
+			# when its 3x3 patch matches the baseline moved by one offset. (A single matching neighbour would
+			# excuse new letters in white-on-dark text.)
 			for dy: int in range(-shift, shift + 1):
 				for dx: int in range(-shift, shift + 1):
-					var nx: int = x + dx
-					var ny: int = y + dy
-					if moved and nx >= 0 and ny >= 0 and nx < w and ny < h and not _differs(da, db, (ny * w + nx) * 4, i, limit):
+					if moved and (dx != 0 or dy != 0) and _patch_matches(da, db, w, h, x, y, dx, dy, limit):
 						moved = false
 		if moved:
 			changed += 1
@@ -67,6 +67,19 @@ static func compare(baseline: Image, now: Image, pixel_tolerance: float = 0.1, s
 	for v: int in masked:
 		counted -= v
 	return {"changed": changed / float(maxi(counted, 1)), "pixels": changed, "box": box, "diff": diff}
+
+
+## The 3x3 patch of `now` around (x, y) equals the baseline's patch around (x + dx, y + dy).
+static func _patch_matches(base: PackedByteArray, now: PackedByteArray, w: int, h: int, x: int, y: int, dx: int, dy: int, limit: int) -> bool:
+	for py: int in range(-1, 2):
+		for px: int in range(-1, 2):
+			var nx: int = clampi(x + px, 0, w - 1)
+			var ny: int = clampi(y + py, 0, h - 1)
+			var bx: int = clampi(nx + dx, 0, w - 1)
+			var by: int = clampi(ny + dy, 0, h - 1)
+			if _differs(base, now, (by * w + bx) * 4, (ny * w + nx) * 4, limit):
+				return false
+	return true
 
 
 static func _differs(a: PackedByteArray, b: PackedByteArray, ia: int, ib: int, limit: int) -> bool:

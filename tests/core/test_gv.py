@@ -57,6 +57,18 @@ class Calls(unittest.TestCase):
         self.assertEqual([r["command"] for r in runs], ["tiles", "level", "tiles"])
         self.assertEqual(self.run_gv("again", "nosuch"), 2)
 
+    def test_all_plans_batch_and_separate(self):
+        os.makedirs(os.path.join(self.project, "verify"))
+        for name in ("ui", "physics", "level", "notacheck"):
+            open(os.path.join(self.project, "verify", name + ".json"), "w").write("{}")
+        self.run_gv("all", "--skip", "physics")
+        batch_call = self.calls[0][0]
+        self.assertEqual(batch_call[0], "res://addons/godot_verify/core/batch.tscn")
+        plan = json.load(open(batch_call[batch_call.index("--plan") + 1]))
+        self.assertEqual([p["command"] for p in plan], ["ui"], "physics skipped, level isn't a GVTool check")
+        self.assertEqual(self.calls[1][0][0], "res://addons/godot_verify/level_audit/level_audit.tscn", "level runs on its own")
+        self.assertEqual(len(self.calls), 2, "notacheck.json is ignored")
+
     def test_unknown_command(self):
         self.assertEqual(self.run_gv("nosuch"), 2)
 

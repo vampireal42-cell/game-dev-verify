@@ -1,0 +1,33 @@
+{
+  "_about": "Planted bugs for tools_dev/mutate.py: each edits one example file, runs a check, and expects more findings of 'expect' than the unchanged example has.",
+  "mutations": [
+    {"name": "save forgets health", "run": "save res://examples/save/save.json", "file": "examples/save/game.gd",
+     "find": "\"health\": player.get(\"health\"), ", "replace": "", "expect": "save_lost_value"},
+    {"name": "load skips chests", "run": "save res://examples/save/save.json", "file": "examples/save/game.gd",
+     "find": "get_node(str(path)).set(\"opened\", bool(chests[path]))", "replace": "pass", "expect": "save_lost_value"},
+    {"name": "code asks for a renamed action", "run": "input res://examples/input/input.json", "file": "examples/input/input_map.godot",
+     "find": "move_left={", "replace": "move_side={", "expect": "input_missing"},
+    {"name": "jump loses its gamepad button", "run": "input res://examples/input/input.json", "file": "examples/input/input_map.godot",
+     "find": ", Object(InputEventJoypadButton,\"resource_local_to_scene\":false,\"resource_name\":\"\",\"device\":-1,\"button_index\":0,", "replace": ", Object(InputEventKey,\"resource_local_to_scene\":false,\"resource_name\":\"\",\"device\":-1,\"button_index\":0,", "expect": "input_no_gamepad"},
+    {"name": "stone wall made paper thin", "run": "physics res://examples/physics/physics.json", "file": "examples/physics/yard.tscn",
+     "find": "size = Vector3(4, 2, 2)", "replace": "size = Vector3(4, 2, 0.05)", "expect": "physics_tunnel"},
+    {"name": "crate spawned under the world", "run": "physics res://examples/physics/physics.json", "file": "examples/physics/yard.tscn",
+     "find": "position = Vector3(-3, 0.3, 0)", "replace": "position = Vector3(-3, -30, 0)", "expect": "physics_fell"},
+    {"name": "tip label pushed off-screen", "run": "ui res://examples/ui/ui.json", "file": "examples/ui/menu.tscn",
+     "find": "offset_left = 40.0\noffset_top = 40.0\noffset_right = 120.0", "replace": "offset_left = 1880.0\noffset_top = 40.0\noffset_right = 1960.0", "expect": "offscreen"},
+    {"name": "team markers made the same blue", "run": "a11y res://examples/a11y/a11y.json", "file": "examples/a11y/a11y.json",
+     "find": "\"#1f5fbf\", \"#f0a020\"", "replace": "\"#1f5fbf\", \"#2462c4\"", "expect": "a11y_colors"},
+    {"name": "first subtitle flashes by", "run": "a11y res://examples/a11y/a11y.json", "file": "examples/a11y/intro.srt",
+     "find": "00:00:01,000 --> 00:00:03,500", "replace": "00:00:01,000 --> 00:00:01,400", "expect": "a11y_sub_short"},
+    {"name": "code opens a data file that isn't there", "run": "export res://examples/export/export.json", "file": "examples/export/game.gd",
+     "find": "\tprint(levels, credits.length())", "replace": "\tprint(levels, credits.length(), FileAccess.file_exists(\"res://examples/export/rules.cfg\"))", "expect": "export_data_missing"},
+    {"name": "ledge goal raised out of reach", "run": "level2d res://examples/level2d/platformer.json", "file": "examples/level2d/platformer.tscn",
+     "find": "position = Vector2(800, 490)", "replace": "position = Vector2(800, 90)", "expect": "reach"},
+    {"name": "walker slowed down", "run": "replay res://examples/replay/replay.json", "file": "examples/replay/walker.gd",
+     "find": "var speed: float = 200.0", "replace": "var speed: float = 120.0", "expect": "replay_diverged"},
+    {"name": "menu button renamed", "run": "shots res://examples/shots/shots.json", "file": "examples/ui/menu.tscn",
+     "find": "text = \"Play\"", "replace": "text = \"Start\"", "expect": "shot_changed"},
+    {"name": "save skips the opened chest", "run": "save res://examples/save/save.json", "file": "examples/save/game.gd",
+     "find": "\tfor chest: Node in get_tree().get_nodes_in_group(\"persist\"):", "replace": "\tfor chest: Node in get_tree().get_nodes_in_group(\"persist\").slice(0, 1):", "expect": "save_lost_value"}
+  ]
+}
