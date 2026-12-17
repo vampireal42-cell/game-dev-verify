@@ -35,3 +35,19 @@ func test_size_change_fails_everything() -> void:
 	var r: Dictionary = GVShots.compare(_picture(), Image.create(32, 32, false, Image.FORMAT_RGBA8))
 	assert_true(bool(r.get("size_changed", false)))
 	assert_eq(float(r["changed"]), 1.0)
+
+
+func test_masks_and_one_pixel_shifts() -> void:
+	var a := Image.create(64, 32, false, Image.FORMAT_RGBA8)
+	a.fill(Color(0.1, 0.1, 0.1))
+	a.fill_rect(Rect2i(20, 10, 10, 10), Color(1, 1, 1))
+	var shifted := Image.create(64, 32, false, Image.FORMAT_RGBA8)
+	shifted.fill(Color(0.1, 0.1, 0.1))
+	shifted.fill_rect(Rect2i(21, 10, 10, 10), Color(1, 1, 1))  # one pixel to the right
+	assert_eq(int(GVShots.compare(a, shifted, 0.1, 1)["pixels"]), 0, "a one-pixel shift isn't a change")
+	assert_eq(int(GVShots.compare(a, shifted, 0.1, 0)["pixels"]), 20, "unless shift is 0")
+	var clock := a.duplicate() as Image
+	clock.fill_rect(Rect2i(50, 2, 10, 6), Color(1, 0, 0))
+	assert_true(int(GVShots.compare(a, clock)["pixels"]) > 0)
+	var r: Dictionary = GVShots.compare(a, clock, 0.1, 1, [Rect2i(48, 0, 16, 10)] as Array[Rect2i])
+	assert_eq(int(r["pixels"]), 0, "the clock's corner is left out")

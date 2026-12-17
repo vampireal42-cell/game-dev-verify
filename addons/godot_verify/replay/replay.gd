@@ -10,7 +10,10 @@ extends GVTool
 ##                 "track": ["Player"], "props": ["global_position"],
 ##                 "file": "res://verify/replays/level1_route.json" (default from the name),
 ##                 "every": 15 (physics frames between checkpoints), "tolerance": 0.25 (m, or px in 2D),
-##                 "stuck_seconds": 1.5}]}
+##                 "stuck_seconds": 1.5, "seed": 1}]}
+## The global random seed is set before the scene loads, for recording and replay alike, so spawns and
+## loot that use randi()/randf() come out the same. A game that calls randomize() or seeds its own
+## RandomNumberGenerator from the clock needs a switch to keep its seed during a replay.
 
 
 func tool_name() -> String:
@@ -50,6 +53,7 @@ func run_tool() -> Dictionary:
 		count += 1
 		var fps: int = int(rec.get("physics_fps", 60))
 		Engine.physics_ticks_per_second = fps
+		seed(int(rec.get("seed", spec.get("seed", 1))))
 		var root: Node = packed.instantiate()
 		get_tree().root.add_child(root)
 		var now: Array[Dictionary] = await GVReplay.play(root, rec, get_tree())
@@ -81,6 +85,7 @@ func _record(spec: Dictionary) -> Dictionary:
 	var packed := load(str(spec.get("scene", ""))) as PackedScene
 	if packed == null:
 		return {"error": "can't load %s" % spec.get("scene", "")}
+	seed(int(spec.get("seed", 1)))
 	var root: Node = packed.instantiate()
 	get_tree().root.add_child(root)
 	var rec := GVReplay.Recorder.new()
@@ -98,6 +103,7 @@ func _record(spec: Dictionary) -> Dictionary:
 	while not stop[0] and (seconds <= 0.0 or (Time.get_ticks_msec() - started) / 1000.0 < seconds):
 		await get_tree().process_frame
 	var out: Dictionary = rec.result(str(spec.get("scene", "")), spec.get("track", []) as Array, spec.get("props", ["global_position"]) as Array)
+	out["seed"] = int(spec.get("seed", 1))
 	var file: String = _file(spec)
 	GVReport.write_json(file, out)
 	rec.queue_free()

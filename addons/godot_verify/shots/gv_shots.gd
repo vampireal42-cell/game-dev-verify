@@ -3,11 +3,14 @@ extends RefCounted
 ## Screenshot comparison for regression checks: tolerant to the small noise GPUs and filtering make,
 ## strict about real changes. A pixel counts as changed when any channel moved more than
 ## `pixel_tolerance` (0..1); a shot fails when more than `max_changed` of its pixels changed.
+## `shift` (px, default 1): a pixel that matches a baseline pixel that close by hasn't changed, so the
+## one-pixel wobble of anti-aliasing and other GPUs doesn't count. `ignore`: rectangles left out (a clock,
+## particles, anything that moves on its own).
 
 
 ## {"changed": fraction of pixels changed, "pixels": int, "box": Rect2i around them, "diff": Image}.
 ## The diff image is the new shot dimmed, with changed pixels in red.
-static func compare(baseline: Image, now: Image, pixel_tolerance: float = 0.1) -> Dictionary:
+static func compare(baseline: Image, now: Image, pixel_tolerance: float = 0.1, shift: int = 1, ignore: Array[Rect2i] = []) -> Dictionary:
 	var a: Image = baseline.duplicate() as Image
 	var b: Image = now.duplicate() as Image
 	a.convert(Image.FORMAT_RGBA8)
@@ -25,14 +28,28 @@ static func compare(baseline: Image, now: Image, pixel_tolerance: float = 0.1) -
 	var changed: int = 0
 	var lo := Vector2i(w, h)
 	var hi := Vector2i(-1, -1)
+	var masked := PackedByteArray()
+	masked.resize(w * h)
+	for r: Rect2i in ignore:
+		var c: Rect2i = r.intersection(Rect2i(0, 0, w, h))
+		for y: int in range(c.position.y, c.end.y):
+			for x: int in range(c.position.x, c.end.x):
+				masked[y * w + x] = 1
 	for i: int in range(0, db.size(), 4):
-		var moved: bool = absi(da[i] - db[i]) > limit or absi(da[i + 1] - db[i + 1]) > limit \
-			or absi(da[i + 2] - db[i + 2]) > limit or absi(da[i + 3] - db[i + 3]) > limit
+		var p: int = i / 4
+		var x: int = p % w
+		var y: int = p / w
+		var moved: bool = masked[p] == 0 and _differs(da, db, i, i, limit)
+		if moved and shift > 0:
+			# Anti-aliasing and other GPUs move edges by a pixel: a match close by isn't a change.
+			for dy: int in range(-shift, shift + 1):
+				for dx: int in range(-shift, shift + 1):
+					var nx: int = x + dx
+					var ny: int = y + dy
+					if moved and nx >= 0 and ny >= 0 and nx < w and ny < h and not _differs(da, db, (ny * w + nx) * 4, i, limit):
+						moved = false
 		if moved:
 			changed += 1
-			var p: int = i / 4
-			var x: int = p % w
-			var y: int = p / w
 			lo = Vector2i(mini(lo.x, x), mini(lo.y, y))
 			hi = Vector2i(maxi(hi.x, x), maxi(hi.y, y))
 			out[i] = 255
@@ -46,7 +63,15 @@ static func compare(baseline: Image, now: Image, pixel_tolerance: float = 0.1) -
 		out[i + 3] = 255
 	diff.set_data(w, h, false, Image.FORMAT_RGBA8, out)
 	var box: Rect2i = Rect2i(lo, hi - lo + Vector2i.ONE) if changed > 0 else Rect2i()
-	return {"changed": changed / float(maxi(w * h, 1)), "pixels": changed, "box": box, "diff": diff}
+	var counted: int = w * h
+	for v: int in masked:
+		counted -= v
+	return {"changed": changed / float(maxi(counted, 1)), "pixels": changed, "box": box, "diff": diff}
+
+
+static func _differs(a: PackedByteArray, b: PackedByteArray, ia: int, ib: int, limit: int) -> bool:
+	return absi(a[ia] - b[ib]) > limit or absi(a[ia + 1] - b[ib + 1]) > limit \
+		or absi(a[ia + 2] - b[ib + 2]) > limit or absi(a[ia + 3] - b[ib + 3]) > limit
 
 
 ## Baseline | new | diff side by side, for a person to look at before accepting a change.

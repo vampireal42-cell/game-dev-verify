@@ -5,8 +5,11 @@ extends GVTool
 ## Runs windowed (rendering needs a GPU); gv.sh does that. Config (verify/shots.json):
 ##   {"shots": [{"name": "menu", "scene": "res://ui/menu.tscn", "size": [640, 360],
 ##               "camera": "Path/To/Camera3D" (optional; else the scene's first camera),
-##               "frames": 10 (frames to wait before the picture)}],
-##    "baselines": "res://verify/baselines", "pixel_tolerance": 0.1, "max_changed": 0.0005}
+##               "frames": 10 (frames to wait before the picture),
+##               "ignore": [[x, y, w, h]] (px rectangles left out), "ignore_nodes": ["HUD/Clock"] (Controls
+##               left out wherever they are drawn), "seed": 1 (random seed before the scene loads)}],
+##    "baselines": "res://verify/baselines", "pixel_tolerance": 0.1, "max_changed": 0.0005,
+##    "shift": 1 (px: a pixel matching the baseline this close by isn't a change)}
 ## A shot with no baseline yet gets one, as a warning: look at it once, since everything after is
 ## compared with it. Compare sheets (baseline | new | diff in red) go to reports/gv/shots/.
 
@@ -53,7 +56,7 @@ func run_tool() -> Dictionary:
 			lines.append("%-20s %s" % [name, "new baseline" if first else "accepted as the new baseline"])
 			continue
 		var base := Image.load_from_file(ProjectSettings.globalize_path(base_path))
-		var r: Dictionary = GVShots.compare(base, shot, tol)
+		var r: Dictionary = GVShots.compare(base, shot, tol, int(spec.get("shift", config.get("shift", 1))), _mask)
 		var sheet_path: String = "%s/%s_compare.png" % [out_dir, name]
 		var changed: float = float(r["changed"])
 		data[name] = {"changed": snappedf(changed, 0.00001), "box": [r["box"].position.x, r["box"].position.y, r["box"].size.x, r["box"].size.y]}
@@ -68,10 +71,14 @@ func run_tool() -> Dictionary:
 
 
 ## Renders one shot in its own viewport: {"scene", "size", "camera", "frames"}. Null if it can't load.
+var _mask: Array[Rect2i] = []
+
+
 func render(spec: Dictionary) -> Image:
 	var packed := load(str(spec.get("scene", ""))) as PackedScene
 	if packed == null:
 		return null
+	seed(int(spec.get("seed", 1)))
 	var size_v: Array = spec.get("size", [640, 360]) as Array
 	var vp := SubViewport.new()
 	vp.size = Vector2i(int(size_v[0]), int(size_v[1]))
@@ -96,5 +103,14 @@ func render(spec: Dictionary) -> Image:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	var img: Image = vp.get_texture().get_image()
+	_mask.clear()
+	for r: Variant in spec.get("ignore", []) as Array:
+		var a: Array = r as Array
+		_mask.append(Rect2i(int(a[0]), int(a[1]), int(a[2]), int(a[3])))
+	for path: Variant in spec.get("ignore_nodes", []) as Array:
+		var c := scene.get_node_or_null(str(path)) as Control
+		if c != null:
+			var g: Rect2 = c.get_global_rect()
+			_mask.append(Rect2i(Vector2i(g.position.floor()), Vector2i(g.size.ceil())))
 	vp.queue_free()
 	return img
