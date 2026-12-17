@@ -5,16 +5,16 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Godot 4.7+](https://img.shields.io/badge/Godot-4.7%2B-478cbf.svg)](https://godotengine.org)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757.svg)](#install)
-[![Checks](https://img.shields.io/badge/checks-33-blue.svg)](#the-checks)
-[![Skills](https://img.shields.io/badge/skills-18-blue.svg)](#skills-for-agents)
+[![Checks](https://img.shields.io/badge/checks-36-blue.svg)](#the-checks)
+[![Skills](https://img.shields.io/badge/skills-19-blue.svg)](#skills-for-agents)
 
 An agent can add a door, retarget a rifle animation or restyle a menu in seconds, and then tell you it
 works. It doesn't know that the player no longer fits through the door, that the stock now goes through
 the character's face, or that the Quit button falls off the screen at 1280x800. Neither do you, until
 you play it.
 
-Game-Dev-Verify is **checks, not hands**: 33 checks that look inside the running engine and answer with
-numbers, and 18 skills that tell an agent which checks to run, how to read them, and what it must never
+Game-Dev-Verify is **checks, not hands**: 36 checks that look inside the running engine and answer with
+numbers, and 19 skills that tell an agent which checks to run, how to read them, and what it must never
 do to make them pass. Godot 4 today, built so Unity and Unreal can follow ([docs/engines.md](docs/engines.md)).
 
 ![gv demo: sixteen example checks in about a minute, each catching the bug its example hides](docs/images/demo.svg)
@@ -46,6 +46,7 @@ LEVEL AUDIT FAILED (an area graded C or worse)
 | "Saving works", but the gold isn't in the file | `save`: save, reload, compare |
 | An action the code reads but no key presses; a build that leaves its data behind | `input`, `export` |
 | Red and green teams; subtitles gone before anyone can read them | `a11y`: colour-blind views, subtitle timing |
+| Nobody mashed buttons, nobody walked the level after the change | `monkey`, `bot`: random input from a seed, a bot with the real controls |
 | "It's done", with half the design brief unproven | `brief`: each line graded built, broken, missing or unchecked |
 
 Every check exits 0 (passed), 1 (failed) or 2 (**not run, which is never a pass**), prints what it looked
@@ -146,6 +147,9 @@ changed.
 | Check | Run | Answers |
 |---|---|---|
 | Input replay | `gv.sh replay CONFIG` | A recorded play-through fed back frame by frame: fails when the player leaves the route or gets stuck. |
+| Random input | `gv.sh monkey CONFIG` | The game's own actions pressed at random from a seed: errors, NaN positions, leaving the world; each problem saved as a replay. |
+| Bot playtest | `gv.sh bot CONFIG` | A bot heads for each goal with the real controls (by navmesh when there is one): reached in how long, or where it got stuck. |
+| Determinism | `gv.sh determinism CONFIG` | The same seed and input twice: the first node and moment the runs split, for replays, lockstep and rollback. |
 | Co-op smoke | `gv.sh coop CONFIG` | A real host and clients on this machine, stepped in sync, with lag, loss, leavers and late joiners; `same` keys catch desync. |
 | Save/load | `gv.sh save CONFIG` | The game's own save, a fresh load, and every value and persist node compared. |
 | Export | `gv.sh export [CONFIG]` | Presets, templates, files the export drops (excluded, or data the code opens that isn't shipped); `--build` exports for real. |
@@ -189,6 +193,7 @@ Claude Code skills, in [skills/](skills/):
 | `gv-audio` | After adding sounds or changing buses. |
 | `gv-assets` | After importing models, textures or sounds. |
 | `gv-regression` | After visual, level or movement changes: screenshots, input replay, the dashboard. |
+| `gv-playtest` | After changing controls, movement or levels; "playtest it"; replays or netcode drifting apart. |
 | `gv-systems` | Save/load, physics, input map, export and accessibility: when a player reports a lost save, a bullet through a wall, a dead key or colours they can't tell apart; before a release. |
 | `gv-coop-smoke` | After changing networking. |
 | `gv-perf` | After adding per-frame work, or when it's slow. |

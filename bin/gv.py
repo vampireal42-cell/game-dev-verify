@@ -36,6 +36,9 @@ Usage: gv [--project DIR] <command> [args...]
   measure                find player bodies, rigs, levels, screens and settings, for setup
   shots CONFIG           screenshot regression against baselines (windowed; --accept NAME|all)
   replay CONFIG          replay recorded input; fail if the route changed (--record NAME, --update)
+  monkey CONFIG          random presses of the game's own actions from a seed: errors, NaN, leaving the world
+  determinism CONFIG     the same seed and input twice: where the runs split
+  bot CONFIG             a bot plays with the real controls toward each goal: reached, stuck, timed out
   brief FILE             grade a design brief's tagged lines: built / broken / missing / unchecked
   all [--skip a,b]       every check with a config in verify/ (verify/ui.json runs ui, ...): the GVTool checks
                          in one Godot launch, the rest one by one; a table at the end (+ --new, --only a,b)
@@ -104,7 +107,12 @@ TOOLS = {
     "measure": ("measure/measure.tscn", None, False),
     "shots": ("shots/shots.tscn", "required", True),
     "replay": ("replay/replay.tscn", "required", False),
+    "monkey": ("play/monkey.tscn", "required", False),
+    "determinism": ("play/determinism.tscn", "required", False),
+    "bot": ("play/bot.tscn", "required", False),
 }
+# Play checks step physics as fast as the machine can: a minute of play in seconds.
+FIXED_FPS = {"perf", "monkey", "determinism", "bot"}
 # Checks built on GVTool: "gv all" runs them in one Godot process.
 BATCHABLE = {"anim", "fit", "anim2d", "assets", "audio", "data", "health", "level2d", "rpc", "replay", "tiles", "ui",
              "physics", "save", "input", "export"}
@@ -118,7 +126,9 @@ DEMO = ["load --skip res://addons", "level res://examples/level/level.json", "an
         "tiles res://examples/tileset/tiles.json", "physics res://examples/physics/physics.json",
         "save res://examples/save/save.json", "input res://examples/input/input.json",
         "export res://examples/export/export.json", "a11y res://examples/a11y/a11y.json",
-        "replay res://examples/replay/replay.json", "brief res://examples/brief/brief.md"]
+        "replay res://examples/replay/replay.json", "monkey res://examples/play/monkey.json",
+        "determinism res://examples/play/determinism.json", "bot res://examples/play/bot.json",
+        "brief res://examples/brief/brief.md"]
 # A tool scene whose own script can't load never quits: stop as soon as Godot says so.
 ERROR_LINE = re.compile(r"SCRIPT ERROR: (Parse|Compile) Error|Failed to load script \"res://addons/godot_verify/")
 
@@ -540,7 +550,8 @@ def dispatch(project, command, args):
         rest = ["--config", rest[0]] + rest[1:]
     elif config == "optional" and rest and not rest[0].startswith("-"):
         rest = ["--config", rest[0]] + rest[1:]
-    pre = ["--fixed-fps", "60"] if command == "perf" else []  # every frame steps physics once
+    # Every frame steps physics once (a recording is played by a person: real time).
+    pre = ["--fixed-fps", "60"] if command in FIXED_FPS or (command == "replay" and "--record" not in rest) else []
     windowed = windowed or (command == "replay" and "--record" in rest)  # recording needs a person
     return runner.godot(pre + [ADDON + "/" + scene, "--"] + rest, windowed=windowed)
 

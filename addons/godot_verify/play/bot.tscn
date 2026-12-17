@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/godot_verify/play/bot.gd" id="1"]
+
+[node name="Bot" type="Node"]
+script = ExtResource("1")

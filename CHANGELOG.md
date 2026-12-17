@@ -6,6 +6,17 @@
   needs no Git Bash. A run whose own tool script fails to load stops in seconds instead of at the timeout;
   a stopped run takes the Godot it started with it; Godot output in any language can't stall a run.
 - Known findings, trends and the accessibility check run in the engine-neutral core (`core/`).
+- Unknown config keys that look like a typo of a real one warn (`config_typo`).
+- New checks that play the game: `monkey` (random input from a seed: errors, NaN, leaving the world; each
+  problem saved as a replay), `bot` (heads for each goal with the real controls: reached, stuck, timed
+  out; its route saved as a replay) and `determinism` (the same seed and input twice: where they split).
+  Skill: `gv-playtest`. Play checks and replays step physics as fast as the machine can.
+- `gv all`: every check with a config in `verify/`, most of them in one Godot launch, then a table.
+- `gv-systems` skill for save, physics, input, export and accessibility; routing evals for them.
+- `tools_dev/mutate.py`: plants 14 bugs in the examples and counts what the checks catch (14 of 14).
+- From a trial on Godot's official demos: fewer false alarms in health (`$Node.method()`), input
+  (split-screen copies of actions, per-device pads), physics tunnel probes (GridMap levels, fall speed
+  into floors); clearer TileSet and measure output. The screenshot check no longer excuses changed text.
 
 ## 0.5.0
 

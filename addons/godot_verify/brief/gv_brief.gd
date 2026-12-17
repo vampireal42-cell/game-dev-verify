@@ -26,7 +26,8 @@ const TOOLS: Dictionary = {
 	"audio": ["audio/audio_audit.tscn", true], "assets": ["assets/asset_audit.tscn", true], "data": ["health/data_check.tscn", true],
 	"perf": ["perf/perf_probe.tscn", true], "coop": ["coop_smoke/coop_smoke.tscn", true], "soak": ["soak/soak_probe.tscn", true],
 	"level2d": ["level2d/level_audit_2d.tscn", true], "tiles": ["tileset/tileset_check.tscn", true], "anim2d": ["anim2d/anim_check_2d.tscn", true],
-	"replay": ["replay/replay.tscn", true], "shots": ["shots/shots.tscn", true],
+	"replay": ["replay/replay.tscn", true], "monkey": ["play/monkey.tscn", true],
+	"determinism": ["play/determinism.tscn", true], "bot": ["play/bot.tscn", true], "shots": ["shots/shots.tscn", true],
 	"physics": ["physics/physics_check.tscn", true], "save": ["saveload/save_check.tscn", true],
 	"input": ["input/input_check.tscn", true], "export": ["export/export_check.tscn", true], "a11y": ["core:a11y.py", true],
 }
@@ -104,6 +105,8 @@ func run_one(tool: String, args: PackedStringArray, out_md: String, seconds: int
 		return {"code": 2, "findings": [], "count": 0, "error": "no check called '%s' (one of: exists, %s)" % [tool, ", ".join(TOOLS.keys())]}
 	var spec: Array = TOOLS[tool]
 	var cmd: PackedStringArray = ["--headless", "--path", ProjectSettings.globalize_path("res://"), ADDON + str(spec[0]), "--"]
+	if tool in ["perf", "replay", "monkey", "determinism", "bot"]:
+		cmd = PackedStringArray(["--fixed-fps", "60"]) + cmd  # physics frames as fast as it can
 	var exe: String = OS.get_executable_path()
 	var rest: PackedStringArray = args.duplicate()
 	# Engine-neutral checks are Python in core/ (this repo) or tools/core/ (an installed project).

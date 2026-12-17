@@ -20,7 +20,8 @@ const CHECKS: Dictionary = {
 	"physics": ["physics/physics_check.tscn", 1], "anim": ["anim/anim_check.tscn", 1], "fit": ["anim/grip_fit.tscn", 1],
 	"anim2d": ["anim2d/anim_check_2d.tscn", 1], "ui": ["ui/ui_check.tscn", 1], "a11y": ["", 1],
 	"audio": ["audio/audio_audit.tscn", 1], "assets": ["assets/asset_audit.tscn", 1], "data": ["health/data_check.tscn", 1],
-	"save": ["saveload/save_check.tscn", 1], "replay": ["replay/replay.tscn", 1], "shots": ["shots/shots.tscn", 1],
+	"save": ["saveload/save_check.tscn", 1], "replay": ["replay/replay.tscn", 1], "monkey": ["play/monkey.tscn", 1],
+	"determinism": ["play/determinism.tscn", 1], "bot": ["play/bot.tscn", 1], "shots": ["shots/shots.tscn", 1],
 	"perf": ["perf/perf_probe.tscn", 1], "coop": ["coop_smoke/coop_smoke.tscn", 1], "soak": ["soak/soak_probe.tscn", 1],
 }
 ## Report names that differ from the command.

@@ -45,6 +45,12 @@ class Calls(unittest.TestCase):
         self.assertTrue(self.calls[-1][1], "recording needs a window")
         self.run_gv("replay", "c.json")
         self.assertFalse(self.calls[-1][1])
+        self.run_gv("replay", "c.json")
+        self.assertEqual(self.calls[-1][0][:2], ["--fixed-fps", "60"], "a replay counts frames: as fast as it can")
+        self.run_gv("replay", "c.json", "--record", "walk")
+        self.assertNotIn("--fixed-fps", self.calls[-1][0], "a person plays a recording in real time")
+        self.run_gv("monkey", "c.json")
+        self.assertEqual(self.calls[-1][0][:3], ["--fixed-fps", "60", "res://addons/godot_verify/play/monkey.tscn"])
         self.run_gv("perf", "c.json")
         self.assertEqual(self.calls[-1][0][:2], ["--fixed-fps", "60"])
 

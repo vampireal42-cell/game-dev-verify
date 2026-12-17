@@ -300,6 +300,56 @@
       ],
       "subtitles": [],
       "_todo": "Find colours that carry meaning (teams, rarity, good/bad, map markers) and list each group. Add subtitle files (srt, json, csv) if the game has voice lines. images: the screenshot baselines, for colour-blind views."
+    },
+    "monkey": {
+      "runs": [
+        {
+          "name": "level1",
+          "scene": "res://REPLACE/level.tscn",
+          "seconds": 60,
+          "seeds": [
+            1,
+            2,
+            3
+          ],
+          "player": "Player"
+        }
+      ],
+      "_todo": "List the main levels (and menus with \"mouse\": true). Actions default to every project action not starting with ui_; skip ones that quit or open menus. Set bounds if the player can leave the world without falling."
+    },
+    "determinism": {
+      "runs": [
+        {
+          "name": "level1",
+          "scene": "res://REPLACE/level.tscn",
+          "seconds": 10,
+          "seed": 1,
+          "track": [
+            "Player",
+            "group:enemies"
+          ]
+        }
+      ],
+      "_todo": "Only if the game needs determinism (replays, lockstep or rollback netcode, seeded levels): ask the owner. Track the player and the groups of things that move or spawn."
+    },
+    "bot": {
+      "runs": [
+        {
+          "name": "level1",
+          "scene": "res://REPLACE/level.tscn",
+          "player": "Player",
+          "mode": "platformer",
+          "goals": [
+            "REPLACE/Goal"
+          ],
+          "actions": {
+            "left": "move_left",
+            "right": "move_right",
+            "jump": "jump"
+          }
+        }
+      ],
+      "_todo": "Goals in the order a player meets them. Action names from the input map (gv.sh measure lists them). 3D games that move relative to the camera keep camera_relative."
     }
   }
 }

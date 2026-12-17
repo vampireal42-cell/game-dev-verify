@@ -1,0 +1,6 @@
+{
+  "runs": [
+    {"name": "drift", "scene": "res://examples/play/drift.tscn", "seconds": 3, "seed": 7,
+     "track": ["group:crates", "Wind"], "input": "none"}
+  ]
+}

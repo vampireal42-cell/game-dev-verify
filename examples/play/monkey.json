@@ -1,0 +1,7 @@
+{
+  "runs": [
+    {"name": "course", "scene": "res://examples/play/course.tscn", "seconds": 20, "seeds": [1, 2],
+     "actions": ["ui_left", "ui_right", "ui_accept", "ui_cancel"], "player": "Player",
+     "bounds": {"min": [-200, -800], "max": [1200, 200]}}
+  ]
+}
