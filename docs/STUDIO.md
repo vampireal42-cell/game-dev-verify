@@ -1,6 +1,6 @@
-# The studio: design (draft)
+# Game-Dev-Forge: design (draft)
 
-Status: draft. The owner's decisions of 2026-12-17 are at the end; the studio's name is still open. Nothing here is built yet.
+Status: draft. The owner's decisions of 2026-12-17 are at the end. Nothing here is built yet.
 
 ## The idea
 
@@ -90,8 +90,10 @@ the engine's own (`gv`, `gv-unity`, `gv-unreal`).
 
 ## Decisions (owner, 2026-12-17)
 
-1. **Name:** the studio gets its own name, with game-dev-verify inside it as the Checker. The name itself
-   is still to choose.
+1. **Name: Game-Dev-Forge.** The studio has its own name, with game-dev-verify inside it as the Checker.
+   "Game-Dev-Studio" was dropped: about 80 GitHub repositories already use it, several of them AI
+   game-studio tools. Game-Dev-Forge had one small, inactive look-alike on GitHub (checked 2026-12-17;
+   trademarks, domains and stores not checked).
 2. **Order:** build the studio's first milestone before releasing anything.
 3. **Our own work:** the studio is designed from scratch, not copied from another project. Ideas from
    elsewhere may inform it, but its text, structure and names are our own. `gv-flaky` and `gv-soak`,
