@@ -61,29 +61,7 @@ def write(w, key, value):
         try:
             a.set_editor_property(member, value)
         except Exception:  # noqa: BLE001 - not editable on instances: set it as a Blueprint "Set by name" would
-            set_by_name(a, member, value)
-
-
-def set_by_name(obj, name, value):
-    """The Set ... Property By Name functions Blueprints use: they write a property the editor won't let
-    set_editor_property touch (a variable not editable on instances)."""
-    lib = unreal.get_default_object(unreal.SystemLibrary)
-    if isinstance(value, bool):
-        tries = ["SetBoolPropertyByName"]
-    elif isinstance(value, int):
-        tries = ["SetIntPropertyByName", "SetInt64PropertyByName", "SetDoublePropertyByName", "SetFloatPropertyByName"]
-    elif isinstance(value, float):
-        tries = ["SetDoublePropertyByName", "SetFloatPropertyByName"]
-    else:
-        tries = ["SetStringPropertyByName", "SetNamePropertyByName", "SetTextPropertyByName"]
-    last = None
-    for fn in tries:
-        try:
-            lib.call_method(fn, (obj, name, value))
-            return
-        except Exception as e:  # noqa: BLE001
-            last = e
-    raise RuntimeError("can't set %s: %s" % (name, last))
+            common.set_by_name(a, member, value)
 
 
 def call(w, spec):

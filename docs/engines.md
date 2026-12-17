@@ -55,8 +55,6 @@ in the shared format. [unity/Example](../unity/Example) is a Unity 6 project wit
 | `shots` | Unity renders each shot (with a GPU, overlay canvases drawn by the camera); `core/shots.py` compares it with the baseline. The comparison is engine-neutral and matches Godot's GVShots |
 | `assets` | Models (size per type, centimetres, lying down, pivot, triangles, materials, collision), textures (size, power of two, mipmaps, pixel art), a credits row per asset (the Godot asset audit's config) |
 | `audio` | Unity hands each clip's samples to `core/audio.py` (loudness and peaks, shared with any engine); in Unity: 3D rolloff heard everywhere or out of range, mixer groups, unused sounds |
-| `ui` | Each widget is created in a play session (`WidgetLibrary.Create` through `call_method`: Python hides it) so Slate measures text with the real fonts; with no window there's no real geometry, so the layout at each size is worked out from those sizes and the panels' slots (canvas, boxes, overlay, size box, button, border) under the project's DPI rule. The tree is reached from any widget marked Is Variable (the tree itself is protected) |
-| `save` | Two play sessions: change values (Blueprint variables through the Set ... Property By Name functions, since they aren't editable on instances), call the save function or custom event, start fresh, call load, compare |
 | `monkey`, `determinism`, `replay`, `bot` | Real play mode in batch mode (the run's state survives the script reload in a file); fixed frame time and seed; virtual Input System devices; errors, NaN, falling out, snapshots. A recorder in the editor menu writes replays; the bot steers the move stick along a NavMesh baked in memory |
 | setup | `measure` (player bodies, markers, rigs, screens, input, sounds, settings), presets `action-3d` and `topdown-3d` with `init`, the `gvu-setup` skill, and a GitHub Actions template (`ci/github/game-dev-verify-unity.yml`; needs the project's Unity licence as a secret, so it isn't run here) |
 | next | `anim` held items and feet |
@@ -79,11 +77,40 @@ and enables it with its two engine plugins.
 | `assets` | Static meshes and textures against rules per type (the Godot and Unity config, in metres with height up), credits through the shared `core/credits.py` |
 | `level` | Runs in the editor rather than a commandlet (`-ExecCmds "py ..."`, stopped by `-TestExit` when the check logs `GV\|done`): navigation builds over editor ticks, set to the config's agent and a cell a quarter of its radius in memory; reach, door clearance, stuck markers (capsule overlaps), budgets |
 | `audio` | Loudness and peaks through the shared `core/audio.py` (it reads each SoundWave's source WAV, from its import data), sound classes, unused sounds; placed AudioComponents with no attenuation or a range outside `range_3d` |
-| `physics` | Plays each map (Play In Editor, no window) and watches every simulating body; probe balls added in memory are fired at thin walls and floors. Unreal pushes overlapping bodies apart gently, so `max_speed` 1 (sideways and up only) catches them |
+| `physics` | Plays each map (Play In Editor, no window) and watches every simulating body; probe balls added in memory are fired at thin walls and floors. Unreal pushes overlapping bodies apart gently, so `max_speed` 1 (sideways and up only) catches them. On fixed 1/60 s frames (`-UseFixedTimeStep -FPS=60`): on the machine's own frame rate, one slow frame let a probe ball pass the thick wall |
 | `shots` | Runs with rendering on (`-RenderOffscreen`): a SceneCapture2D at each camera, with auto exposure, motion blur and temporal AA off, captured until two captures match; the comparison is the shared `core/shots.py` |
 | `anim` | AnimSequences against the skeletal meshes that play them (same or compatible skeleton), loop seams through AnimPose at the start and the exact end; Anim Blueprint graphs aren't readable from Python, so state machines aren't checked yet |
+| `ui` | Each widget is created in a play session (`WidgetLibrary.Create` through `call_method`: Python hides it) so Slate measures text with the real fonts; with no window there's no real geometry, so the layout at each size is worked out from those sizes and the panels' slots (canvas, boxes, overlay, size box, button, border) under the project's DPI rule. The tree is reached from any widget marked Is Variable (the tree itself is protected) |
+| `save` | Two play sessions: change values (Blueprint variables through the Set ... Property By Name functions, since they aren't editable on instances), call the save function or custom event, start fresh, call load, compare |
 | `monkey`, `determinism`, `replay`, `bot` | Play In Editor with `-UseFixedTimeStep -FPS=60`; Enhanced Input actions injected into the player each frame (the input subsystem is found by iterating objects: Python has no getter for it); errors read back from the log; replays name actions (`/Game/Input/IA_Move`) where Unity's name device controls |
 
 `unreal/Example` is Blueprint-only, built by editor Python, with three assets deleted on purpose. A
 planted failing test would need a C++ module (and a compiler for everyone running the demo), so the
 failing-test path is covered by a unit test on a written report instead. Tested on Unreal 5.9.
+
+### Inside the open editor: the GameDevVerify toolset (Unreal 5.9)
+
+Unreal 5.9 ships a Toolset Registry (editor functions offered to AI agents) and Unreal MCP, an MCP
+server in the editor that offers every registered toolset. The plugin's `init_unreal.py` registers
+`gv_unreal.toolset.GameDevVerifyToolset` when the editor starts, with three tools:
+
+| Tool | What it does |
+|---|---|
+| `list_checks` | The checks, what each finds, and the configs in `verify/` |
+| `run_check(check, config, options)` | Runs a check in the open editor and returns its verdict and findings as JSON; writes the same reports as gv-unreal |
+| `read_report(check)` | The last `reports/gv/CHECK.md` |
+
+The checks are the same code (`gv_unreal/dispatch.py`), run by `gv_unreal/live.py`, which waits for
+the check on the editor's asyncio loop. The headless run quits the editor when a check is done; here,
+`common.done()` hands the result back to the waiting tool call instead. The differences:
+- It refuses while play in editor runs, and, for checks that open maps, while a map has unsaved changes.
+  The map that was open is opened again afterwards.
+- The play checks and physics can't use `-UseFixedTimeStep`, a start-up flag. Instead, the engine's fixed frame
+  rate is set to 60 for the run (every frame exactly 1/60 s, at real speed) and then put back to the
+  project's `DefaultEngine.ini` value. Python can't read the value it had, so a fixed frame rate set
+  only in this editor session is lost.
+- A check that raises inside a tick never says it's done, so the tool watches the log for a Python
+  error from `gv_unreal` and returns it rather than waiting out its timeout.
+
+Each check takes 1 to 15 seconds here, against 15 to 60 headless, most of which is the editor
+starting. The headless command stays: for CI, for older engines, and when no editor is open.

@@ -3,8 +3,12 @@ Needs Unreal (skipped without it): python tests/unreal/test_example.py. About a 
 import importlib
 import json
 import os
+import socket
+import subprocess
 import sys
+import time
 import unittest
+import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..")
@@ -98,6 +102,95 @@ class UnrealExample(unittest.TestCase):
     def test_project_tests_run(self):
         rc, found = self.run_check("test")
         self.assertEqual(rc, 0, found)
+
+
+TOOLSET = "gv_unreal.toolset.GameDevVerifyToolset"
+
+
+def has_toolsets():
+    """Unreal 5.9's Toolset Registry and MCP server (the GameDevVerify toolset needs both)."""
+    engine = os.path.dirname(os.path.dirname(os.path.dirname(UNREAL))) if UNREAL else ""  # Engine/Binaries/Win64/UnrealEditor-Cmd.exe
+    return all(os.path.isdir(os.path.join(engine, "Plugins", "Experimental", p)) for p in ("ToolsetRegistry", "ModelContextProtocol"))
+
+
+class Mcp:
+    """The least of an MCP client over streamable HTTP: what Claude Code does with Unreal MCP."""
+
+    def __init__(self, url):
+        self.url, self.sid, self.n = url, None, 0
+        self.post({"method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "gv-test", "version": "1"}}})
+        self.post({"method": "notifications/initialized"}, notify=True)
+
+    def post(self, body, notify=False):
+        body = dict(body, jsonrpc="2.0")
+        if not notify:
+            self.n += 1
+            body["id"] = self.n
+        headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+        if self.sid:
+            headers["Mcp-Session-Id"] = self.sid
+        with urllib.request.urlopen(urllib.request.Request(self.url, json.dumps(body).encode(), headers), timeout=900) as r:
+            self.sid = r.headers.get("Mcp-Session-Id") or self.sid
+            text = r.read().decode("utf-8", "replace")
+        if text.strip() and not text.lstrip().startswith("{"):
+            text = [l[5:].strip() for l in text.splitlines() if l.startswith("data:")][-1]
+        return json.loads(text) if text.strip() else None
+
+    def tool(self, name, **arguments):
+        res = self.post({"method": "tools/call", "params": {"name": "call_tool", "arguments": {"toolset_name": TOOLSET, "tool_name": name, "arguments": arguments}}})["result"]
+        if res.get("isError"):
+            raise AssertionError(res["content"][0]["text"])
+        return json.loads(res["structuredContent"]["returnValue"]) if name != "read_report" else res["structuredContent"]["returnValue"]
+
+
+@unittest.skipUnless(UNREAL and has_toolsets(), "no Unreal 5.9 editor (Toolset Registry, Unreal MCP)")
+class UnrealToolset(unittest.TestCase):
+    """The GameDevVerify toolset in an open editor, called through Unreal's own MCP server. About two minutes."""
+
+    @classmethod
+    def setUpClass(cls):
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        editor = os.path.join(os.path.dirname(UNREAL), "UnrealEditor" + (".exe" if UNREAL.endswith(".exe") else ""))
+        log = os.path.join(EXAMPLE, "Saved", "Logs", "gv-toolset-test.log")
+        cls.proc = subprocess.Popen([editor, os.path.abspath(os.path.join(EXAMPLE, "Example.uproject")), "-RenderOffscreen", "-nosplash", "-nosound",
+                                     "-NoLiveCoding", "-ExecCmds=ModelContextProtocol.StartServer %d" % port, "-abslog=" + log],
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        cls.mcp, deadline = None, time.time() + 600
+        while time.time() < deadline and cls.proc.poll() is None:
+            time.sleep(3)
+            try:
+                mcp = Mcp("http://127.0.0.1:%d/mcp" % port)
+                listed = mcp.post({"method": "tools/call", "params": {"name": "list_toolsets", "arguments": {}}})
+                if TOOLSET in json.dumps(listed):
+                    cls.mcp = mcp
+                    break
+            except OSError:
+                pass
+
+    @classmethod
+    def tearDownClass(cls):
+        gvx.gv.stop_tree(cls.proc)
+
+    def setUp(self):
+        self.assertIsNotNone(self.mcp, "the editor's MCP server never offered the GameDevVerify toolset")
+
+    def test_list_checks(self):
+        listed = self.mcp.tool("list_checks")
+        self.assertIn("ui", [c["check"] for c in listed["checks"]])
+        self.assertIn("verify/ui.json", listed["configs"])
+
+    def test_run_check_in_the_open_editor(self):
+        res = self.mcp.tool("run_check", check="ui", config="verify/ui.json")
+        self.assertEqual(res["exit"], 1, res)
+        self.assertTrue(any(f["check"] == "focus_unreachable" and "Btn_Secret" in f["text"] for f in res["findings"]), res)
+        self.assertIn("focus_unreachable", self.mcp.tool("read_report", check="ui"))
+        res = self.mcp.tool("run_check", check="replay", config="verify/replay.json")  # a play check: fixed 1/60 s frames
+        self.assertTrue(any(f["check"] == "replay_diverged" and "Player" in f["text"] for f in res["findings"]), res)
+
+    def test_unknown_check_is_not_run(self):
+        self.assertEqual(self.mcp.tool("run_check", check="nope")["exit"], 2)
 
 
 if __name__ == "__main__":

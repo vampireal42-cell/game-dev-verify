@@ -10,8 +10,28 @@ import sys
 import unreal
 
 
+PLUGIN = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+CHECKOUT = os.path.dirname(os.path.dirname(os.path.dirname(PLUGIN)))  # game-dev-verify's checkout: unreal/Plugins/GameDevVerify
+
+
+def tools_dir():
+    """Where gv-unreal.py and core/ are: the project's tools/ (gv-unreal install), else this checkout's bin/."""
+    for d in (os.path.join(project(), "tools"), os.path.join(CHECKOUT, "bin")):
+        if os.path.isfile(os.path.join(d, "gv-unreal.py")):
+            return d
+    return ""
+
+
+def core_dir():
+    """GV_CORE (gv-unreal passes it), else the project's tools/core, else this checkout's core/."""
+    for d in (os.environ.get("GV_CORE", ""), os.path.join(project(), "tools", "core"), os.path.join(CHECKOUT, "core")):
+        if d and os.path.isfile(os.path.join(d, "report.py")):
+            return d
+    return ""
+
+
 def core(name):
-    path = os.environ.get("GV_CORE", "")
+    path = core_dir()
     if path and path not in sys.path:
         sys.path.insert(0, path)
     return __import__(name)
@@ -26,7 +46,16 @@ def arg(argv, name, default=None):
 
 
 def project():
-    return os.environ.get("GV_PROJECT") or unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
+    """The project the editor has open. GV_PROJECT (gv-unreal passes it) only when it is that project: an editor
+    started from a shell where it names another one (a Godot run, say) still checks its own."""
+    own = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
+    given = os.environ.get("GV_PROJECT", "")
+    try:
+        if given and os.path.samefile(given, own):
+            return given
+    except OSError:
+        pass
+    return own
 
 
 def config(argv):
@@ -39,11 +68,42 @@ def config(argv):
         return json.load(fh)
 
 
+def set_by_name(obj, name, value):
+    """The Set ... Property By Name functions Blueprints use: they write a property the editor won't let
+    set_editor_property touch (a variable not editable on instances)."""
+    lib = unreal.get_default_object(unreal.SystemLibrary)
+    if isinstance(value, bool):
+        tries = ["SetBoolPropertyByName"]
+    elif isinstance(value, int):
+        tries = ["SetIntPropertyByName", "SetInt64PropertyByName", "SetDoublePropertyByName", "SetFloatPropertyByName"]
+    elif isinstance(value, float):
+        tries = ["SetDoublePropertyByName", "SetFloatPropertyByName"]
+    else:
+        tries = ["SetStringPropertyByName", "SetNamePropertyByName", "SetTextPropertyByName"]
+    last = None
+    for fn in tries:
+        try:
+            lib.call_method(fn, (obj, name, value))
+            return
+        except Exception as e:  # noqa: BLE001
+            last = e
+    raise RuntimeError("can't set %s: %s" % (name, last))
+
+
 DONE = "GV|done"
 
 
+# Set by the toolset (gv_unreal.live) when a check runs inside the editor someone has open: then a finished
+# check calls it instead of quitting the editor.
+LIVE_DONE = None
+
+
 def done():
-    """Tells gv-unreal the check is over (it stops the editor on this line: -TestExit) and quits the editor."""
+    """The check is over. Headless: tells gv-unreal (it stops the editor on this line: -TestExit) and quits the
+    editor. Inside an open editor (the toolset): tells the waiting tool call, and leaves the editor alone."""
+    if LIVE_DONE is not None:
+        LIVE_DONE()
+        return
     unreal.log(DONE)
     try:
         unreal.SystemLibrary.quit_editor()

@@ -314,6 +314,19 @@ tools/gv-unreal.sh test       # the project's automation tests (Project.Maps.PIE
 Each run starts the editor headless (about 15 to 60 s). [unreal/Example](unreal/Example) is a small
 Blueprint-only project with assets deleted on purpose. Tested on Unreal 5.9.
 
+**In the open editor, through Unreal MCP (Unreal 5.9).** Unreal 5.9 has an MCP server built in.
+The plugin registers its checks with it as a toolset (`run_check`, `list_checks`, `read_report`), so
+Claude can run them in the editor you have open: no closing it, about 1 to 15 s a check. Start the
+server in the editor (Edit > Project Settings > Plugins > Unreal MCP > Auto Start Server, or the
+console command `ModelContextProtocol.StartServer`), then connect Claude Code to it:
+
+```bash
+claude mcp add --transport http unreal-editor http://127.0.0.1:8000/mcp
+```
+
+The toolset refuses while you're playing in the editor, and, for checks that open other maps, while a
+map has unsaved changes.
+
 ## This repo's own tests
 
 The repo root is a small Godot test project. Every example fails on purpose somewhere:

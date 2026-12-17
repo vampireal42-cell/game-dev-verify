@@ -51,6 +51,8 @@ EDITOR_CHECKS = {"level", "shots", "physics", "ui", "save", "monkey", "determini
 GRAPHICS_CHECKS = {"shots"}
 # Played one fixed 1/60 s frame at a time, as fast as the machine goes, so runs repeat exactly.
 PLAY_CHECKS = {"monkey", "determinism", "replay", "bot"}  # these render: a GPU, offscreen
+# Also on fixed 1/60 s frames: physics, whose probe balls would pass a thick wall on one slow frame.
+FIXED_STEP_CHECKS = PLAY_CHECKS | {"physics"}
 
 
 def core_dir():
@@ -308,7 +310,7 @@ def cmd_check(unreal, project, command, args, timeout):
     os.makedirs(os.path.dirname(log), exist_ok=True)
     line = " ".join([script, command] + [a.replace("\\", "/") for a in rest])
     if command in EDITOR_CHECKS:
-        extra = ["-ExecCmds=py " + line, "-TestExit=GV|done"] + (["-UseFixedTimeStep", "-FPS=60"] if command in PLAY_CHECKS else [])
+        extra = ["-ExecCmds=py " + line, "-TestExit=GV|done"] + (["-UseFixedTimeStep", "-FPS=60"] if command in FIXED_STEP_CHECKS else [])
     else:
         extra = ["-run=pythonscript", "-script=" + line]
     marker = os.path.join(project, "reports", "gv", ".last")
