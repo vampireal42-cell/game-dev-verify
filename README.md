@@ -17,7 +17,7 @@ Game-Dev-Verify is **checks, not hands**: 28 tools that look inside the running 
 numbers, and 17 skills that tell an agent which checks to run, how to read them, and what it must never
 do to make them pass. Godot 4 today, built so Unity and Unreal can follow ([docs/engines.md](docs/engines.md)).
 
-![bin/gv.sh demo: eleven example checks in a minute, each catching the bug its example hides](docs/images/demo.svg)
+![gv demo: sixteen example checks in about a minute, each catching the bug its example hides](docs/images/demo.svg)
 
 ```
 $ tools/gv.sh level verify/level.json
@@ -64,9 +64,15 @@ body and 156° off, to clear and pointing forward.
 
 `gv.sh shots` caught a renamed button: 0.23% of the picture. Unchanged shots measure 0.000%.
 
-![The dashboard: a card per check, recent runs, the graded design brief](docs/images/dashboard.jpg)
+![Team colours red and green, then the same picture as people with deuteranopia, protanopia and tritanopia see it](docs/images/colorblind_teams.png)
 
-`gv.sh dashboard`: every check's last result, the run history and the graded brief, on one page.
+`gv.sh a11y` found that the red and green teams look alike to colour-blind players (difference 7.5 of the
+15 needed): normal vision, then deuteranopia, protanopia and tritanopia.
+
+![The dashboard: a card per check with its trend line, recent runs, the graded design brief](docs/images/dashboard.jpg)
+
+`gv.sh dashboard`: every check's last result with a line of its fails and warnings over the last runs,
+the run history and the graded brief, on one page.
 
 ## Quick start
 
