@@ -1,0 +1,7 @@
+{
+  "screens": [{"scene": "Assets/Scenes/Menu.unity"}],
+  "sizes": [[1920, 1080], [1280, 800]],
+  "min_font_px": 14,
+  "min_contrast": 4.5,
+  "overlap_share": 0.1
+}

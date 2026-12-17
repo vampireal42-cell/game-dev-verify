@@ -46,7 +46,11 @@ in the shared format. [unity/Example](../unity/Example) is a Unity 6 project wit
 |---|---|
 | `load` | Compile errors (from the log, when Unity can't start the check), missing scripts, deleted references, missing shaders, errors logged while loading, broken assets |
 | `test` | Unity Test Framework EditMode or PlayMode tests, through `-runTests` and its NUnit results |
-| next | `ui`, `input`, `save`, `physics`, `level` (NavMesh), `anim` (Animator, held items), `shots`, `replay` |
+| `physics` | Physics stepped from a script (no play mode): falls, overlaps at spawn, bodies that never rest, thin box colliders a fast ball passes |
+| `ui` | uGUI screens at each size under their CanvasScaler: the Godot ui check's findings, with uGUI navigation (in its own assembly, compiled only with com.unity.ugui) |
+| `input` | `.inputactions` assets and the Input Manager's axes against the C# code, and the Active Input Handling setting |
+| `level` | A NavMesh baked in memory from the colliders: reach from start markers to goals, door clearance per body, markers inside geometry, budgets (the Godot level config's keys) |
+| next | `anim` (Animator structure, broken curve bindings; then held items), `save`, `shots`, `assets`, `audio`, play-mode checks, setup |
 
 The editor can't have the project open while a check runs (batch mode would refuse it); the command says so.
 

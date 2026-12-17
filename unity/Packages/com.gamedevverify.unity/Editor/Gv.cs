@@ -20,7 +20,13 @@ namespace GameDevVerify
             new Dictionary<string, Func<string[], Dictionary<string, object>, Result>>
             {
                 ["load"] = LoadCheck.Run,
+                ["physics"] = PhysicsCheck.Run,
+                ["input"] = InputCheck.Run,
+                ["level"] = LevelCheck.Run,
             };
+
+        /// <summary>Checks in other assemblies (compiled only when their package is there) add themselves here.</summary>
+        public static void Register(string name, Func<string[], Dictionary<string, object>, Result> check) => Checks[name] = check;
 
         public static string Project => Path.GetDirectoryName(Application.dataPath);
 
@@ -53,6 +59,11 @@ namespace GameDevVerify
 
         public static int RunCommand(string[] args)
         {
+            if (args.Length > 0 && args[0] == "ui" && !Checks.ContainsKey("ui"))
+            {
+                Print("UI NOT RUN: the ui check needs the uGUI package (com.unity.ugui) in the project");
+                return 2;
+            }
             if (args.Length == 0 || !Checks.ContainsKey(args[0]))
             {
                 Print("unknown command: " + (args.Length > 0 ? args[0] : "(none)") + "; known: " + string.Join(", ", Checks.Keys));
@@ -90,6 +101,12 @@ namespace GameDevVerify
 
         public static List<string> Strings(Dictionary<string, object> config, string key) =>
             config.TryGetValue(key, out var v) && v is List<object> list ? list.Select(x => x?.ToString() ?? "").ToList() : new List<string>();
+
+        public static List<Dictionary<string, object>> Objects(Dictionary<string, object> config, string key) =>
+            config.TryGetValue(key, out var v) && v is List<object> list ? list.OfType<Dictionary<string, object>>().ToList() : new List<Dictionary<string, object>>();
+
+        public static Dictionary<string, object> Object(Dictionary<string, object> config, string key) =>
+            config.TryGetValue(key, out var v) && v is Dictionary<string, object> d ? d : new Dictionary<string, object>();
 
         public static double Number(Dictionary<string, object> config, string key, double fallback) =>
             config.TryGetValue(key, out var v) && v is double d ? d : fallback;

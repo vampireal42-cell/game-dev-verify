@@ -257,14 +257,18 @@ Unity 6 has its own command and skills, on the same reports, dashboard, known fi
 game-dev-verify/bin/gv-unity.sh install /path/to/unity/project   # package, tools/gv-unity.sh, gvu-* skills
 cd /path/to/unity/project                                         # close the Unity editor on it first
 tools/gv-unity.sh load        # compile errors, missing scripts, deleted references, pink materials, load errors
+tools/gv-unity.sh level verify/level.json       # NavMesh reach to every goal, doors each body fits through
+tools/gv-unity.sh physics verify/physics.json   # falling through floors, overlapping at spawn, thin walls
+tools/gv-unity.sh ui verify/ui.json             # uGUI screens at several sizes, gamepad navigation, touch
+tools/gv-unity.sh input       # Input System actions and Input Manager axes against the code
 tools/gv-unity.sh test        # the project's Unity Test Framework tests (--playmode for PlayMode)
 ```
 
 | Skill | When |
 |---|---|
-| `gvu-verify` | After any change to a Unity project: load everything, run the tests. |
+| `gvu-verify` | After any change to a Unity project: load everything, level reach and doors, physics, UI, input, the tests. |
 
-Each run starts Unity in batch mode (about 10 to 30 s). [unity/Example](unity/Example) is a small Unity
+Each run starts Unity in batch mode (about 10 to 30 s); `bin/gv-unity.sh demo` runs them all on the example. [unity/Example](unity/Example) is a small Unity
 project with a bug of each kind planted. More checks follow one at a time; Unreal after Unity
 ([docs/engines.md](docs/engines.md)).
 

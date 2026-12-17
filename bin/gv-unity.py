@@ -3,8 +3,17 @@
 usage: gv-unity [--project DIR] COMMAND [args]
   load [CONFIG]          open every scene and prefab and load every asset: compile errors, missing scripts,
                          deleted references, missing shaders, errors logged while loading (--skip Assets/A,..)
+  level CONFIG           a NavMesh baked in memory: goals the player can't reach, doors a body doesn't fit
+                         through, markers inside walls, budgets
+  physics CONFIG         step each scene's physics: bodies falling out, exploding apart, never resting; thin walls
+                         a fast ball goes through
+  ui CONFIG              uGUI screens at several sizes: off-screen, cut text, overlaps, font size, contrast,
+                         gamepad navigation, touch targets, and every string 40% longer (needs com.unity.ugui)
+  input [CONFIG]         Input System actions and Input Manager axes against the code: missing, unbound, shared,
+                         no gamepad, old input switched off, no rebinding
   test [--playmode]      the project's Unity Test Framework tests (EditMode; --playmode for PlayMode)
   install PROJECT        the package into Packages/, gv-unity into tools/, the gvu-* skills into .claude/skills
+  demo                   every check on unity/Example (each hides bugs on purpose), one line each
   dashboard              reports/gv/index.html from every report, Godot and Unity alike
 Every check exits 0 (passed), 1 (failed) or 2 (not run: never a pass) and writes reports/gv/NAME.md and .json.
 Also: --accept-known, --new (known findings), as gv.
@@ -25,7 +34,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gv  # noqa: E402  (bin/gv.py: history, post-run, dashboard, stopping a process tree; it adds core/ to the path)
 
-COMMANDS = {"load"}  # run inside Unity by GameDevVerify.Gv.Run
+COMMANDS = {"load", "physics", "ui", "input", "level"}  # run inside Unity by GameDevVerify.Gv.Run
 SHOW = re.compile(r"error CS\d+|Aborting batchmode|another Unity instance is running|No valid Unity Editor license|executeMethod class")
 
 
@@ -247,6 +256,35 @@ def cmd_install(target):
     return 0
 
 
+DEMO = ["load", "level verify/level.json", "physics verify/physics.json", "ui verify/ui.json", "input", "test"]
+
+
+def cmd_demo():
+    example = os.path.join(os.path.dirname(HERE), "unity", "Example")
+    if not os.path.isdir(example):
+        print("gv-unity demo runs on unity/Example in a game-dev-verify checkout", file=sys.stderr)
+        return 2
+    import json
+    rows = []
+    for spec in DEMO:
+        parts = spec.split()
+        print("== %s ==" % spec, flush=True)
+        rc = main(["--project", example] + parts)
+        first = ""
+        try:
+            data = json.load(open(os.path.join(example, "reports", "gv", parts[0] + ".json"), encoding="utf-8"))
+            fails = [f for f in data.get("findings", []) if f.get("level") == "fail"]
+            if fails:
+                first = "%s: %s" % (fails[0]["check"], fails[0]["text"])
+        except (OSError, ValueError):
+            pass
+        rows.append((parts[0], rc, first[:100]))
+    print("")
+    for name, rc, first in rows:
+        print("%-8s %-8s %s" % (name, {0: "pass", 1: "FAIL"}.get(rc, "not run"), first))
+    return 0 if all(rc in (0, 1) for _, rc, _ in rows) else 2
+
+
 def main(argv):
     for stream in (sys.stdout, sys.stderr):
         try:
@@ -259,6 +297,8 @@ def main(argv):
     if command in ("", "help", "-h", "--help"):
         print(__doc__.split("\n", 2)[2].strip())
         return 2
+    if command == "demo":
+        return cmd_demo()
     if command == "install":
         return cmd_install(args[0] if args else "")
     if command == "dashboard":

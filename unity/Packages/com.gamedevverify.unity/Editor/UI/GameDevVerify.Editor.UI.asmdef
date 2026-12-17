@@ -1,0 +1,10 @@
+{
+  "name": "GameDevVerify.Editor.UI",
+  "rootNamespace": "GameDevVerify",
+  "references": ["GameDevVerify.Editor", "UnityEngine.UI", "Unity.TextMeshPro"],
+  "includePlatforms": ["Editor"],
+  "autoReferenced": false,
+  "defineConstraints": ["GV_UGUI"],
+  "versionDefines": [{"name": "com.unity.ugui", "expression": "1.0.0", "define": "GV_UGUI"}],
+  "noEngineReferences": false
+}

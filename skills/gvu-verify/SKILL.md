@@ -1,6 +1,6 @@
 ---
 name: gvu-verify
-description: Check a Unity project with game-dev-verify after a change, before saying the work is done - compile errors, every scene and prefab opening without missing scripts, references to deleted objects, pink materials whose shader is gone, errors logged while loading, and the project's Unity Test Framework tests. Use after any change to a Unity project (scripts, scenes, prefabs, materials, renames or deletions), and when asked whether a Unity project is broken.
+description: Check a Unity project with game-dev-verify after a change, before saying the work is done - compile errors, every scene and prefab opening without missing scripts, references to deleted objects, pink materials whose shader is gone, errors logged while loading; physics props falling through floors, exploding apart or bullets through thin walls; uGUI menus broken at other screen sizes, cut text, unreachable with a gamepad; input actions the code asks for that don't exist or are switched off; and the project's Unity Test Framework tests. Use after any change to a Unity project (scripts, scenes, prefabs, materials, renames or deletions), and when asked whether a Unity project is broken.
 ---
 
 game-dev-verify runs Unity in batch mode (no window) through `tools/gv-unity.sh` (PowerShell: `tools\gv-unity.cmd`). `gv-unity install PROJECT`, run from a game-dev-verify checkout, puts it there. Unity can't open a project twice: **ask the user to close the Unity editor on the project** before running a check, and say why.
@@ -10,7 +10,16 @@ game-dev-verify runs Unity in batch mode (no window) through `tools/gv-unity.sh`
    - `load_missing_script`: a GameObject uses a script that was deleted or renamed. Find what the script was (git history, the class name in the scene file) and restore or replace it; don't just remove the component without telling the user.
    - `load_missing_reference`: a field points at an object or asset that was deleted. Assign the right object, or say which one is missing.
    - `load_missing_shader`: a material renders pink. `load_error`: an error logged while the asset loaded (often `OnValidate`), quoted.
-2. If the project has tests: `tools/gv-unity.sh test` runs the EditMode tests (`--playmode` for PlayMode). `test_failed` quotes the test and its message. It needs the Unity Test Framework package (`com.unity.test-framework`); without it the run is "not run".
-3. Each run takes about 10 to 30 seconds (Unity starts each time). Quote the "Looked at" line and every fail finding.
+2. By what changed (each needs its config in `verify/`; `unity/Example/verify` in game-dev-verify has working ones):
+
+   | Changed | Run |
+   |---|---|
+   | Level layout, doors, spawn and goal markers | `tools/gv-unity.sh level verify/level.json`: a NavMesh baked in memory (nothing saved). `reach` (no path from a start to a goal; says how close it gets), `door_clearance` (a body in `must_fit` doesn't fit: widen the door, don't shrink the body), `stuck` (a marker inside geometry), `budget`. Same keys as Godot's level config |
+   | Rigidbodies, colliders, projectiles, level geometry | `tools/gv-unity.sh physics verify/physics.json`: `physics_fell`, `physics_explosion` (overlapping at spawn), `physics_jitter`, `physics_tunnel` (a ball at `tunnel.speed` through a thin box collider: thicker collider or continuous collision detection, not a slower bullet) |
+   | Menus, HUD, dialogs (uGUI) | `tools/gv-unity.sh ui verify/ui.json`: each screen at each size under its CanvasScaler, as Godot's ui check (off-screen, cut text, overlap, font size, contrast, gamepad navigation, touch, longer text). Fix with anchors and layout groups, not by moving things for one size |
+   | Input actions, controls code, Player settings | `tools/gv-unity.sh input`: `input_missing` (an action or Input Manager axis the code asks for doesn't exist), `input_legacy_disabled` / `input_system_disabled` (the Active Input Handling setting turns off what the code uses), unbound, shared, no gamepad, no rebinding |
+
+3. If the project has tests: `tools/gv-unity.sh test` runs the EditMode tests (`--playmode` for PlayMode). `test_failed` quotes the test and its message. It needs the Unity Test Framework package (`com.unity.test-framework`); without it the run is "not run".
+4. Each run takes about 10 to 30 seconds (Unity starts each time). Quote the "Looked at" line and every fail finding.
 
 Exit 0 passed, 1 failed, 2 not run. A run that looked at nothing (exit 2: the editor had the project open, no licence, no tests) is not a pass: say what stopped it. Never loosen a limit or edit the config to make a check pass: limits are the user's call. `--accept-known` and `--new` work as in Godot's `gv` (known findings in `verify/known/`).

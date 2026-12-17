@@ -6,6 +6,11 @@
   scripts, deleted references, missing shaders, load errors) and `test` (Unity Test Framework), an
   editor package that writes the shared report format, `gv-unity install`, the `gvu-verify` skill, and
   `unity/Example`, a Unity 6 project with a bug of each kind planted. Tested on Unity 6000.7.0f1.
+- Unity checks: `level` (a NavMesh baked in memory: reach, door clearance per body, stuck markers,
+  budgets), `physics` (falls, overlaps at spawn, bodies that never rest, tunneling through thin box
+  colliders), `ui` (uGUI at several sizes, as the Godot ui check), `input` (Input System assets and Input
+  Manager axes against the code, Active Input Handling). `gv-unity demo`, and a test that runs every
+  Unity check on the example when Unity is installed (part of `gv check`).
 
 ## 0.6.0 (2026-12-17)
 

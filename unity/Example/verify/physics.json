@@ -1,0 +1,4 @@
+{
+  "scenes": [{"scene": "Assets/Scenes/Yard.unity", "seconds": 4, "settle": 2, "kill_y": -10, "max_speed": 5}],
+  "tunnel": {"speed": 40, "fall_speed": 20, "radius": 0.05}
+}
