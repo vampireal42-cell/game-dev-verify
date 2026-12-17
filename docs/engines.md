@@ -76,7 +76,8 @@ and enables it with its two engine plugins.
 | `input` | Enhanced Input: Input Actions and mapping contexts (unmapped, deleted, shared keys, no gamepad, no keyboard), the player input class, player-mappable keys |
 | `assets` | Static meshes and textures against rules per type (the Godot and Unity config, in metres with height up), credits through the shared `core/credits.py` |
 | `level` | Runs in the editor rather than a commandlet (`-ExecCmds "py ..."`, stopped by `-TestExit` when the check logs `GV\|done`): navigation builds over editor ticks, set to the config's agent and a cell a quarter of its radius in memory; reach, door clearance, stuck markers (capsule overlaps), budgets |
-| next | `audio`, `physics`, `anim`, `shots`, the play checks |
+| `audio` | Loudness and peaks through the shared `core/audio.py` (it reads each SoundWave's source WAV, from its import data), sound classes, unused sounds; placed AudioComponents with no attenuation or a range outside `range_3d` |
+| next | `physics`, `anim`, `shots`, the play checks |
 
 `unreal/Example` is Blueprint-only, built by editor Python, with three assets deleted on purpose. A
 planted failing test would need a C++ module (and a compiler for everyone running the demo), so the

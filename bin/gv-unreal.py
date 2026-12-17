@@ -9,6 +9,8 @@ usage: gv-unreal [--project DIR] COMMAND [args]
                          textures (size, power of two, mipmaps, pixel art loaded blurred) and a credits row for each
   level CONFIG           navigation built for the config's agent: goals it can't reach, doors a body doesn't fit
                          through, markers inside geometry, budgets (runs the editor, not a commandlet)
+  audio CONFIG           loudness and peaks of each sound's source WAV (the shared core/audio.py), sound classes,
+                         unused sounds; placed sounds with no attenuation or heard too near or too far
   test [--filter NAME]   the project's automation tests (default filter: Project.)
   install PROJECT_DIR    copy the GameDevVerify plugin, tools/gv-unreal.* and the gvx-* skills into a project
   demo                   every check on unreal/Example (it hides bugs on purpose), one line each
@@ -384,7 +386,7 @@ def cmd_install(target):
     return 0
 
 
-DEMO = ["load", "input", "assets verify/assets.json", "level verify/level.json", "test"]
+DEMO = ["load", "input", "assets verify/assets.json", "level verify/level.json", "audio verify/audio.json", "test"]
 
 
 def cmd_demo():

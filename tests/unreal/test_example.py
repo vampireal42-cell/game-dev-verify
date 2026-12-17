@@ -54,6 +54,11 @@ class UnrealExample(unittest.TestCase):
         rc, found = self.run_check("level", "verify/level.json")
         self.assertFalse(any(f["check"] == "door_clearance" and "small (" in f["text"] for f in found), "the small body fits through the gate")
 
+    def test_audio(self):
+        self.expect(["audio", "verify/audio.json"], [("peak", "click"), ("loudness", "hum"), ("audio_bus", "click"), ("audio_unused", "old_jingle"),
+                                                     ("audio_heard_everywhere", "Hum_Generator"), ("audio_range", "Door_Creak")],
+                    clean=["Fountain", "door_open"])
+
     def test_project_tests_run(self):
         rc, found = self.run_check("test")
         self.assertEqual(rc, 0, found)

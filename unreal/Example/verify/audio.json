@@ -1,0 +1,10 @@
+{
+  "files": ["/Game/Audio/*"],
+  "scenes": ["/Game/Maps/L_Audio"],
+  "categories": {
+    "ui": {"match": ["*click*"], "lufs": [-26, -14], "peak_db": -1.0},
+    "sfx": {"match": ["*"], "lufs": [-30, -12], "peak_db": -1.0}
+  },
+  "bus_for": {"*click*": "UI"},
+  "range_3d": [5, 120]
+}
