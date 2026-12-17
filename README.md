@@ -354,6 +354,4 @@ the bugs that made it necessary.
 
 ## Credits
 
-MIT licensed ([LICENSE](LICENSE)). `gv-flaky` and `gv-soak` are adapted from
-[Claude-Code-Game-Studios](https://github.com/Donchitos/Claude-Code-Game-Studios) (MIT), which this
-complements: it organises an agent studio's work, Game-Dev-Verify checks it.
+MIT licensed ([LICENSE](LICENSE)).

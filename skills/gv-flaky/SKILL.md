@@ -3,30 +3,44 @@ name: gv-flaky
 description: Find tests that pass only sometimes from the game-dev-verify scenario history, and sort out which are real bugs and which are bad tests. Use after several scenario runs, when a test failed and then passed, or before trusting a green run.
 ---
 
-Adapted from `test-flakiness` in [Claude-Code-Game-Studios](https://github.com/Donchitos/Claude-Code-Game-Studios) (MIT).
+A test that passes only sometimes is worse than one that always fails: people learn to rerun it, and then
+it hides a real bug. This skill finds them from history and works out why each one wobbles.
 
-1. Run `tools/gv.sh flaky`. It reads the history every `tools/gv.sh scenarios` run appends to (`.godot/gv_history/results.tsv`). Quote its "Looked at" line. With no history the verdict is **NOT ASSESSED**: say so, and never report "no flaky tests".
-2. Too few runs? Build some: `tools/gv.sh scenarios --repeat 5 --only <name>` (fewer `--jobs` if other Godot work shares the machine). This is the soak for flakiness.
-3. How to read it:
-   - **proven flaky**: passed only on the retry, or both passed and failed on the same clean commit;
-   - **suspected flaky**: the same, with fewer than 3 runs;
-   - **fixed or flaky**: failed, then passed after a commit. Read that commit before deciding; don't call it fixed unless it explains the failure;
-   - **failing**: fails in the latest run. That's a broken test or a bug, not flakiness;
-   - commits marked `+dirty` had uncommitted changes, so they never count as "the same commit".
-4. For each flaky test, read its logs (the scenarios report names the folder) and find the cause:
+**1. Look at the history.** `tools/gv.sh flaky` reads every result `tools/gv.sh scenarios` has
+recorded (`.godot/gv_history/results.tsv`) and sorts each test into one group. Quote its "Looked at"
+line. If there is no history, the answer is **NOT ASSESSED**, never "nothing is flaky".
 
-| Cause | Signs | Fix direction |
+| Group | What the history shows | What it means |
 |---|---|---|
-| Timing | a fixed wait (`for i in 60`, a set number of seconds); fails more with more `--jobs` | wait for the condition, with a time limit |
-| Design moved | the rule changed and the test still assumes the old one | read the design, update the test |
-| Generated names | numbered node names, positions from a random seed | find by name prefix or group; fix the seed |
-| Shared spot | two bodies placed at one point push each other | separate spots |
-| Network order | only with host and clients; depends on who arrives first | wait for the peer's signal |
-| Real bug | a crash, or a failure a player could cause | treat it as a bug, not a test problem |
+| proven flaky | passed only on its retry, or passed and failed on the same clean commit | the same code gives two answers |
+| suspected flaky | the same, but from fewer than 3 runs | likely, not yet shown |
+| fixed or flaky | failed, then passed after a commit | read that commit: did it fix the cause, or did the test just get lucky? |
+| failing | fails in the newest run | a broken test or a bug; not flakiness |
 
-5. **Rule out a real bug before changing a test.** Reproduce it at least 3 times on its own (`--only <name> --repeat 3 --jobs 1`) on a quiet machine, and measure what happens. If the cause can't be found, say so.
-6. Never delete or loosen a check just to make the run green. If a check must be weakened, say what it no longer catches.
+A commit marked `+dirty` had uncommitted changes, so two runs on it don't count as "the same code".
 
-Verdict: **STABLE** (at least 3 runs, nothing flaky), **FLAKY** (list them with pass rates, causes and evidence), **FAILING**, or **NOT ASSESSED**.
+**2. Not enough runs? Make some.** `tools/gv.sh scenarios --repeat 5 --only <name>` runs one test five
+times. Use fewer `--jobs` if other Godot work is running on the machine, since load changes timing.
 
-Never loosen a limit or edit the config to make a check pass: limits are the user's call. A run that looked at nothing (exit 2) is not a pass.
+**3. Find out why, one test at a time.** Open the logs the scenarios report points to and ask:
+- Does it wait a fixed time (a frame count, a number of seconds) for something that takes a varying
+  time? It fails more when the machine is busy. Wait for the thing itself, with a time limit.
+- Does it depend on something random or generated: a seed, numbered node names, spawn order? Fix the
+  seed, or find nodes by name prefix or group.
+- Do two things start in the same spot, or depend on which one is processed first? Give each its own
+  place, or wait for the one it needs.
+- With several players or peers: does it depend on who connects first? Wait for that peer's signal.
+- Has the game's rule changed while the test still expects the old one? Read the current design,
+  then update the test.
+- Or is the game itself wrong sometimes? Then it's a bug, and the test did its job.
+
+**4. Rule out a real bug before touching the test.** Run it alone several times on a quiet machine
+(`--only <name> --repeat 3 --jobs 1`) and measure what differs between a pass and a fail. If you can't
+find the cause, say so instead of guessing.
+
+**5. Report** one verdict: **STABLE** (3 runs or more, nothing flaky), **FLAKY** (each test with its
+pass rate, the cause and the evidence), **FAILING**, or **NOT ASSESSED**.
+
+Never delete a test or loosen a check to get a green run: limits are the user's call. If a check really
+must get weaker, say exactly what it will no longer catch. A run that looked at nothing (exit 2) is not
+a pass.
