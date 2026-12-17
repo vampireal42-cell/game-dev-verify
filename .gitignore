@@ -4,3 +4,4 @@
 tmp/
 /reports/
 evals/results/
+__pycache__/
