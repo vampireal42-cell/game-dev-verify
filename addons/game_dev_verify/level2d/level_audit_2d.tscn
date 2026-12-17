@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/game_dev_verify/level2d/level_audit_2d.gd" id="1"]
+
+[node name="LevelAudit2D" type="Node"]
+script = ExtResource("1")

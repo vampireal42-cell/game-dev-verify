@@ -1,7 +1,7 @@
 extends GVTest
 ## Save/load round trip on the example game: the forgotten gold is found; an unchanged state warns.
 
-const SaveCheck: GDScript = preload("res://addons/godot_verify/saveload/save_check.gd")
+const SaveCheck: GDScript = preload("res://addons/game_dev_verify/saveload/save_check.gd")
 
 
 func _spec() -> Dictionary:

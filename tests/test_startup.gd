@@ -3,7 +3,7 @@ extends GVTest
 
 
 func test_dependencies_and_textures() -> void:
-	var tool: GDScript = load("res://addons/godot_verify/startup/startup_check.gd") as GDScript
+	var tool: GDScript = load("res://addons/game_dev_verify/startup/startup_check.gd") as GDScript
 	var deps: Array[Dictionary] = tool.call("dependencies", "res://examples/anim2d/walker.tscn")
 	var by_path: Dictionary = {}
 	for d: Dictionary in deps:
@@ -15,7 +15,7 @@ func test_dependencies_and_textures() -> void:
 
 
 func test_cold_load_measures_ready_and_memory() -> void:
-	var tool: GDScript = load("res://addons/godot_verify/startup/startup_check.gd") as GDScript
+	var tool: GDScript = load("res://addons/game_dev_verify/startup/startup_check.gd") as GDScript
 	var m: Dictionary = await tool.call("measure", "res://examples/startup/slow_level.tscn", stage.get_tree())
 	assert_false(m.has("error"))
 	assert_true(float(m["memory_mb"]) > 20.0, "40 000 nodes: %s" % [m])

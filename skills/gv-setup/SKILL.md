@@ -5,7 +5,7 @@ description: Install game-dev-verify into a Godot 4 project and set up its check
 
 1. Install (pick one):
    - as a Claude Code plugin from the game-dev-verify repo (skills, the after-edit hook, the MCP server and `gv.sh` on the PATH), then `gv.sh install .` in the project to copy the addon and `tools/gv.sh`;
-   - or without the plugin: `bin/gv.sh install /path/to/project` copies the addon to `addons/godot_verify/`, the wrapper to `tools/gv.sh`, and the skills to `.claude/skills/`.
+   - or without the plugin: `bin/gv.sh install /path/to/project` copies the addon to `addons/game_dev_verify/`, the wrapper to `tools/gv.sh`, and the skills to `.claude/skills/`.
    It never overwrites an existing `tools/gv.sh` without saying so.
 2. Run `tools/gv.sh import`, then `tools/gv.sh load --skip res://addons`. Fix load errors first: every other check assumes the project loads.
 3. Pick a preset with the user (multiple choice): `action-3d` (single player, third or first person), `coop-3d` (online together: adds the co-op smoke, a bad network, a bandwidth budget), `topdown-3d` (seen from above, many units), `platformer-2d` (side-on, jumps), `topdown-2d` (2D seen from above). Run `tools/gv.sh init <preset>`. It writes `verify/*.json` and never overwrites one that exists.

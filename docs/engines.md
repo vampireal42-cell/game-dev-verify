@@ -12,7 +12,7 @@ Game-Dev-Verify is Godot-first. It is split so other engines can follow:
 | Design-brief tags (`<!-- gv: CHECK ARGS -->`) | `skills/gv-brief` | No: the tag names a `gv.sh` command |
 | Skill tests and behaviour evals | `tests/skills`, `evals/` | No |
 | MCP server | `mcp/gv_mcp.py` | Partly: runs `gv.sh`; the "eyes" bridge talks to a game-side server |
-| The checks themselves | `addons/godot_verify/` | Yes: they look inside the running engine |
+| The checks themselves | `addons/game_dev_verify/` | Yes: they look inside the running engine |
 | The wrapper | `bin/gv.sh` | Partly: it launches the engine |
 
 ## One command and one skill set per engine

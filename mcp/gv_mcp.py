@@ -67,7 +67,7 @@ class Eyes:
     def start(self, scene, windowed):
         self.stop()
         info = os.path.join(tempfile.mkdtemp(prefix="gv_eyes_"), "eyes.json")
-        args = [GODOT] + ([] if windowed else ["--headless"]) + ["--path", PROJECT, "res://addons/godot_verify/eyes/eyes_host.tscn", "--", "--info", info]
+        args = [GODOT] + ([] if windowed else ["--headless"]) + ["--path", PROJECT, "res://addons/game_dev_verify/eyes/eyes_host.tscn", "--", "--info", info]
         if scene:
             args += ["--scene", scene]
         log = open(info + ".log", "w")

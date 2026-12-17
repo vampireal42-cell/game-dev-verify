@@ -16,7 +16,7 @@ says so with a number. A good contribution keeps that true.
 2. **An example that fails on purpose.** Under `examples/<check>/`: a tiny neutral scene that is right in
    one place and wrong in each way the check knows, and a config. No assets, names or rules from a real
    game. Generated content goes through a script in `tools_dev/`.
-3. **The check.** A `GVTool` scene under `addons/godot_verify/<check>/` that writes the
+3. **The check.** A `GVTool` scene under `addons/game_dev_verify/<check>/` that writes the
    [report format](docs/report-format.md): exit 0/1/2, a `Looked at ...` line, a number in every finding,
    `fixer` set. Looking at nothing is exit 2, never a pass. Keys and limits go in the config, documented at
    the top of the script. Statically typed GDScript, no `@warning_ignore` for typing.

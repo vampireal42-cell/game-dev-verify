@@ -101,7 +101,7 @@ func test_transform_text_and_write() -> void:
 	var f := FileAccess.open(copy, FileAccess.WRITE)
 	f.store_string(FileAccess.get_file_as_string("res://examples/fit/holder.tscn"))
 	f.close()
-	var GripFit: GDScript = load("res://addons/godot_verify/anim/grip_fit.gd")
+	var GripFit: GDScript = load("res://addons/game_dev_verify/anim/grip_fit.gd")
 	assert_true(str(GripFit.call("write_transform", copy, "Skeleton3D/HandAttachment/Rifle", text)).begins_with("wrote"))
 	var saved: String = FileAccess.get_file_as_string(copy)
 	assert_true(saved.contains('[node name="Rifle" type="Node3D" parent="Skeleton3D/HandAttachment"]\ntransform = ' + text), "replaced in place")
@@ -256,7 +256,7 @@ func test_ik_nodes_written_to_the_scene() -> void:
 	var sh: Array = _ik_spec(true)
 	var fitter := GVGripFit.new(sh[0], sh[1], stage)
 	var res: Dictionary = await fitter.fit(_root())
-	var GripFit: GDScript = load("res://addons/godot_verify/anim/grip_fit.gd")
+	var GripFit: GDScript = load("res://addons/game_dev_verify/anim/grip_fit.gd")
 	assert_true(str(GripFit.call("write_nodes", copy, ["SupportIKPole", "SupportIK"], (res["ik"] as Dictionary)["tscn"])).begins_with("added"))
 	assert_true(str(GripFit.call("write_nodes", copy, ["SupportIKPole", "SupportIK"], (res["ik"] as Dictionary)["tscn"])).contains("already has"))
 	var scene := ResourceLoader.load(copy, "", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
@@ -354,7 +354,7 @@ func test_rig_verdict_when_no_clip_fits_alone() -> void:
 	var each: Array = [
 		{"clip": "Aim", "turn_deg": 12.0, "alone": {"grip": 0.05, "depth": 0.0, "support": 0.2}},
 		{"clip": "Idle", "turn_deg": 46.0, "alone": {"grip": 0.0, "depth": 0.03, "support": 0.15}}]
-	var GripFit: GDScript = load("res://addons/godot_verify/anim/grip_fit.gd")
+	var GripFit: GDScript = load("res://addons/game_dev_verify/anim/grip_fit.gd")
 	var f: GVFinding = GripFit.call("rig_verdict", "Rifle", each, {"max_gap": 0.03}, true, 0.05) as GVFinding
 	assert_eq(f.check, "rig_clips")
 	assert_true(f.text.contains("grip leaves the palm in 1") and f.text.contains("into the body in 1") and f.text.contains("can't reach its point in 2"), f.text)

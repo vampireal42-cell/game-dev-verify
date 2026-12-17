@@ -3,7 +3,7 @@ extends GVTest
 ## busy-waits 1.5 ms a frame. Timings are real, so the tests use wide margins.
 
 const SCENE: String = "res://examples/perf/perf_scene.tscn"
-const PROBE: GDScript = preload("res://addons/godot_verify/perf/perf_probe.gd")
+const PROBE: GDScript = preload("res://addons/game_dev_verify/perf/perf_probe.gd")
 
 
 func _level() -> Node3D:

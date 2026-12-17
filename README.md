@@ -240,7 +240,7 @@ points at.
   `/plugin marketplace add vampireal42-cell/game-dev-verify`, then `/plugin install game-dev-verify`.
   In your game: `gv.sh install .` for the Godot addon and `tools/gv.sh`.
 - **Without the plugin:** `bin/gv.sh install /path/to/game` (or `bin\gv.cmd install ...`) copies the addon to
-  `addons/godot_verify/`, the command (`gv.py`, with `gv.sh` for bash and `gv.cmd` for PowerShell and cmd),
+  `addons/game_dev_verify/`, the command (`gv.py`, with `gv.sh` for bash and `gv.cmd` for PowerShell and cmd),
   the core, presets and dashboard to `tools/`, and the skills to `.claude/skills/`.
 - **MCP only:** `claude mcp add game-dev-verify -- python3 /path/to/game-dev-verify/mcp/gv_mcp.py`. Any MCP
   client works.

@@ -27,5 +27,5 @@ func test_trusted_and_own_peer() -> void:
 	audit.run({"roots": ["res://tests/fixtures/net"], "skip": [], "trusted": ["take_damage"]})
 	assert_eq(_texts(audit, "rpc_sender"), PackedStringArray())
 	var own := GVRpcAudit.new()
-	own.run({"roots": ["res://addons/godot_verify/coop_smoke"], "skip": []})
+	own.run({"roots": ["res://addons/game_dev_verify/coop_smoke"], "skip": []})
 	assert_eq(own.findings.size(), 0, "the co-op peer checks its senders: %s" % [own.findings])

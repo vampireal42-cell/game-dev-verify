@@ -11,7 +11,7 @@ case "$file" in
 	*) exit 0 ;;
 esac
 case "$file" in
-	*/.godot/*|*/addons/godot_verify/*) exit 0 ;;
+	*/.godot/*|*/addons/game_dev_verify/*) exit 0 ;;
 esac
 dir="$(dirname "$file")"
 while [ -n "$dir" ] && [ "$dir" != "/" ] && [ "$dir" != "." ] && [ ! -f "$dir/project.godot" ]; do
@@ -20,7 +20,7 @@ while [ -n "$dir" ] && [ "$dir" != "/" ] && [ "$dir" != "." ] && [ ! -f "$dir/pr
 	dir="$parent"
 done
 [ -f "$dir/project.godot" ] || exit 0
-[ -d "$dir/addons/godot_verify" ] || exit 0
+[ -d "$dir/addons/game_dev_verify" ] || exit 0
 [ -f "$dir/.gv-no-hook" ] && exit 0
 gv="$dir/tools/gv.sh"
 [ -f "$gv" ] || gv="$(dirname "$0")/../bin/gv.sh"

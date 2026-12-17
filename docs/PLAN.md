@@ -95,16 +95,16 @@ Status: **P1** = this first pass (ported, tested), **P2/P3** = later phases, in 
 ## Folder layout
 
 ```
-godot-verify/
+game-dev-verify/
   project.godot              the tools' own test project (Godot 4.7, Jolt)
-  addons/godot_verify/       the drop-in addon: copy this folder into any project
+  addons/game_dev_verify/       the drop-in addon: copy this folder into any project
     core/                    findings, reports, grades, config and arg reading, body probes
     load_check/              load_all.tscn, run_tests.tscn
     piece_check/             piece_check.tscn and its library
     level_audit/             level_audit.tscn and its library
   bin/gv.sh                  one wrapper: import, load, changed, test, pieces, level, coop, install
   skills/                    Claude Code skills (gv-*), copied into a project by bin/gv.sh install
-  addons/godot_verify/scenarios, soak, perf, coop_smoke   the runtime tools
+  addons/game_dev_verify/scenarios, soak, perf, coop_smoke   the runtime tools
   examples/                  tiny neutral sample pieces and a sample level + configs
   tests/                     the tools' own tests (test_*.gd), and fixtures
   docs/                      PLAN.md, LESSONS.md, one page per tool (later)

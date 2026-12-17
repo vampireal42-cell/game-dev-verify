@@ -28,7 +28,7 @@ class Calls(unittest.TestCase):
 
     def test_config_required_optional_and_none(self):
         self.assertEqual(self.run_gv("level", "res://verify/level.json", "--scene", "res://x.tscn"), 0)
-        self.assertEqual(self.calls[-1][0], ["res://addons/godot_verify/level_audit/level_audit.tscn", "--", "--config",
+        self.assertEqual(self.calls[-1][0], ["res://addons/game_dev_verify/level_audit/level_audit.tscn", "--", "--config",
                                              "res://verify/level.json", "--scene", "res://x.tscn"])
         self.assertEqual(self.run_gv("level"), 2, "a missing config is not run")
         self.run_gv("input", "--new")
@@ -50,7 +50,7 @@ class Calls(unittest.TestCase):
         self.run_gv("replay", "c.json", "--record", "walk")
         self.assertNotIn("--fixed-fps", self.calls[-1][0], "a person plays a recording in real time")
         self.run_gv("monkey", "c.json")
-        self.assertEqual(self.calls[-1][0][:3], ["--fixed-fps", "60", "res://addons/godot_verify/play/monkey.tscn"])
+        self.assertEqual(self.calls[-1][0][:3], ["--fixed-fps", "60", "res://addons/game_dev_verify/play/monkey.tscn"])
         self.run_gv("perf", "c.json")
         self.assertEqual(self.calls[-1][0][:2], ["--fixed-fps", "60"])
 
@@ -69,10 +69,10 @@ class Calls(unittest.TestCase):
             open(os.path.join(self.project, "verify", name + ".json"), "w").write("{}")
         self.run_gv("all", "--skip", "physics")
         batch_call = self.calls[0][0]
-        self.assertEqual(batch_call[0], "res://addons/godot_verify/core/batch.tscn")
+        self.assertEqual(batch_call[0], "res://addons/game_dev_verify/core/batch.tscn")
         plan = json.load(open(batch_call[batch_call.index("--plan") + 1]))
         self.assertEqual([p["command"] for p in plan], ["ui"], "physics skipped, level isn't a GVTool check")
-        self.assertEqual(self.calls[1][0][0], "res://addons/godot_verify/level_audit/level_audit.tscn", "level runs on its own")
+        self.assertEqual(self.calls[1][0][0], "res://addons/game_dev_verify/level_audit/level_audit.tscn", "level runs on its own")
         self.assertEqual(len(self.calls), 2, "notacheck.json is ignored")
 
     def test_unknown_command(self):
@@ -84,7 +84,7 @@ import sys, time
 mode = sys.argv[sys.argv.index("--path") + 2]
 if mode == "broken":
     print("SCRIPT ERROR: Parse Error: Expected parameter name.", flush=True)
-    print("   at: GDScript::reload (res://addons/godot_verify/physics/physics_check.gd:300)", flush=True)
+    print("   at: GDScript::reload (res://addons/game_dev_verify/physics/physics_check.gd:300)", flush=True)
 elif mode == "unicode":
     print("éè中文 " * 20000, flush=True)
     sys.exit(1)
@@ -137,5 +137,20 @@ class Runs(unittest.TestCase):
         self.assertEqual(self.go("unicode"), 1, "a big non-ASCII output is drained, not a hang")
 
 
-if __name__ == "__main__":
+
+class Install(unittest.TestCase):
+    def test_old_addon_folder_is_replaced(self):
+        project = tempfile.mkdtemp()
+        try:
+            os.makedirs(os.path.join(project, "addons", "godot_verify"))
+            with open(os.path.join(project, "project.godot"), "w", encoding="utf-8") as f:
+                f.write('[editor_plugins]\nenabled=PackedStringArray("res://addons/godot_verify/plugin.cfg")\n')
+            gv.cmd_install(project)
+            self.assertFalse(os.path.exists(os.path.join(project, "addons", "godot_verify")))
+            self.assertTrue(os.path.isfile(os.path.join(project, "addons", "game_dev_verify", "plugin.cfg")))
+            with open(os.path.join(project, "project.godot"), encoding="utf-8") as f:
+                self.assertIn("res://addons/game_dev_verify/plugin.cfg", f.read())
+        finally:
+            shutil.rmtree(project)
+
     unittest.main()

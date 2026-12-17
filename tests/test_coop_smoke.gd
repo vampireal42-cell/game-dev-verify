@@ -2,7 +2,7 @@ extends GVTest
 ## The co-op smoke harness: real host and client processes on this machine (each run starts 2-3
 ## small headless Godot processes for a few seconds), plus the expectation rules on their own.
 
-const PEER: GDScript = preload("res://addons/godot_verify/coop_smoke/coop_peer.gd")
+const PEER: GDScript = preload("res://addons/game_dev_verify/coop_smoke/coop_peer.gd")
 
 
 func test_example_three_peers_pass() -> void:

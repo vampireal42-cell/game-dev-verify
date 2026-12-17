@@ -18,4 +18,4 @@ renderer/rendering_method="gl_compatibility"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/godot_verify/plugin.cfg")
+enabled=PackedStringArray("res://addons/game_dev_verify/plugin.cfg")

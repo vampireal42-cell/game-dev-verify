@@ -1,7 +1,7 @@
 extends GVTest
 ## Input map check on the example map and code.
 
-const InputCheck: GDScript = preload("res://addons/godot_verify/input/input_check.gd")
+const InputCheck: GDScript = preload("res://addons/game_dev_verify/input/input_check.gd")
 
 
 func _found(cfg: Dictionary, extra_code: String = "") -> Dictionary:

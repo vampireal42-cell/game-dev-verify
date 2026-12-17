@@ -2,7 +2,7 @@ extends GVTest
 ## The soak probe, on short runs: a scene that leaks orphan nodes every frame, and the calm example
 ## perf scene.
 
-const PROBE: GDScript = preload("res://addons/godot_verify/soak/soak_probe.gd")
+const PROBE: GDScript = preload("res://addons/game_dev_verify/soak/soak_probe.gd")
 
 
 func _soak(scene: String, config: Dictionary) -> Dictionary:

@@ -3,7 +3,7 @@ extends GVTest
 
 
 func test_compare_finds_first_split() -> void:
-	var tool: GDScript = load("res://addons/godot_verify/play/determinism.gd") as GDScript
+	var tool: GDScript = load("res://addons/game_dev_verify/play/determinism.gd") as GDScript
 	var a: Array = [{"f": 5, "values": {"P:x": 1.0, "group:e count": 2}}, {"f": 10, "values": {"P:x": 2.0, "group:e count": 2}}]
 	var same: Dictionary = tool.call("compare", a, a.duplicate(true), 0.001)
 	assert_true(same.is_empty(), "identical runs agree")

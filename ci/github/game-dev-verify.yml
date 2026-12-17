@@ -1,5 +1,5 @@
 # GitHub Actions template: copy to .github/workflows/game-dev-verify.yml in a project that has game-dev-verify
-# installed (tools/gv.sh + addons/godot_verify). Runs the fast gates on every push and pull request;
+# installed (tools/gv.sh + addons/game_dev_verify). Runs the fast gates on every push and pull request;
 # the deep audits (level, perf, soak, co-op) stay on demand. Set GODOT_VERSION to the project's.
 name: game-dev-verify
 on: [push, pull_request]

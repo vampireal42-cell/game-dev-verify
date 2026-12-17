@@ -71,7 +71,7 @@ import sys
 import threading
 import time
 
-ADDON = "res://addons/godot_verify"
+ADDON = "res://addons/game_dev_verify"
 HERE = os.path.dirname(os.path.abspath(__file__))
 # This repository (bin/gv.py) or an installed project (tools/gv.py, with core/ and presets/ beside it).
 REPO = os.path.dirname(HERE)
@@ -139,7 +139,7 @@ DEMO = ["load --skip res://addons", "level res://examples/level/level.json", "an
         "determinism res://examples/play/determinism.json", "bot res://examples/play/bot.json",
         "brief res://examples/brief/brief.md"]
 # A tool scene whose own script can't load never quits: stop as soon as Godot says so.
-ERROR_LINE = re.compile(r"SCRIPT ERROR: (Parse|Compile) Error|Failed to load script \"res://addons/godot_verify/")
+ERROR_LINE = re.compile(r"SCRIPT ERROR: (Parse|Compile) Error|Failed to load script \"res://addons/game_dev_verify/")
 
 
 def godot_exe():
@@ -204,8 +204,8 @@ class Runner:
                     except (OSError, ValueError):
                         pass
                 recent = (recent + [line])[-3:]
-                # A parse error in the addon itself (the error line, then "at: ... res://addons/godot_verify/...").
-                if state["broken"] is None and "res://addons/godot_verify/" in line and any(ERROR_LINE.search(r) or "Parse Error" in r for r in recent):
+                # A parse error in the addon itself (the error line, then "at: ... res://addons/game_dev_verify/...").
+                if state["broken"] is None and "res://addons/game_dev_verify/" in line and any(ERROR_LINE.search(r) or "Parse Error" in r for r in recent):
                     state["broken"] = time.time()
 
         reader = threading.Thread(target=pump, daemon=True)
@@ -293,13 +293,22 @@ def cmd_install(target):
         print("usage: gv install PROJECT_DIR   (a folder with a project.godot)", file=sys.stderr)
         return 2
     target = os.path.abspath(target)
-    addon = os.path.join(target, "addons", "godot_verify")
+    addon = os.path.join(target, "addons", "game_dev_verify")
+    old = os.path.join(target, "addons", "godot_verify")
+    if os.path.isdir(old):  # the addon's folder before 0.7: Game-Dev-Verify was godot-verify
+        print("removing addons/godot_verify (renamed addons/game_dev_verify)")
+        shutil.rmtree(old)
+        settings = os.path.join(target, "project.godot")
+        text = open(settings, encoding="utf-8").read()
+        if "res://addons/godot_verify/" in text:
+            open(settings, "w", encoding="utf-8", newline="\n").write(text.replace("res://addons/godot_verify/", "res://addons/game_dev_verify/"))
+            print("project.godot: the plugin now points at addons/game_dev_verify")
     if os.path.isdir(addon):
-        print("replacing addons/godot_verify (was there)")
+        print("replacing addons/game_dev_verify (was there)")
         shutil.rmtree(addon)
     os.makedirs(os.path.join(target, "tools"), exist_ok=True)
-    shutil.copytree(os.path.join(REPO, "addons", "godot_verify"), addon)
-    print("copied addons/godot_verify")
+    shutil.copytree(os.path.join(REPO, "addons", "game_dev_verify"), addon)
+    print("copied addons/game_dev_verify")
     for name in ("gv.py", "gv.sh", "gv.cmd"):
         src, dst = os.path.join(HERE, name), os.path.join(target, "tools", name)
         if not os.path.exists(src):

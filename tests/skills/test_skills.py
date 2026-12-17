@@ -44,7 +44,7 @@ def gv_commands():
 
 def addon_source():
     parts = []
-    for base, _, files in os.walk(os.path.join(ROOT, "addons", "godot_verify")):
+    for base, _, files in os.walk(os.path.join(ROOT, "addons", "game_dev_verify")):
         for f in files:
             if f.endswith(".gd"):
                 parts.append(read(os.path.join(base, f)))

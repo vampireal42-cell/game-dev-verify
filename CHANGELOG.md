@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The Godot addon's folder is now `addons/game_dev_verify` (was `addons/godot_verify`), so nothing
+  says "godot verify" any more: `gv` is short for Game-Dev-Verify. `gv install` removes the old
+  folder and points `project.godot` at the new one.
+
 - Unity, first part: `gv-unity` (`bin/gv-unity.py`, `.sh`, `.cmd`) with `load` (compile errors, missing
   scripts, deleted references, missing shaders, load errors) and `test` (Unity Test Framework), an
   editor package that writes the shared report format, `gv-unity install`, the `gvu-verify` skill, and

@@ -1,7 +1,7 @@
 extends GVTest
 ## Export check on the example presets.
 
-const ExportCheck: GDScript = preload("res://addons/godot_verify/export/export_check.gd")
+const ExportCheck: GDScript = preload("res://addons/game_dev_verify/export/export_check.gd")
 
 
 func test_example_presets() -> void:

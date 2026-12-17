@@ -3,7 +3,7 @@ extends GVTest
 
 
 func test_yard_problems_found() -> void:
-	var tool: GDScript = load("res://addons/godot_verify/physics/physics_check.gd") as GDScript
+	var tool: GDScript = load("res://addons/game_dev_verify/physics/physics_check.gd") as GDScript
 	var root: Node3D = (load("res://examples/physics/yard.tscn") as PackedScene).instantiate()
 	stage.add_child(root)
 	var bodies: Array[Node] = root.find_children("*", "RigidBody3D", true, false)
