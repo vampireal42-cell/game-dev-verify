@@ -27,6 +27,44 @@ static func hide_from_import() -> void:
 			f.close()
 
 
+## Known findings (accepted for now, so only new ones fail): verify/known/TOOL.json, a list of keys.
+## A key is the check, the node and the text with its numbers taken out, so "0.2 m" becoming
+## "0.3 m" is still the same known problem; a new place or a new kind of problem is new.
+static func known_key(f: GVFinding) -> String:
+	var digits := RegEx.create_from_string("-?[0-9]+([.,][0-9]+)?")
+	return "%s|%s|%s" % [f.check, f.node, digits.sub(f.text, "#", true)]
+
+
+static func known_path(tool: String) -> String:
+	return "res://verify/known/%s.json" % tool
+
+
+## Saves every fail and warn as known. Returns how many.
+static func save_known(tool: String, findings: Array[GVFinding]) -> int:
+	var keys: PackedStringArray = []
+	for f: GVFinding in findings:
+		if f.level != GVFinding.NOTE and not keys.has(known_key(f)):
+			keys.append(known_key(f))
+	keys.sort()
+	write_json(known_path(tool), {"tool": tool, "known": keys})
+	return keys.size()
+
+
+## Turns known findings into notes ("known: ..."). Returns how many were known.
+static func apply_known(tool: String, findings: Array[GVFinding]) -> int:
+	if not FileAccess.file_exists(known_path(tool)):
+		return 0
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(known_path(tool)))
+	var known: Array = (data as Dictionary).get("known", []) as Array if data is Dictionary else []
+	var n: int = 0
+	for f: GVFinding in findings:
+		if f.level != GVFinding.NOTE and known.has(known_key(f)):
+			f.text = "known (%s): %s" % [f.level, f.text]
+			f.level = GVFinding.NOTE
+			n += 1
+	return n
+
+
 static func default_out(name: String) -> String:
 	return "%s/%s.md" % [DIR, name]
 

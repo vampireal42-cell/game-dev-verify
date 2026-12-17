@@ -27,6 +27,7 @@
 #   tiles CONFIG           TileSets: collision vs what's drawn, invisible walls, bounds, grid
 #   anim2d CONFIG          2D animation: sprite frames (sizes, jitter), Skeleton2D clips (feet, pops, loops, held items)
 #   fit CONFIG             where each held item should sit in the hand (anim config); --write, --sheets
+#   again [COMMAND]        run the last check (or COMMAND's last run) again, as it ran: fix, then again
 #   demo                   (this repository) run every example check, one line each, then the dashboard
 #   dashboard              build reports/gv/index.html from every check's last report and the run history
 #   shots CONFIG           screenshot regression against baselines (windowed; --accept NAME|all)
@@ -203,7 +204,7 @@ ARGS_TEXT="$*"
 # Every check run goes on one line of reports/gv/history.jsonl, for the dashboard's recent-runs strip.
 record_history() {
 	local rc=$1
-	case "$command" in ""|dashboard|import|help|-h|--help) return ;; esac
+	case "$command" in ""|dashboard|import|again|demo|help|-h|--help) return ;; esac
 	mkdir -p "$PROJECT/reports/gv" 2>/dev/null || return
 	local args_json
 	args_json="$(printf '%s' "$ARGS_TEXT" | sed 's/\\/\\\\/g; s/"/\\"/g')"
@@ -265,6 +266,47 @@ case "$command" in
 	tiles) need_config tiles "$@"; config="$1"; shift; godot "$ADDON/tileset/tileset_check.tscn" -- --config "$config" "$@" ;;
 	anim2d) need_config anim2d "$@"; config="$1"; shift; godot "$ADDON/anim2d/anim_check_2d.tscn" -- --config "$config" "$@" ;;
 	fit) need_config fit "$@"; config="$1"; shift; godot "$ADDON/anim/grip_fit.tscn" -- --config "$config" "$@" ;;
+	again)
+		# Re-run a check exactly as it last ran (from reports/gv/history.jsonl), plus any extra args:
+		# the fix-and-recheck loop. "gv.sh again" repeats the last check; "gv.sh again level" the last level run.
+		want="${1:-}"; [ $# -gt 0 ] && shift
+		last="$(python3 -I - "$PROJECT/reports/gv/history.jsonl" "$want" 2>/dev/null <<'PY' || python -I - "$PROJECT/reports/gv/history.jsonl" "$want" <<'PY2'
+import json, sys
+want, found = sys.argv[2], None
+try:
+    for line in open(sys.argv[1], encoding="utf-8"):
+        try:
+            run = json.loads(line)
+        except ValueError:
+            continue
+        if not want or run.get("command") == want:
+            found = run
+except OSError:
+    pass
+if found:
+    print(found["command"] + " " + found.get("args", ""))
+PY
+import json, sys
+want, found = sys.argv[2], None
+try:
+    for line in open(sys.argv[1], encoding="utf-8"):
+        try:
+            run = json.loads(line)
+        except ValueError:
+            continue
+        if not want or run.get("command") == want:
+            found = run
+except OSError:
+    pass
+if found:
+    print(found["command"] + " " + found.get("args", ""))
+PY2
+)"
+		[ -n "$last" ] || { echo "nothing to run again${want:+ for $want} (no run in reports/gv/history.jsonl)" >&2; exit 2; }
+		echo "again: gv.sh $last $*"
+		# shellcheck disable=SC2086  # the stored arguments are space-separated
+		exec "${BASH_SOURCE[0]}" --project "$PROJECT" $last "$@"
+		;;
 	demo)
 		# Every example check, one line each, then the dashboard: the first five minutes.
 		[ -d "$PROJECT/examples" ] || { echo "demo runs in the game-dev-verify repository (it uses examples/)" >&2; exit 2; }

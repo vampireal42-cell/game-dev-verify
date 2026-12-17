@@ -30,7 +30,9 @@ Checks pick themselves by what changed. Running everything after every small edi
    | looks (UI, lighting, materials), movement or a level the player walks through; "it used to work" | `/gv-regression` (screenshots, input replay) |
    | end of a work phase, or before handing a build to players | `tools/gv.sh check`, `tools/gv.sh scenarios`, then every check above that applies; `/gv-flaky` if anything passed only on a retry |
 4. If a check needs an import first (new files, "class not found" errors), run `tools/gv.sh import` once and retry.
-5. Report a table: each check run, its verdict, and what it looked at. Name every check skipped and why.
+5. **Fix and recheck:** for each finding you are asked to fix, fix it at the file or node it names, then `tools/gv.sh again CHECK` (the same run, same config). Repeat at most three rounds per check; if it still fails, stop and report what you tried and what the finding still says.
+6. **Big projects with old problems:** if the user agrees that today's findings are known (they'll be fixed later, not by you now), `--accept-known` saves them in `verify/known/`, and later runs with `--new` fail only on new problems. Never accept findings as known yourself to make a run pass; say how many were known in the report.
+7. Report a table: each check run, its verdict, and what it looked at. Name every check skipped and why.
 
 Rules:
 - A check that looked at nothing is **NOT RUN**, never a pass ("0 files", "no pieces matched", "no tests found").

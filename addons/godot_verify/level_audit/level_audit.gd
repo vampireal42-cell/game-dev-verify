@@ -34,6 +34,16 @@ func _run() -> void:
 	var auditor := GVLevelAudit.new(config, self)
 	var started: int = Time.get_ticks_msec()
 	var results: Array[Dictionary] = await auditor.audit(level)
+	# Known findings (see GVReport.apply_known): --accept-known saves today's, --new regrades without them.
+	var every: Array[GVFinding] = []
+	for result: Dictionary in results:
+		every.append_array(result["findings"] as Array[GVFinding])
+	if args.has("--accept-known"):
+		print("%d finding(s) saved as known in %s" % [GVReport.save_known("level_audit", every), GVReport.known_path("level_audit")])
+	if args.has("--new"):
+		print("%d known finding(s) shown as notes; only new ones count" % GVReport.apply_known("level_audit", every))
+		for result: Dictionary in results:
+			result["grade"] = GVReport.grade(result["findings"] as Array[GVFinding], config.get("grading", {}) as Dictionary)
 	var fail_grade: String = str(config.get("fail_grade", "C"))
 	var failed: bool = false
 	var rows: Array[Dictionary] = []

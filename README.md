@@ -142,6 +142,10 @@ changed.
 | Design brief | `gv.sh brief FILE.md` | Each line of the brief graded built, broken (quoting the finding), missing or unchecked, from a tag naming the check that proves it. |
 | Dashboard | `gv.sh dashboard` | `reports/gv/index.html`: every check's last result, the runs over time, the brief, every finding and picture. |
 
+**Every check** also takes `--accept-known` (today's findings are known; they're saved in `verify/known/`)
+and `--new` (known findings become notes, so only new problems fail): useful in a big game with old
+problems. `gv.sh again [CHECK]` re-runs a check exactly as it last ran, for fix-and-recheck loops.
+
 Your game's rules (body sizes, jump lengths, budgets, limits) live in one JSON config per check, usually
 in `verify/`. Each folder in [examples/](examples/) is a working config with a small neutral scene that is
 right in one place and wrong in the others. Presets per kind of game: `gv.sh init action-3d` (also
