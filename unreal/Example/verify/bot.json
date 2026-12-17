@@ -1,0 +1,9 @@
+{
+  "scene": "/Game/Maps/L_Play",
+  "goals": ["Goal_"],
+  "reach": 1.0,
+  "move": "/Game/Input/IA_Move",
+  "jump": "/Game/Input/IA_Jump",
+  "stuck_seconds": 4,
+  "timeout_seconds": 60
+}

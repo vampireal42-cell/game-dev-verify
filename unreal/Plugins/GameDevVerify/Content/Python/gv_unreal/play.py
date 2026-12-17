@@ -1,0 +1,517 @@
+"""The play checks: they play a map in the editor (Play In Editor, no window) with Enhanced Input actions
+injected as if a player pressed them, one game frame at a time (1/60 s each).
+  monkey CONFIG        random presses of the project's actions, one run per seed: errors logged, positions
+                       that aren't numbers, things that fall out of the world; each run is saved as a replay
+  determinism CONFIG   the same inputs twice: the first frame and actor where the runs differ
+  replay CONFIG|FILE   recorded inputs played again: errors, and actors that end somewhere else
+  bot CONFIG           heads for each goal along the navigation mesh with the move action, jumping when blocked
+gv-unreal starts the editor with -UseFixedTimeStep -FPS=60 for these, so a run repeats exactly.
+Replays (verify/replays/*.json, reports/gv/monkey/*.json): {"scene": "/Game/Maps/L_Play", "seed": 1, "frames": 300,
+  "events": [{"frame": 5, "action": "/Game/Input/IA_Move", "value": [1, 0]}, ...], "end": {"Player": [x, y, z]}}
+An event holds its value from that frame on; 0 or [0, 0] lets go. Positions are metres, Z up. "Player" is the
+player's pawn; other names are actor labels (the names in the Outliner)."""
+import glob
+import json
+import math
+import os
+import random
+import re
+
+import unreal
+
+from gv_unreal import common
+
+FPS = 60.0
+ERROR = re.compile(r"Blueprint Runtime Error: (.*)|^\[[^\]]*\]\[[^\]]*\](?!LogPython)(\w+): Error: (.*)|Ensure condition failed: (.*)")
+NOISE = re.compile(r"LogPython|GV\||Shader|DerivedData|LogInit|SourceControl|LogStreaming: Error: Couldn't find file for package /Engine")
+
+
+def editor():
+    return unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+
+
+def game_world():
+    return unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_game_world()
+
+
+def metres(v):
+    return [round(v.x / 100, 4), round(v.y / 100, 4), round(v.z / 100, 4)]
+
+
+def input_subsystem(w):
+    """The EnhancedInputLocalPlayerSubsystem of the game world's first player (Python has no getter for it; an
+    ended play session's subsystems can still be in memory: this session's local player is the newest)."""
+    pc = unreal.GameplayStatics.get_player_controller(w, 0)
+    player = None
+    try:
+        player = pc.get_editor_property("player")
+    except Exception:  # noqa: BLE001
+        pass
+    found = [o for o in unreal.ObjectIterator(unreal.EnhancedInputLocalPlayerSubsystem) if "Default__" not in o.get_path_name()]
+    mine = [o for o in found if player is not None and o.get_outer() == player]
+    if mine:
+        return mine[0]
+
+    def number(o):  # each play session makes a new LocalPlayer_N: the newest is this one's
+        m = re.search(r"LocalPlayer_(\d+)", o.get_path_name())
+        return int(m.group(1)) if m else -1
+    return max(found, key=number) if found else None
+
+
+def actions(patterns=None):
+    """Input Action assets: those the config names, else every one a mapping context under /Game maps."""
+    if patterns:
+        return [str(d.package_name) for d in common.assets(patterns, ("InputAction",))]
+    mapped = set()
+    for d in common.assets(["/Game/*"], ("InputMappingContext",)):
+        ctx = unreal.load_asset(str(d.package_name))
+        try:
+            for m in ctx.get_editor_property("default_key_mappings").get_editor_property("mappings"):
+                a = m.get_editor_property("action")
+                if a:
+                    mapped.add(a.get_path_name().split(".")[0])
+        except Exception:  # noqa: BLE001 - older layout
+            for m in ctx.get_editor_property("mappings"):
+                a = m.get_editor_property("action")
+                if a:
+                    mapped.add(a.get_path_name().split(".")[0])
+    return sorted(mapped)
+
+
+def axes(action_path):
+    kind = unreal.load_asset(action_path).get_editor_property("value_type")
+    return {unreal.InputActionValueType.BOOLEAN: 0, unreal.InputActionValueType.AXIS1D: 1,
+            unreal.InputActionValueType.AXIS2D: 2}.get(kind, 3)
+
+
+def random_plan(seed, frames, paths, hold=(5, 40)):
+    """Events from the seed alone: at most two actions held at once, each for hold [min, max] frames."""
+    rng = random.Random(seed)
+    kinds = {p: axes(p) for p in paths}
+    events, held = [], {}
+    for frame in range(frames):
+        for p, until in list(held.items()):
+            if frame >= until:
+                del held[p]
+                events.append({"frame": frame, "action": p, "value": [0] * kinds[p] if kinds[p] > 1 else 0})
+        if len(held) < 2 and rng.random() < 0.15:
+            p = rng.choice(paths)
+            if p in held:
+                continue
+            k = kinds[p]
+            if k >= 2:
+                angle = rng.random() * 2 * math.pi
+                value = [round(math.cos(angle), 3), round(math.sin(angle), 3)] + [0] * (k - 2)
+            else:
+                value = 1
+            held[p] = frame + rng.randint(hold[0], hold[1])
+            events.append({"frame": frame, "action": p, "value": value})
+    return events
+
+
+class Run:
+    """One play of a map: events in, snapshots and errors out."""
+
+    def __init__(self, scene, frames, events, track=None, every=10, kill_y=None, on_frame=None):
+        self.scene, self.frames, self.events = scene, frames, sorted(events, key=lambda e: e["frame"])
+        self.track, self.every, self.kill_y, self.on_frame = track, every, kill_y, on_frame
+        self.frame = -1
+        self.held = {}
+        self.snapshots = {}   # frame -> {label: [x, y, z]}
+        self.errors = []      # (frame, text)
+        self.out = None       # (frame, label, what)
+        self.end = {}
+        self.stopped = False
+        self.assets = {}
+        self.log_pos = 0
+
+    def actors(self, w):
+        pawn = unreal.GameplayStatics.get_player_pawn(w, 0)
+        found = {}
+        if pawn:
+            found["Player"] = pawn
+        for a in unreal.GameplayStatics.get_all_actors_of_class(w, unreal.Actor):
+            label = a.get_actor_label()
+            if self.track is not None:
+                if label in self.track:
+                    found[label] = a
+                continue
+            root = a.get_editor_property("root_component")
+            engine = isinstance(a, (unreal.Controller, unreal.Info, unreal.Light, unreal.PlayerCameraManager, unreal.TargetPoint, unreal.PlayerStart)) or "GameplayDebugger" in a.get_class().get_name()
+            if a != pawn and root and root.get_editor_property("mobility") == unreal.ComponentMobility.MOVABLE and not engine:
+                found[label] = a
+        return found
+
+    def inject(self, sub):
+        for e in [e for e in self.events if e["frame"] == self.frame]:
+            v = e["value"]
+            if v in (0, [0, 0], [0, 0, 0], 0.0) or (isinstance(v, list) and not any(v)):
+                self.held.pop(e["action"], None)
+            else:
+                self.held[e["action"]] = v
+        for path, v in self.held.items():
+            a = self.assets.get(path) or self.assets.setdefault(path, unreal.load_asset(path))
+            vec = unreal.Vector(*(list(v) + [0, 0, 0])[:3]) if isinstance(v, list) else unreal.Vector(float(v), 0, 0)
+            sub.inject_input_vector_for_action(a, vec, [], [])
+
+    def step(self, w, sub):
+        """One game frame. Returns False when the run is over."""
+        self.frame += 1
+        self.inject(sub)
+        if self.frame % self.every == 0 or self.frame >= self.frames - 1:
+            snap = {}
+            for label, a in self.actors(w).items():
+                p = metres(a.get_actor_location())
+                snap[label] = p
+                if self.out is None and any(math.isnan(c) or math.isinf(c) for c in p):
+                    self.out = (self.frame, label, "isn't a number (%s)" % p)
+                elif self.out is None and self.kill_y is not None and p[2] < self.kill_y:
+                    self.out = (self.frame, label, "fell out of the world (%.1f m)" % p[2])
+            self.snapshots[self.frame] = snap
+            self.end = snap
+        if self.frame % 5 == 0:
+            self.read_log()
+        if self.on_frame and self.on_frame(self, w, sub) is False:
+            return False
+        return self.frame < self.frames - 1
+
+    def read_log(self):
+        unreal.SystemLibrary.execute_console_command(None, "FLUSHLOG")
+        path = os.environ.get("GV_LOG", "")
+        if not path or not os.path.exists(path):
+            return
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            fh.seek(self.log_pos)
+            text = fh.read()
+            self.log_pos = fh.tell()
+        for line in text.splitlines():
+            if NOISE.search(line):
+                continue
+            m = ERROR.search(line)
+            if m:
+                msg = m.group(1) or m.group(3) or m.group(4) or ""
+                msg = re.sub(r"^Blueprint Runtime Error: ", "", msg)
+                msg = re.sub(r"\s+", " ", msg).strip()
+                if not any(msg == t for _, t in self.errors):
+                    self.errors.append((self.frame, msg))
+
+    def mark_log(self):
+        path = os.environ.get("GV_LOG", "")
+        unreal.SystemLibrary.execute_console_command(None, "FLUSHLOG")
+        self.log_pos = os.path.getsize(path) if path and os.path.exists(path) else 0
+
+    def replay(self, seed=None):
+        return {"scene": self.scene, "seed": seed, "frames": self.frame + 1, "events": [e for e in self.events if e["frame"] <= self.frame],
+                "end": self.end}
+
+
+class Player:
+    """Plays a queue of runs one after the other over editor ticks, then calls done(runs)."""
+
+    def __init__(self, runs, done):
+        self.queue, self.done, self.finished = list(runs), done, []
+        self.run, self.stage, self.wait, self.handle = None, None, 0, None
+
+    def start(self):
+        self.handle = unreal.register_slate_post_tick_callback(self.tick)
+
+    def tick(self, _dt):
+        try:
+            if self.wait > 0:
+                self.wait -= 1
+                return
+            if self.run is None:
+                if getattr(self, "gc", False):
+                    unreal.SystemLibrary.collect_garbage()
+                    self.gc = False
+                if not self.queue:
+                    unreal.unregister_slate_post_tick_callback(self.handle)
+                    return self.done(self.finished)
+                self.run = self.queue.pop(0)
+                if not unreal.EditorAssetLibrary.does_asset_exist(self.run.scene):
+                    raise RuntimeError("map not found: %s" % self.run.scene)
+                editor().load_level(self.run.scene)
+                self.run.prepare = getattr(self.run, "prepare", None)
+                if self.run.prepare:
+                    self.run.prepare()
+                self.run.mark_log()
+                editor().editor_request_begin_play()
+                self.stage, self.waited = "starting", 0
+                return
+            w = game_world()
+            if self.stage == "starting":
+                self.waited += 1
+                if self.waited > 1200:
+                    raise RuntimeError("play in editor didn't start on %s" % self.run.scene)
+                if w is None or unreal.GameplayStatics.get_world_delta_seconds(w) <= 0 or unreal.GameplayStatics.get_player_pawn(w, 0) is None:
+                    return
+                self.sub = input_subsystem(w)
+                self.stage = "playing"
+            if self.stage == "playing":
+                if not self.run.step(w, self.sub):
+                    self.run.read_log()
+                    editor().editor_request_end_play()
+                    self.finished.append(self.run)
+                    self.gc = True
+                    self.run, self.stage, self.wait = None, None, 20
+        except Exception as e:  # noqa: BLE001 - reported, and the editor still stops
+            unreal.log_error("GV| %s" % e)
+            try:
+                editor().editor_request_end_play()
+            except Exception:  # noqa: BLE001
+                pass
+            if self.run is not None:
+                self.run.failed = str(e)
+                self.finished.append(self.run)
+            self.run, self.stage, self.wait = None, None, 20
+
+
+def scene_name(scene):
+    return scene.rsplit("/", 1)[-1]
+
+
+def errors_to_findings(check, run, name):
+    found = []
+    for frame, text in run.errors:
+        found.append(common.finding(check, "fail", "code", "%s: by frame %d (%.1f s): %s" % (name, frame, frame / FPS, text), name))
+    return found
+
+
+def save_json(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, indent=1)
+
+
+def finish(name, count, found, lines, looked_at, cfg):
+    common.finish(name, {"count": count, "findings": found, "lines": lines, "looked_at": looked_at}, cfg)
+    common.done()
+
+
+# -- monkey -----------------------------------------------------------------------------------------------
+def monkey(argv):
+    cfg = common.config(argv)
+    scene, frames = cfg.get("scene", ""), cfg.get("frames", 900)
+    paths = actions(cfg.get("actions"))
+    skip = cfg.get("skip", [])
+    paths = [p for p in paths if not common.glob(p, skip)] if skip else paths
+    runs = []
+    for seed in cfg.get("seeds", [1, 2, 3]):
+        r = Run(scene, frames, random_plan(seed, frames, paths, cfg.get("hold", [5, 40])), track=cfg.get("track"), kill_y=cfg.get("kill_y", -50))
+        r.seed = seed
+        runs.append(r)
+
+    def done(finished):
+        found, lines = [], []
+        folder = os.path.join(common.project(), "reports", "gv", "monkey")
+        for r in finished:
+            label = "%s seed %d" % (scene_name(scene), r.seed)
+            if getattr(r, "failed", None):
+                found.append(common.finding("monkey_error", "fail", "", "%s: the run stopped: %s" % (label, r.failed)))
+                continue
+            file = os.path.join(folder, "%s_seed%d.json" % (scene_name(scene), r.seed))
+            save_json(file, r.replay(r.seed))
+            rel = os.path.relpath(file, common.project()).replace("\\", "/")
+            for f in errors_to_findings("monkey_error", r, label):
+                f["text"] += " (replay it: gv-unreal replay %s)" % rel
+                found.append(f)
+            if r.out:
+                frame, who, what = r.out
+                found.append(common.finding("monkey_nan" if "number" in what else "monkey_out", "fail", "code",
+                                            "%s: %s %s at frame %d (replay it: gv-unreal replay %s)" % (label, who, what, frame, rel), who))
+            lines.append("%-24s %d frame(s), %d input event(s), %d error(s); replay %s" % (label, r.frame + 1, len(r.events), len(r.errors), rel))
+        lines.append("actions pressed: %s" % ", ".join(p.rsplit("/", 1)[-1] for p in paths))
+        finish("monkey", len(finished), found, lines, "Looked at %d run(s) of %d frame(s)." % (len(finished), frames), cfg)
+
+    Player(runs, done).start()
+
+
+# -- determinism ------------------------------------------------------------------------------------------
+def determinism(argv):
+    cfg = common.config(argv)
+    scene, frames, every = cfg.get("scene", ""), cfg.get("frames", 600), cfg.get("every", 10)
+    if cfg.get("replay"):
+        rp = json.load(open(os.path.join(common.project(), cfg["replay"]), encoding="utf-8"))
+        scene, frames, events = rp.get("scene", scene), rp.get("frames", frames), rp["events"]
+    else:
+        events = random_plan(cfg.get("seed", 1), frames, actions(cfg.get("actions")))
+    runs = [Run(scene, frames, events, track=cfg.get("track"), every=every) for _ in range(2)]
+    tol = cfg.get("tolerance", 0.001)
+
+    def done(finished):
+        found, lines = [], []
+        if len(finished) < 2 or any(getattr(r, "failed", None) for r in finished):
+            found.append(common.finding("determinism_split", "fail", "", "%s: a run stopped: %s" % (scene_name(scene), [getattr(r, "failed", "") for r in finished])))
+            return finish("determinism", 1, found, lines, "The runs didn't finish.", cfg)
+        a, b = finished
+        split = None
+        for frame in sorted(set(a.snapshots) & set(b.snapshots)):
+            for label in sorted(set(a.snapshots[frame]) | set(b.snapshots[frame])):
+                pa, pb = a.snapshots[frame].get(label), b.snapshots[frame].get(label)
+                if pa is None or pb is None:
+                    split = (frame, label, "is in one run only")
+                    break
+                d = math.dist(pa, pb)
+                if d > tol:
+                    split = (frame, label, "is %.3f m apart: %s, then %s" % (d, pa, pb))
+                    break
+            if split:
+                break
+        if split:
+            frame, label, what = split
+            found.append(common.finding("determinism_split", "fail", "code",
+                "%s: the same inputs played twice split at frame %d (%.2f s): %s %s (an unseeded random, wall-clock time, or an order that depends on something else)" % (
+                    scene_name(scene), frame, frame / FPS, label, what), label))
+        tracked = sorted(a.end)
+        lines.append("%s: %d frame(s) twice, compared every %d frame(s): %s" % (scene_name(scene), frames, every, ", ".join(tracked)))
+        finish("determinism", len(tracked) or 1, found, lines, "Looked at %d actor(s) over %d frame(s)." % (len(tracked), frames), cfg)
+
+    Player(runs, done).start()
+
+
+# -- replay -----------------------------------------------------------------------------------------------
+def replay(argv):
+    path = common.arg(argv, "--config", "")
+    full = path if os.path.isabs(path) else os.path.join(common.project(), path)
+    data = json.load(open(full, encoding="utf-8"))
+    if "events" in data:
+        cfg, files = {}, [full]
+    else:
+        cfg = data
+        files = sorted(f for pat in cfg.get("replays", ["verify/replays/*.json"]) for f in glob.glob(os.path.join(common.project(), pat)))
+    tol = cfg.get("tolerance", 0.05)
+    runs = []
+    for f in files:
+        rp = json.load(open(f, encoding="utf-8"))
+        r = Run(rp["scene"], rp.get("frames", 300), rp["events"], track=sorted(rp["end"]) if rp.get("end") else None)
+        r.file, r.recorded = f, rp
+        runs.append(r)
+
+    def done(finished):
+        found, lines = [], []
+        for r in finished:
+            rel = os.path.relpath(r.file, common.project()).replace("\\", "/")
+            if getattr(r, "failed", None):
+                found.append(common.finding("replay_error", "fail", "", "%s: the run stopped: %s" % (rel, r.failed)))
+                continue
+            found += errors_to_findings("replay_error", r, rel)
+            end = r.recorded.get("end")
+            if not end:
+                r.recorded["end"] = r.end
+                save_json(r.file, r.recorded)
+                lines.append("%-40s had no end: saved this run's (look at it once)" % rel)
+                continue
+            worst = None
+            for label, want in end.items():
+                have = r.end.get(label)
+                d = math.dist(want, have) if have else float("inf")
+                if d > tol and (worst is None or d > worst[1]):
+                    worst = (label, d, want, have)
+            if worst:
+                label, d, want, have = worst
+                found.append(common.finding("replay_diverged", "fail", "code", "%s: %s ends %s from where it did when it was recorded (%s, now %s): the game plays the same inputs differently" % (
+                    rel, label, "%.2f m" % d if have else "missing", want, have), label))
+            lines.append("%-40s %d frame(s), %d event(s): %s" % (rel, r.frame + 1, len(r.events), "diverged" if worst else "same end"))
+        finish("replay", len(finished), found, lines, "Looked at %d replay(s)." % len(finished), cfg)
+
+    Player(runs, done).start()
+
+
+# -- bot --------------------------------------------------------------------------------------------------
+def bot(argv):
+    cfg = common.config(argv)
+    scene = cfg.get("scene", "")
+    move, jump = cfg.get("move", "/Game/Input/IA_Move"), cfg.get("jump", "/Game/Input/IA_Jump")
+    reach = cfg.get("reach", 1.0) * 100
+    stuck_frames = int(cfg.get("stuck_seconds", 4) * FPS)
+    timeout = int(cfg.get("timeout_seconds", 60) * FPS)
+    prefixes = cfg.get("goals", ["Goal_"])
+    state = {"goals": None, "i": 0, "best": None, "since": 0, "results": [], "jump_until": 0}
+
+    def prepare():
+        unreal.SystemLibrary.execute_console_command(unreal.EditorLevelLibrary.get_editor_world(), "RebuildNavigation")
+
+    def goal_actors(w):
+        return sorted([a for a in unreal.GameplayStatics.get_all_actors_of_class(w, unreal.Actor)
+                       if any(a.get_actor_label() == p or (p.endswith("_") and a.get_actor_label().startswith(p)) for p in prefixes)],
+                      key=lambda a: a.get_actor_label())
+
+    def on_frame(run, w, sub):
+        if state["goals"] is None:
+            state["goals"] = goal_actors(w)
+            if not state["goals"]:
+                state["results"].append(("", "missing", "no goal actors labelled %s" % prefixes))
+                return False
+        if state["i"] >= len(state["goals"]):
+            return False
+        pawn = unreal.GameplayStatics.get_player_pawn(w, 0)
+        goal = state["goals"][state["i"]]
+        here, there = pawn.get_actor_location(), goal.get_actor_location()
+        dist = math.hypot(there.x - here.x, there.y - here.y)
+        if dist <= reach:
+            state["results"].append((goal.get_actor_label(), "reached", run.frame))
+            state["i"] += 1
+            state["best"], state["since"] = None, run.frame
+            return True
+        if state["best"] is None or dist < state["best"] - 10:
+            state["best"], state["since"] = dist, run.frame
+        elif run.frame - state["since"] > stuck_frames:
+            state["results"].append((goal.get_actor_label(), "stuck", (run.frame, metres(here), dist / 100)))
+            state["i"] += 1
+            state["best"], state["since"] = None, run.frame
+            return True
+        if run.frame > timeout:
+            for g in state["goals"][state["i"]:]:
+                state["results"].append((g.get_actor_label(), "timeout", run.frame))
+            return False
+        path = unreal.NavigationSystemV1.find_path_to_location_synchronously(w, here, there)
+        points = list(path.get_editor_property("path_points")) if path else []
+        target = there
+        for p in points[1:]:
+            if math.hypot(p.x - here.x, p.y - here.y) > 30:
+                target = p
+                break
+        dx, dy = target.x - here.x, target.y - here.y
+        n = math.hypot(dx, dy) or 1.0
+        value = [round(dx / n, 3), round(dy / n, 3)]
+        last = next((e for e in reversed(run.events) if e["action"] == move), None)
+        if last is None or last["value"] != value:
+            run.events.append({"frame": run.frame + 1, "action": move, "value": value})
+        if run.frame - state["since"] > FPS and run.frame >= state["jump_until"]:
+            run.events.append({"frame": run.frame + 1, "action": jump, "value": 1})
+            run.events.append({"frame": run.frame + 6, "action": jump, "value": 0})
+            state["jump_until"] = run.frame + 30
+        return True
+
+    r = Run(scene, timeout + 2, [], on_frame=on_frame, every=30)
+    r.prepare = prepare
+
+    def done(finished):
+        found, lines = [], []
+        run = finished[0] if finished else r
+        name = scene_name(scene)
+        if getattr(run, "failed", None):
+            found.append(common.finding("bot_missing", "fail", "", "%s: the run stopped: %s" % (name, run.failed)))
+        for label, what, info in state["results"]:
+            if what == "reached":
+                lines.append("%-24s reached in %.1f s" % (label, info / FPS))
+            elif what == "stuck":
+                frame, where, left = info
+                found.append(common.finding("bot_stuck", "fail", "layout", "%s: the bot got no closer to %s for %s s: stuck at %s, %.1f m away (check the level: gv-unreal level reach)" % (
+                    name, label, cfg.get("stuck_seconds", 4), where, left), label))
+                lines.append("%-24s stuck at %s, %.1f m away" % (label, where, left))
+            elif what == "timeout":
+                found.append(common.finding("bot_timeout", "fail", "layout", "%s: %s not reached in %s s" % (name, label, cfg.get("timeout_seconds", 60)), label))
+            else:
+                found.append(common.finding("bot_missing", "fail", "", "%s: %s" % (name, info)))
+        found += errors_to_findings("bot_error", run, name)
+        file = os.path.join(common.project(), "reports", "gv", "bot", "%s.json" % name)
+        save_json(file, run.replay())
+        lines.append("route saved as a replay: %s" % os.path.relpath(file, common.project()).replace("\\", "/"))
+        finish("bot", max(1, len(state["results"])), found, lines, "Looked at %d goal(s)." % len(state["results"]), cfg)
+
+    Player([r], done).start()
+
+
+def run(argv, check):
+    {"monkey": monkey, "determinism": determinism, "replay": replay, "bot": bot}[check](argv)

@@ -80,7 +80,7 @@ and enables it with its two engine plugins.
 | `physics` | Plays each map (Play In Editor, no window) and watches every simulating body; probe balls added in memory are fired at thin walls and floors. Unreal pushes overlapping bodies apart gently, so `max_speed` 1 (sideways and up only) catches them |
 | `shots` | Runs with rendering on (`-RenderOffscreen`): a SceneCapture2D at each camera, with auto exposure, motion blur and temporal AA off, captured until two captures match; the comparison is the shared `core/shots.py` |
 | `anim` | AnimSequences against the skeletal meshes that play them (same or compatible skeleton), loop seams through AnimPose at the start and the exact end; Anim Blueprint graphs aren't readable from Python, so state machines aren't checked yet |
-| next | the play checks (monkey, determinism, replay, bot) |
+| `monkey`, `determinism`, `replay`, `bot` | Play In Editor with `-UseFixedTimeStep -FPS=60`; Enhanced Input actions injected into the player each frame (the input subsystem is found by iterating objects: Python has no getter for it); errors read back from the log; replays name actions (`/Game/Input/IA_Move`) where Unity's name device controls |
 
 `unreal/Example` is Blueprint-only, built by editor Python, with three assets deleted on purpose. A
 planted failing test would need a C++ module (and a compiler for everyone running the demo), so the

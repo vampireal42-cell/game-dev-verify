@@ -9,7 +9,8 @@ import unreal
 
 CHECKS = ("input", "assets", "level", "audio", "shots", "physics", "anim")
 # Checks that need the editor running (ticks, physics, navigation): they say GV|done themselves.
-EDITOR = ("level", "shots", "physics")
+EDITOR = ("level", "shots", "physics", "monkey", "determinism", "replay", "bot")
+PLAY = ("monkey", "determinism", "replay", "bot")
 
 
 def main(argv):
@@ -18,6 +19,9 @@ def main(argv):
         if check == "load":
             from gv_unreal import load
             load.run(argv[1:])
+        elif check in PLAY:
+            from gv_unreal import play
+            play.run(argv[1:], check)
         elif check in CHECKS:
             module = __import__("gv_unreal." + check, fromlist=["run"])
             module.run(argv[1:])

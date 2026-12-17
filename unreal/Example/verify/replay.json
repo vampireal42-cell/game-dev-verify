@@ -1,0 +1,4 @@
+{
+  "replays": ["verify/replays/*.json"],
+  "tolerance": 0.05
+}

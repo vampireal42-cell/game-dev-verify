@@ -1,0 +1,7 @@
+{
+  "scene": "/Game/Maps/L_Play",
+  "seeds": [1, 2, 3],
+  "frames": 600,
+  "kill_y": -20,
+  "track": ["Player"]
+}

@@ -64,6 +64,19 @@ class UnrealExample(unittest.TestCase):
         rc, found = self.run_check("anim", "verify/anim.json")
         self.assertEqual([f["text"] for f in found if f["level"] != "note" and ("heroIdle" in f["text"] or "heroWalk" in f["text"])], [], "Idle and Walk loop cleanly")
 
+    def test_monkey(self):
+        self.expect(["monkey", "verify/monkey.json"], [("monkey_error", "Accessed None")])
+        self.assertTrue(os.path.isfile(os.path.join(EXAMPLE, "reports", "gv", "monkey", "L_Play_seed1.json")), "each run is saved as a replay")
+
+    def test_determinism(self):
+        self.expect(["determinism", "verify/determinism.json"], [("determinism_split", "Leaf")])
+
+    def test_replay(self):
+        self.expect(["replay", "verify/replay.json"], [("replay_diverged", "walk.json")])
+
+    def test_bot(self):
+        self.expect(["bot", "verify/bot.json"], [("bot_stuck", "Goal_B_Pen")], clean=["Goal_A_Corner"])
+
     def test_physics(self):
         self.expect(["physics", "verify/physics.json"], [("physics_fell", "Crate_OnLid"), ("physics_explosion", "Crate_Stack"), ("physics_tunnel", "Wall_Thin")],
                     clean=["Crate_Resting", "Wall_Thick"])

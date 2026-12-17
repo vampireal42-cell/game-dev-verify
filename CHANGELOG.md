@@ -39,6 +39,9 @@
 - Unreal `physics` (Play In Editor: falling out of the world, overlaps, jitter, tunnelling probes) and
   `shots` (rendered offscreen, compared by the shared `core/shots.py`), and `anim` (wrong or missing
   skeleton, loops that jump). `gv check` now shows a suite's failing tests, not only its last lines.
+- Unreal play checks: `monkey`, `determinism`, `replay` and `bot`, played in the editor with Enhanced
+  Input actions injected one fixed frame at a time, and the `gvx-playtest` skill. `unreal/Example` gets
+  L_Play with a hero, a leaf that drifts at random and a sealed pen, made in Blueprints.
 - `gv-unity demo`, and a test that runs every Unity check on the example when Unity is installed (part
   of `gv check`).
 

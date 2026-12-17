@@ -17,6 +17,11 @@ usage: gv-unreal [--project DIR] COMMAND [args]
                          renders each camera shot offscreen (needs a GPU) and compares it with its baseline
   anim [CONFIG]          animation sequences: on another skeleton than the mesh that plays them, no skeleton,
                          loops that jump (the last frame isn't the first), one-frame sequences, unused ones
+  monkey CONFIG          plays the map pressing the project's Enhanced Input actions at random, one run per seed:
+                         Blueprint runtime errors, NaN positions, falling out of the world; each run saved as a replay
+  determinism CONFIG     the same seeded inputs twice: the first frame and actor where the runs differ
+  replay CONFIG|FILE     recorded inputs played again: errors, and actors that end somewhere else
+  bot CONFIG             walks to each goal along the navigation mesh with the move action: reached, stuck
   test [--filter NAME]   the project's automation tests (default filter: Project.)
   install PROJECT_DIR    copy the GameDevVerify plugin, tools/gv-unreal.* and the gvx-* skills into a project
   demo                   every check on unreal/Example (it hides bugs on purpose), one line each
@@ -36,11 +41,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gv  # noqa: E402  (bin/gv.py: history, post-run, dashboard, stopping a process tree; it adds core/ to the path)
 
-COMMANDS = {"load", "test", "input", "assets", "level", "audio", "shots", "physics", "anim"}
+COMMANDS = {"load", "test", "input", "assets", "level", "audio", "shots", "physics", "anim", "monkey", "determinism", "replay", "bot"}
 # Checks that need the editor running (navigation builds over ticks, physics): started with -ExecCmds "py ..."
 # instead of as a commandlet, and stopped when they log GV|done.
-EDITOR_CHECKS = {"level", "shots", "physics"}
-GRAPHICS_CHECKS = {"shots"}  # these render: a GPU, offscreen
+EDITOR_CHECKS = {"level", "shots", "physics", "monkey", "determinism", "replay", "bot"}
+GRAPHICS_CHECKS = {"shots"}
+# Played one fixed 1/60 s frame at a time, as fast as the machine goes, so runs repeat exactly.
+PLAY_CHECKS = {"monkey", "determinism", "replay", "bot"}  # these render: a GPU, offscreen
 
 
 def core_dir():
@@ -140,7 +147,7 @@ def run_unreal(unreal, project, extra, timeout, log, graphics=False):
     cmd = [unreal, uproject(project)] + extra + ["-unattended", "-nop4", "-nosplash", "-RenderOffscreen" if graphics else "-NullRHI",
                                                  "-nosound", "-NoLiveCoding", "-abslog=" + log]
     kw = {"creationflags": 0x00000200} if os.name == "nt" else {"start_new_session": True}
-    env = dict(os.environ, GV_CORE=core_dir(), GV_PROJECT=project)
+    env = dict(os.environ, GV_CORE=core_dir(), GV_PROJECT=project, GV_LOG=log)
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env, **kw)
     state = {"pos": 0, "text": ""}
 
@@ -298,7 +305,7 @@ def cmd_check(unreal, project, command, args, timeout):
     os.makedirs(os.path.dirname(log), exist_ok=True)
     line = " ".join([script, command] + [a.replace("\\", "/") for a in rest])
     if command in EDITOR_CHECKS:
-        extra = ["-ExecCmds=py " + line, "-TestExit=GV|done"]
+        extra = ["-ExecCmds=py " + line, "-TestExit=GV|done"] + (["-UseFixedTimeStep", "-FPS=60"] if command in PLAY_CHECKS else [])
     else:
         extra = ["-run=pythonscript", "-script=" + line]
     marker = os.path.join(project, "reports", "gv", ".last")
@@ -411,7 +418,7 @@ def cmd_install(target):
     return 0
 
 
-DEMO = ["load", "input", "assets verify/assets.json", "level verify/level.json", "audio verify/audio.json", "physics verify/physics.json", "shots verify/shots.json", "anim verify/anim.json", "test"]
+DEMO = ["load", "input", "assets verify/assets.json", "level verify/level.json", "audio verify/audio.json", "physics verify/physics.json", "shots verify/shots.json", "anim verify/anim.json", "monkey verify/monkey.json", "determinism verify/determinism.json", "replay verify/replay.json", "bot verify/bot.json", "test"]
 
 
 def cmd_demo():

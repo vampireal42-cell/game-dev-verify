@@ -1,0 +1,55 @@
+{
+ "scene": "/Game/Maps/L_Play",
+ "frames": 200,
+ "events": [
+  {
+   "frame": 5,
+   "action": "/Game/Input/IA_Move",
+   "value": [
+    1,
+    0
+   ]
+  },
+  {
+   "frame": 65,
+   "action": "/Game/Input/IA_Move",
+   "value": [
+    0,
+    0
+   ]
+  },
+  {
+   "frame": 80,
+   "action": "/Game/Input/IA_Jump",
+   "value": 1
+  },
+  {
+   "frame": 85,
+   "action": "/Game/Input/IA_Jump",
+   "value": 0
+  },
+  {
+   "frame": 120,
+   "action": "/Game/Input/IA_Move",
+   "value": [
+    0,
+    1
+   ]
+  },
+  {
+   "frame": 170,
+   "action": "/Game/Input/IA_Move",
+   "value": [
+    0,
+    0
+   ]
+  }
+ ],
+ "end": {
+  "Player": [
+   5.3266,
+   3.2942,
+   0.9015
+  ]
+ }
+}
