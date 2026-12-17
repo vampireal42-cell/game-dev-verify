@@ -1,0 +1,6 @@
+{
+  "replays": [
+    {"name": "walk_right", "scene": "res://examples/replay/walker.tscn", "file": "res://examples/replay/walk_right.json",
+     "track": ["Player"], "props": ["global_position"], "every": 15, "tolerance": 5, "stuck_seconds": 0.5}
+  ]
+}

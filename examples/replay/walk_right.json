@@ -1,0 +1,79 @@
+{
+  "version": 1.0,
+  "scene": "res://examples/replay/walker.tscn",
+  "physics_fps": 60.0,
+  "frames": 90.0,
+  "track": [
+    "Player"
+  ],
+  "props": [
+    "global_position"
+  ],
+  "every": 15.0,
+  "events": [
+    {
+      "f": 5.0,
+      "e": "Object(InputEventAction,\"resource_local_to_scene\":false,\"resource_name\":\"\",\"device\":0,\"action\":&\"ui_right\",\"pressed\":true,\"strength\":1.0,\"event_index\":-1,\"script\":null)\n"
+    },
+    {
+      "f": 65.0,
+      "e": "Object(InputEventAction,\"resource_local_to_scene\":false,\"resource_name\":\"\",\"device\":0,\"action\":&\"ui_right\",\"pressed\":false,\"strength\":0.0,\"event_index\":-1,\"script\":null)\n"
+    }
+  ],
+  "checkpoints": [
+    {
+      "f": 15,
+      "values": {
+        "Player:global_position": [
+          33.3333,
+          0.0
+        ]
+      }
+    },
+    {
+      "f": 30,
+      "values": {
+        "Player:global_position": [
+          83.3333,
+          0.0
+        ]
+      }
+    },
+    {
+      "f": 45,
+      "values": {
+        "Player:global_position": [
+          133.3334,
+          0.0
+        ]
+      }
+    },
+    {
+      "f": 60,
+      "values": {
+        "Player:global_position": [
+          183.3333,
+          0.0
+        ]
+      }
+    },
+    {
+      "f": 75,
+      "values": {
+        "Player:global_position": [
+          199.9999,
+          0.0
+        ]
+      }
+    },
+    {
+      "f": 90,
+      "values": {
+        "Player:global_position": [
+          199.9999,
+          0.0
+        ]
+      }
+    }
+  ]
+}

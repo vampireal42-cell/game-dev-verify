@@ -27,6 +27,8 @@
 #   tiles CONFIG           TileSets: collision vs what's drawn, invisible walls, bounds, grid
 #   anim2d CONFIG          2D animation: sprite frames (sizes, jitter), Skeleton2D clips (feet, pops, loops, held items)
 #   fit CONFIG             where each held item should sit in the hand (anim config); --write, --sheets
+#   dashboard              build reports/gv/index.html from every check's last report and the run history
+#   replay CONFIG          replay recorded input; fail if the route changed (--record NAME, --update)
 #   brief FILE             grade a design brief's tagged lines: built / broken / missing / unchecked
 #   check                  import + load + test: the full self-check
 #   init PRESET            write starting configs into verify/ from presets/PRESET.json (never overwrites;
@@ -180,6 +182,18 @@ do_import() {
 
 command="${1:-}"
 [ $# -gt 0 ] && shift
+ARGS_TEXT="$*"
+# Every check run goes on one line of reports/gv/history.jsonl, for the dashboard's recent-runs strip.
+record_history() {
+	local rc=$1
+	case "$command" in ""|dashboard|help|-h|--help) return ;; esac
+	mkdir -p "$PROJECT/reports/gv" 2>/dev/null || return
+	local args_json
+	args_json="$(printf '%s' "$ARGS_TEXT" | sed 's/\\/\\\\/g; s/"/\\"/g')"
+	printf '{"time": "%s", "command": "%s", "args": "%s", "exit": %d}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$command" "$args_json" "$rc" \
+		>> "$PROJECT/reports/gv/history.jsonl" 2>/dev/null
+}
+trap 'record_history $?' EXIT
 case "$command" in
 	import) do_import ;;
 	load) godot "$ADDON/load_check/load_all.tscn" -- "$@" ;;
@@ -234,6 +248,14 @@ case "$command" in
 	tiles) need_config tiles "$@"; config="$1"; shift; godot "$ADDON/tileset/tileset_check.tscn" -- --config "$config" "$@" ;;
 	anim2d) need_config anim2d "$@"; config="$1"; shift; godot "$ADDON/anim2d/anim_check_2d.tscn" -- --config "$config" "$@" ;;
 	fit) need_config fit "$@"; config="$1"; shift; godot "$ADDON/anim/grip_fit.tscn" -- --config "$config" "$@" ;;
+	dashboard)
+		core="$HERE/core"
+		[ -d "$core" ] || core="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/core"
+		python3 -I "$core/dashboard.py" "$PROJECT/reports/gv" 2>/dev/null || python -I "$core/dashboard.py" "$PROJECT/reports/gv" ;;
+	replay) need_config replay "$@"; config="$1"; shift
+		# Recording needs a window and a person playing.
+		case " $* " in *" --record "*) GV_WINDOWED=1 ;; esac
+		godot "$ADDON/replay/replay.tscn" -- --config "$config" "$@" ;;
 	brief) [ -n "$1" ] || { echo "usage: gv.sh brief res://docs/brief.md" >&2; exit 2; }; file="$1"; shift; godot "$ADDON/brief/brief.tscn" -- --brief "$file" "$@" ;;
 	check)
 		do_import || exit 1
@@ -241,6 +263,11 @@ case "$command" in
 		godot "$ADDON/load_check/load_all.tscn" -- "$@" || exit 1
 		echo "== Tests =="
 		godot "$ADDON/load_check/run_tests.tscn" || exit 1
+		if [ -f "$PROJECT/tests/core/test_dashboard.py" ]; then
+			echo "== Dashboard =="
+			python3 -I "$PROJECT/tests/core/test_dashboard.py" 2>&1 | tail -3
+			[ "${PIPESTATUS[0]}" -eq 0 ] || exit 1
+		fi
 		if [ -f "$PROJECT/tests/skills/test_skills.py" ]; then
 			echo "== Skills =="
 			python3 -I "$PROJECT/tests/skills/test_skills.py" 2>&1 | tail -3
