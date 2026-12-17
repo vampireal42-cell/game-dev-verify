@@ -25,8 +25,8 @@ def rows(text):
         if len(parts) >= 2 and parts[1] in ("pass", "FAIL", "not"):
             verdict = "not run" if parts[1] == "not" else parts[1]
             rest = line.split(verdict, 1)[1].strip() if verdict in line else ""
-            rest = rest[:92] + ("..." if len(rest) > 92 else "")
-            out.append(("", parts[0].ljust(9), verdict.ljust(9), rest))
+            rest = rest[:89] + ("..." if len(rest) > 89 else "")
+            out.append(("", parts[0].ljust(12), verdict.ljust(9), rest))
         elif line.startswith("dashboard:"):
             out.append(("", "dashboard: ", "", "reports/gv/index.html"))
     return out

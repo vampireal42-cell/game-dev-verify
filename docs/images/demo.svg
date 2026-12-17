@@ -1,41 +1,55 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="980" height="444" viewBox="0 0 980 444" font-family="ui-monospace,SFMono-Regular,Consolas,Menlo,monospace" font-size="13">
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="591" viewBox="0 0 980 591" font-family="ui-monospace,SFMono-Regular,Consolas,Menlo,monospace" font-size="13">
 <style>
-@keyframes l0{0%,4.55%{opacity:0}5.05%,96%{opacity:1}100%{opacity:0}} .l0{opacity:0;animation:l0 13.2s infinite}
-@keyframes l1{0%,9.09%{opacity:0}9.59%,96%{opacity:1}100%{opacity:0}} .l1{opacity:0;animation:l1 13.2s infinite}
-@keyframes l2{0%,13.64%{opacity:0}14.14%,96%{opacity:1}100%{opacity:0}} .l2{opacity:0;animation:l2 13.2s infinite}
-@keyframes l3{0%,18.18%{opacity:0}18.68%,96%{opacity:1}100%{opacity:0}} .l3{opacity:0;animation:l3 13.2s infinite}
-@keyframes l4{0%,22.73%{opacity:0}23.23%,96%{opacity:1}100%{opacity:0}} .l4{opacity:0;animation:l4 13.2s infinite}
-@keyframes l5{0%,27.27%{opacity:0}27.77%,96%{opacity:1}100%{opacity:0}} .l5{opacity:0;animation:l5 13.2s infinite}
-@keyframes l6{0%,31.82%{opacity:0}32.32%,96%{opacity:1}100%{opacity:0}} .l6{opacity:0;animation:l6 13.2s infinite}
-@keyframes l7{0%,36.36%{opacity:0}36.86%,96%{opacity:1}100%{opacity:0}} .l7{opacity:0;animation:l7 13.2s infinite}
-@keyframes l8{0%,40.91%{opacity:0}41.41%,96%{opacity:1}100%{opacity:0}} .l8{opacity:0;animation:l8 13.2s infinite}
-@keyframes l9{0%,45.45%{opacity:0}45.95%,96%{opacity:1}100%{opacity:0}} .l9{opacity:0;animation:l9 13.2s infinite}
-@keyframes l10{0%,50.00%{opacity:0}50.50%,96%{opacity:1}100%{opacity:0}} .l10{opacity:0;animation:l10 13.2s infinite}
-@keyframes l11{0%,54.55%{opacity:0}55.05%,96%{opacity:1}100%{opacity:0}} .l11{opacity:0;animation:l11 13.2s infinite}
-@keyframes l12{0%,59.09%{opacity:0}59.59%,96%{opacity:1}100%{opacity:0}} .l12{opacity:0;animation:l12 13.2s infinite}
-@keyframes l13{0%,63.64%{opacity:0}64.14%,96%{opacity:1}100%{opacity:0}} .l13{opacity:0;animation:l13 13.2s infinite}
-@keyframes l14{0%,68.18%{opacity:0}68.68%,96%{opacity:1}100%{opacity:0}} .l14{opacity:0;animation:l14 13.2s infinite}
-@keyframes l15{0%,72.73%{opacity:0}73.23%,96%{opacity:1}100%{opacity:0}} .l15{opacity:0;animation:l15 13.2s infinite}
-@keyframes l16{0%,77.27%{opacity:0}77.77%,96%{opacity:1}100%{opacity:0}} .l16{opacity:0;animation:l16 13.2s infinite}
-@keyframes l17{0%,81.82%{opacity:0}82.32%,96%{opacity:1}100%{opacity:0}} .l17{opacity:0;animation:l17 13.2s infinite}
+@keyframes l0{0%,3.45%{opacity:0}3.95%,96%{opacity:1}100%{opacity:0}} .l0{opacity:0;animation:l0 17.4s infinite}
+@keyframes l1{0%,6.90%{opacity:0}7.40%,96%{opacity:1}100%{opacity:0}} .l1{opacity:0;animation:l1 17.4s infinite}
+@keyframes l2{0%,10.34%{opacity:0}10.84%,96%{opacity:1}100%{opacity:0}} .l2{opacity:0;animation:l2 17.4s infinite}
+@keyframes l3{0%,13.79%{opacity:0}14.29%,96%{opacity:1}100%{opacity:0}} .l3{opacity:0;animation:l3 17.4s infinite}
+@keyframes l4{0%,17.24%{opacity:0}17.74%,96%{opacity:1}100%{opacity:0}} .l4{opacity:0;animation:l4 17.4s infinite}
+@keyframes l5{0%,20.69%{opacity:0}21.19%,96%{opacity:1}100%{opacity:0}} .l5{opacity:0;animation:l5 17.4s infinite}
+@keyframes l6{0%,24.14%{opacity:0}24.64%,96%{opacity:1}100%{opacity:0}} .l6{opacity:0;animation:l6 17.4s infinite}
+@keyframes l7{0%,27.59%{opacity:0}28.09%,96%{opacity:1}100%{opacity:0}} .l7{opacity:0;animation:l7 17.4s infinite}
+@keyframes l8{0%,31.03%{opacity:0}31.53%,96%{opacity:1}100%{opacity:0}} .l8{opacity:0;animation:l8 17.4s infinite}
+@keyframes l9{0%,34.48%{opacity:0}34.98%,96%{opacity:1}100%{opacity:0}} .l9{opacity:0;animation:l9 17.4s infinite}
+@keyframes l10{0%,37.93%{opacity:0}38.43%,96%{opacity:1}100%{opacity:0}} .l10{opacity:0;animation:l10 17.4s infinite}
+@keyframes l11{0%,41.38%{opacity:0}41.88%,96%{opacity:1}100%{opacity:0}} .l11{opacity:0;animation:l11 17.4s infinite}
+@keyframes l12{0%,44.83%{opacity:0}45.33%,96%{opacity:1}100%{opacity:0}} .l12{opacity:0;animation:l12 17.4s infinite}
+@keyframes l13{0%,48.28%{opacity:0}48.78%,96%{opacity:1}100%{opacity:0}} .l13{opacity:0;animation:l13 17.4s infinite}
+@keyframes l14{0%,51.72%{opacity:0}52.22%,96%{opacity:1}100%{opacity:0}} .l14{opacity:0;animation:l14 17.4s infinite}
+@keyframes l15{0%,55.17%{opacity:0}55.67%,96%{opacity:1}100%{opacity:0}} .l15{opacity:0;animation:l15 17.4s infinite}
+@keyframes l16{0%,58.62%{opacity:0}59.12%,96%{opacity:1}100%{opacity:0}} .l16{opacity:0;animation:l16 17.4s infinite}
+@keyframes l17{0%,62.07%{opacity:0}62.57%,96%{opacity:1}100%{opacity:0}} .l17{opacity:0;animation:l17 17.4s infinite}
+@keyframes l18{0%,65.52%{opacity:0}66.02%,96%{opacity:1}100%{opacity:0}} .l18{opacity:0;animation:l18 17.4s infinite}
+@keyframes l19{0%,68.97%{opacity:0}69.47%,96%{opacity:1}100%{opacity:0}} .l19{opacity:0;animation:l19 17.4s infinite}
+@keyframes l20{0%,72.41%{opacity:0}72.91%,96%{opacity:1}100%{opacity:0}} .l20{opacity:0;animation:l20 17.4s infinite}
+@keyframes l21{0%,75.86%{opacity:0}76.36%,96%{opacity:1}100%{opacity:0}} .l21{opacity:0;animation:l21 17.4s infinite}
+@keyframes l22{0%,79.31%{opacity:0}79.81%,96%{opacity:1}100%{opacity:0}} .l22{opacity:0;animation:l22 17.4s infinite}
+@keyframes l23{0%,82.76%{opacity:0}83.26%,96%{opacity:1}100%{opacity:0}} .l23{opacity:0;animation:l23 17.4s infinite}
+@keyframes l24{0%,86.21%{opacity:0}86.71%,96%{opacity:1}100%{opacity:0}} .l24{opacity:0;animation:l24 17.4s infinite}
 .t{fill:#c9d1d9}.p{fill:#7ee787}.f{fill:#ff7b72}.c{fill:#79c0ff}.m{fill:#8b949e}</style>
-<rect width="980" height="444" rx="10" fill="#0d1117"/><circle cx="22" cy="20" r="6" fill="#ff5f56"/><circle cx="42" cy="20" r="6" fill="#ffbd2e"/><circle cx="62" cy="20" r="6" fill="#27c93f"/>
+<rect width="980" height="591" rx="10" fill="#0d1117"/><circle cx="22" cy="20" r="6" fill="#ff5f56"/><circle cx="42" cy="20" r="6" fill="#ffbd2e"/><circle cx="62" cy="20" r="6" fill="#27c93f"/>
 <text class="l0" x="20" y="52" xml:space="preserve"><tspan class="c">$</tspan><tspan class="t"> gv demo</tspan></text>
-<text class="l1" x="20" y="73" xml:space="preserve"><tspan class="t">load     </tspan><tspan class="p">pass     </tspan><tspan class="m"></tspan></text>
-<text class="l2" x="20" y="94" xml:space="preserve"><tspan class="t">level    </tspan><tspan class="f">FAIL     </tspan><tspan class="m">fail cover_gap (dressing): 20.0 m without cover on the route Door_Gate to Goal_Yard near (-3...</tspan></text>
-<text class="l3" x="20" y="115" xml:space="preserve"><tspan class="t">anim     </tspan><tspan class="f">FAIL     </tspan><tspan class="m">[fail] tree_unreachable (animation): state orphan can&#x27;t be reached from Start</tspan></text>
-<text class="l4" x="20" y="136" xml:space="preserve"><tspan class="t">fit      </tspan><tspan class="p">pass     </tspan><tspan class="m"></tspan></text>
-<text class="l5" x="20" y="157" xml:space="preserve"><tspan class="t">ui       </tspan><tspan class="f">FAIL     </tspan><tspan class="m">[fail] text_cut (ui): menu.tscn @ 1920x1080: Menu/Tip cuts its text off: &quot;Hold the button to...</tspan></text>
-<text class="l6" x="20" y="178" xml:space="preserve"><tspan class="t">assets   </tspan><tspan class="f">FAIL     </tspan><tspan class="m">[fail] model_size (art): crate_huge.gltf is (100.00, 100.00, 100.00) m; a prop should be (0....</tspan></text>
-<text class="l7" x="20" y="199" xml:space="preserve"><tspan class="t">audio    </tspan><tspan class="f">FAIL     </tspan><tspan class="m">[fail] peak (sound): alarm_too_loud.wav peaks at 0.0 dBFS: it clips (limit -1.0)</tspan></text>
-<text class="l8" x="20" y="220" xml:space="preserve"><tspan class="t">level2d  </tspan><tspan class="f">FAIL     </tspan><tspan class="m">[fail] stuck (layout): Goal_Buried: a player placed there is inside solid geometry</tspan></text>
-<text class="l9" x="20" y="241" xml:space="preserve"><tspan class="t">tiles    </tspan><tspan class="f">FAIL     </tspan><tspan class="m">[fail] tile_invisible (art): tileset.tres tile 3:0: collision on a tile with nothing drawn (...</tspan></text>
-<text class="l10" x="20" y="262" xml:space="preserve"><tspan class="t">physics  </tspan><tspan class="f">FAIL     </tspan><tspan class="m">[fail] physics_fell (level): LostCrate fell below -10 at 1.60 s: through the floor, or out o...</tspan></text>
-<text class="l11" x="20" y="283" xml:space="preserve"><tspan class="t">save     </tspan><tspan class="f">FAIL     </tspan><tspan class="m">[fail] save_lost_value (code): midgame: Player.gold was 250 when saving, 0 after loading (th...</tspan></text>
-<text class="l12" x="20" y="304" xml:space="preserve"><tspan class="t">input    </tspan><tspan class="f">FAIL     </tspan><tspan class="m">[fail] input_missing (code): res://examples/input/player_input.gd:8 asks for the action &#x27;cro...</tspan></text>
-<text class="l13" x="20" y="325" xml:space="preserve"><tspan class="t">export   </tspan><tspan class="f">FAIL     </tspan><tspan class="m">[fail] export_data_missing (build): res://examples/export/game.gd:7 opens res://examples/exp...</tspan></text>
-<text class="l14" x="20" y="346" xml:space="preserve"><tspan class="t">a11y     </tspan><tspan class="f">FAIL     </tspan><tspan class="m">[fail] a11y_colors (ui): teams: #c83c32 and #3c9a3c look alike with deuteranopia (difference...</tspan></text>
-<text class="l15" x="20" y="367" xml:space="preserve"><tspan class="t">replay   </tspan><tspan class="p">pass     </tspan><tspan class="m"></tspan></text>
-<text class="l16" x="20" y="388" xml:space="preserve"><tspan class="t">brief    </tspan><tspan class="f">FAIL     </tspan><tspan class="m">BROKEN    L8    The tile set has no invisible walls</tspan></text>
-<text class="l17" x="20" y="409" xml:space="preserve"><tspan class="t">dashboard: </tspan><tspan class="m"></tspan><tspan class="m">reports/gv/index.html</tspan></text>
+<text class="l1" x="20" y="73" xml:space="preserve"><tspan class="t">load        </tspan><tspan class="p">pass     </tspan><tspan class="m"></tspan></text>
+<text class="l2" x="20" y="94" xml:space="preserve"><tspan class="t">level       </tspan><tspan class="f">FAIL     </tspan><tspan class="m">fail cover_gap (dressing): 20.0 m without cover on the route Door_Gate to Goal_Yard near ...</tspan></text>
+<text class="l3" x="20" y="115" xml:space="preserve"><tspan class="t">anim        </tspan><tspan class="f">FAIL     </tspan><tspan class="m">[fail] tree_unreachable (animation): state orphan can&#x27;t be reached from Start</tspan></text>
+<text class="l4" x="20" y="136" xml:space="preserve"><tspan class="t">fit         </tspan><tspan class="p">pass     </tspan><tspan class="m"></tspan></text>
+<text class="l5" x="20" y="157" xml:space="preserve"><tspan class="t">ui          </tspan><tspan class="f">FAIL     </tspan><tspan class="m">[fail] text_cut (ui): menu.tscn @ 1920x1080: Menu/Tip cuts its text off: &quot;Hold the button...</tspan></text>
+<text class="l6" x="20" y="178" xml:space="preserve"><tspan class="t">assets      </tspan><tspan class="f">FAIL     </tspan><tspan class="m">[fail] model_size (art): crate_huge.gltf is (100.00, 100.00, 100.00) m; a prop should be ...</tspan></text>
+<text class="l7" x="20" y="199" xml:space="preserve"><tspan class="t">audio       </tspan><tspan class="f">FAIL     </tspan><tspan class="m">[fail] peak (sound): alarm_too_loud.wav peaks at 0.0 dBFS: it clips (limit -1.0)</tspan></text>
+<text class="l8" x="20" y="220" xml:space="preserve"><tspan class="t">level2d     </tspan><tspan class="f">FAIL     </tspan><tspan class="m">[fail] stuck (layout): Goal_Buried: a player placed there is inside solid geometry</tspan></text>
+<text class="l9" x="20" y="241" xml:space="preserve"><tspan class="t">tiles       </tspan><tspan class="f">FAIL     </tspan><tspan class="m">[fail] tile_invisible (art): tileset.tres tile 3:0: collision on a tile with nothing draw...</tspan></text>
+<text class="l10" x="20" y="262" xml:space="preserve"><tspan class="t">physics     </tspan><tspan class="f">FAIL     </tspan><tspan class="m">[fail] physics_fell (level): LostCrate fell below -10 at 1.60 s: through the floor, or ou...</tspan></text>
+<text class="l11" x="20" y="283" xml:space="preserve"><tspan class="t">save        </tspan><tspan class="f">FAIL     </tspan><tspan class="m">[fail] save_lost_value (code): midgame: Player.gold was 250 when saving, 0 after loading ...</tspan></text>
+<text class="l12" x="20" y="304" xml:space="preserve"><tspan class="t">input       </tspan><tspan class="f">FAIL     </tspan><tspan class="m">[fail] input_missing (code): res://examples/input/player_input.gd:8 asks for the action &#x27;...</tspan></text>
+<text class="l13" x="20" y="325" xml:space="preserve"><tspan class="t">export      </tspan><tspan class="f">FAIL     </tspan><tspan class="m">[fail] export_data_missing (build): res://examples/export/game.gd:7 opens res://examples/...</tspan></text>
+<text class="l14" x="20" y="346" xml:space="preserve"><tspan class="t">a11y        </tspan><tspan class="f">FAIL     </tspan><tspan class="m">[fail] a11y_colors (ui): teams: #c83c32 and #3c9a3c look alike with deuteranopia (differe...</tspan></text>
+<text class="l15" x="20" y="367" xml:space="preserve"><tspan class="t">l10n        </tspan><tspan class="f">FAIL     </tspan><tspan class="m">[fail] l10n_missing (writing): de: 1 key(s) untranslated: MENU_OPTIONS</tspan></text>
+<text class="l16" x="20" y="388" xml:space="preserve"><tspan class="t">startup     </tspan><tspan class="f">FAIL     </tspan><tspan class="m">[fail] startup_memory (code): slow_level.tscn adds 51 MB of memory, budget 32 MB</tspan></text>
+<text class="l17" x="20" y="409" xml:space="preserve"><tspan class="t">handheld    </tspan><tspan class="f">FAIL     </tspan><tspan class="m">[fail] handheld_no_gamepad (code): &#x27;interact&#x27; has nothing on a gamepad: a handheld player...</tspan></text>
+<text class="l18" x="20" y="430" xml:space="preserve"><tspan class="t">ui          </tspan><tspan class="f">FAIL     </tspan><tspan class="m">[fail] touch_small (ui): phone.tscn: Phone/Share is 60x60 px on a 1080x2340 screen at 400...</tspan></text>
+<text class="l19" x="20" y="451" xml:space="preserve"><tspan class="t">replay      </tspan><tspan class="p">pass     </tspan><tspan class="m"></tspan></text>
+<text class="l20" x="20" y="472" xml:space="preserve"><tspan class="t">monkey      </tspan><tspan class="f">FAIL     </tspan><tspan class="m">[fail] monkey_error (code): course seed 1 at 2.53 s: res://examples/play/runner.gd:21  In...</tspan></text>
+<text class="l21" x="20" y="493" xml:space="preserve"><tspan class="t">determinism </tspan><tspan class="f">FAIL     </tspan><tspan class="m">[fail] determinism_split (code): drift: run 1 and run 2 split at 0.08 s (frame 5): Wind:g...</tspan></text>
+<text class="l22" x="20" y="514" xml:space="preserve"><tspan class="t">bot         </tspan><tspan class="f">FAIL     </tspan><tspan class="m">[fail] bot_stuck (gameplay): course: the bot got no closer to Goal_Beyond for 3.0 s, stuc...</tspan></text>
+<text class="l23" x="20" y="535" xml:space="preserve"><tspan class="t">brief       </tspan><tspan class="f">FAIL     </tspan><tspan class="m">BROKEN    L8    The tile set has no invisible walls</tspan></text>
+<text class="l24" x="20" y="556" xml:space="preserve"><tspan class="t">dashboard: </tspan><tspan class="m"></tspan><tspan class="m">reports/gv/index.html</tspan></text>
 </svg>

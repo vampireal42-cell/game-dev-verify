@@ -17,7 +17,7 @@ Game-Dev-Verify is **checks, not hands**: 39 checks that look inside the running
 numbers, and 19 skills that tell an agent which checks to run, how to read them, and what it must never
 do to make them pass. Godot 4 today, built so Unity and Unreal can follow ([docs/engines.md](docs/engines.md)).
 
-![gv demo: sixteen example checks in about a minute, each catching the bug its example hides](docs/images/demo.svg)
+![gv demo: 23 example checks in about a minute, each catching the bug its example hides](docs/images/demo.svg)
 
 ```
 $ tools/gv.sh level verify/level.json
@@ -78,7 +78,7 @@ the run history and the graded brief, on one page.
 ## Quick start
 
 See it first, in this repository: `bin/gv.sh demo` runs every example check (each example hides a bug on
-purpose) and builds the dashboard, in about a minute. Then in your game:
+purpose) and builds the dashboard, in a little over a minute. Then in your game:
 
 ```bash
 git clone https://github.com/vampireal42-cell/game-dev-verify

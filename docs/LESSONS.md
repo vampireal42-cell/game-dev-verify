@@ -234,3 +234,26 @@ probe that "passed" a GridMap level it never probed, the bullet speed used for t
 floors, one warning per key for split-screen copies of an action, every tile labelled 0:0 in a TileSet
 of one-tile sources, and the same enemy listed ten times. Each example hides one bug on purpose; a real
 project shows the false alarms. Run new checks on a real project before trusting their defaults.
+
+## 44. A skill nobody's description points to isn't used
+
+The first evals for the save, physics and accessibility checks failed in both arms: the agent with the
+plugin opened gv-verify, whose description didn't mention them, and answered from general knowledge.
+Agents choose skills by their description. A description that names the symptoms players report ("a
+save that forgets coins", "bullets through walls") gets the skill used; one that names the checks
+("save/load round trip") doesn't. After the gv-systems skill, all three passed with the plugin.
+
+## 45. Plant the bug, count the catches
+
+Each example hides one bug, so every check "works" on its own example. Planting 14 more bugs, one at a
+time, found that the screenshot check excused new letters in white-on-dark text: its one-pixel shift
+tolerance matched any neighbour, and text is mostly edges. A renamed button measured 0.042% changed and
+passed. Matching a whole 3x3 patch fixed it. Count catches against bugs the checks weren't tuned on.
+
+## 46. A game that changes scenes frees whatever is current
+
+The play checks run a game for minutes, and games change scenes (`change_scene_to_file`), which frees
+the tree's current scene: the check itself, leaving Godot running until the timeout. The play checks
+make the game's scene the current one while it runs and take it back after. They also step physics
+with `--fixed-fps 60`, as fast as the machine can: frames are what replays count, not seconds, and a
+minute of play takes seconds. Replays got ten times faster the same way.

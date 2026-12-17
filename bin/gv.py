@@ -400,7 +400,7 @@ def cmd_demo(project):
         out = res.stdout.decode("utf-8", "replace")
         first = next((re.sub(r"^ +", "", l)[:110] for l in out.splitlines() if re.match(r"^ *(\[fail\]|fail |BROKEN)", l)), "")
         verdict = {0: "pass", 1: "FAIL"}.get(res.returncode, "not run")
-        print("%-8s %-8s %s" % (parts[0], verdict, first), flush=True)
+        print("%-11s %-8s %s" % (parts[0], verdict, first), flush=True)
     return cmd_dashboard(project)
 
 
@@ -467,7 +467,7 @@ def cmd_all(runner, project, args):
         rows.append((c, rc, first_finding(os.path.join(folder, REPORT_NAMES.get(c, c) + ".json"))))
     print("")
     for c, rc, first in rows:
-        print("%-8s %-8s %s" % (c, {0: "pass", 1: "FAIL"}.get(rc, "not run"), first))
+        print("%-11s %-8s %s" % (c, {0: "pass", 1: "FAIL"}.get(rc, "not run"), first))
     failed = [c for c, rc, _ in rows if rc == 1]
     not_run = [c for c, rc, _ in rows if rc not in (0, 1)]
     print("%d check(s): %d failed, %d not run" % (len(rows), len(failed), len(not_run)))

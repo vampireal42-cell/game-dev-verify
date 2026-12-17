@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 (2026-12-17)
 
 - `gv` is Python now (`bin/gv.py`); `gv.sh` (bash, zsh) and `gv.cmd` (PowerShell, cmd) run it, so Windows
   needs no Git Bash. A run whose own tool script fails to load stops in seconds instead of at the timeout;
