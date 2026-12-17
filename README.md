@@ -304,11 +304,14 @@ tools/gv-unreal.sh save verify/save.json        # the game's save and load, roun
 tools/gv-unreal.sh monkey verify/monkey.json    # random input presses: Blueprint runtime errors, falling out
 tools/gv-unreal.sh bot verify/bot.json          # walks to each goal with the real controls
 tools/gv-unreal.sh test       # the project's automation tests (Project.Maps.PIE plays each map)
+tools/gv-unreal.sh init action-3d   # starter configs in verify/ (or topdown-3d); then measure fills them in
+tools/gv-unreal.sh measure    # the player's size and speeds, markers, cameras, rigs, widgets, input, save events
 ```
 
 | Skill | When |
 |---|---|
 | `gvx-verify` | After any change to an Unreal project: load everything, input, assets, level reach and doors, audio, physics, screenshots, animation, UI, save and load, the automation tests. |
+| `gvx-setup` | Installs into an Unreal project and sets up the checks: a preset, then real numbers from `gv-unreal measure` (the player's capsule and speeds, markers, cameras, rigs, widgets, input, save events), then a short interview. |
 | `gvx-playtest` | Plays an Unreal game by itself: random input, a bot that walks to each goal, replays, determinism. |
 
 Each run starts the editor headless (about 15 to 60 s). [unreal/Example](unreal/Example) is a small

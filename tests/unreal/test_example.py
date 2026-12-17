@@ -99,6 +99,19 @@ class UnrealExample(unittest.TestCase):
         self.expect(["shots", "verify/shots.json"], [("shot_changed", "yard")])
         self.assertTrue(os.path.isfile(os.path.join(EXAMPLE, "reports", "gv", "shots", "yard_compare.png")), "a compare sheet for the changed shot")
 
+    def test_measure(self):
+        rc, _ = self.run_check("measure")
+        self.assertEqual(rc, 0)
+        data = json.load(open(os.path.join(EXAMPLE, "reports", "gv", "measure.json"), encoding="utf-8"))
+        hero = [b for b in data["bodies"] if b["blueprint"] == "/Game/Play/BP_Hero"][0]
+        self.assertEqual((hero["radius"], hero["height"], hero["numbers"]["walk_speed"]), (0.34, 1.76, 4.5))
+        self.assertIn("/Game/Maps/L_Play", hero["pawn_in"])
+        self.assertEqual(data["markers"]["/Game/Maps/L_Level"]["prefixes"]["Goal_"][:1], ["Goal_Buried"])
+        self.assertIn("Cam_Yard", data["markers"]["/Game/Maps/L_Shots"]["cameras"])
+        self.assertIn({"blueprint": "/Game/Play/BP_Game", "functions": ["LoadGame", "SaveGame"]}, data["saves"]["functions"])
+        self.assertEqual(data["saves"]["save_games"][0]["variables"], ["Gold", "Health"])
+        self.assertIn({"action": "/Game/Input/IA_Move", "value": "AXIS2D"}, data["input"]["actions"])
+
     def test_project_tests_run(self):
         rc, found = self.run_check("test")
         self.assertEqual(rc, 0, found)

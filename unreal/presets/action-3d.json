@@ -1,0 +1,300 @@
+{
+  "description": "A single-player 3D action or adventure game, third or first person, in Unreal.",
+  "configs": {
+    "level": {
+      "scene": "/Game/REPLACE/L_Level",
+      "agent": {
+        "radius": 0.34,
+        "height": 1.8,
+        "climb": 0.45,
+        "slope": 45
+      },
+      "bodies": {
+        "player": [
+          0.34,
+          1.8
+        ]
+      },
+      "must_fit": [
+        "player"
+      ],
+      "markers": {
+        "spawn": "Spawn_",
+        "door": "Door_",
+        "goal": "Goal_"
+      },
+      "checks": {
+        "reach": {
+          "from": "spawn",
+          "to": [
+            "goal"
+          ]
+        },
+        "door_clearance": {
+          "markers": "door",
+          "depth": 1.0
+        },
+        "stuck": {
+          "markers": [
+            "spawn",
+            "goal"
+          ]
+        },
+        "budget": {
+          "lights": 32,
+          "shadow_lights": 4
+        }
+      },
+      "_todo": "scene: a level map. agent and bodies.player: the player's capsule radius and height in metres (gv-unreal measure, 'bodies'). Label actors Spawn_*, Door_* (its X axis through the door), Goal_* (empty actors or Target Points)."
+    },
+    "assets": {
+      "models": [
+        "/Game/REPLACE/Meshes/*"
+      ],
+      "textures": [
+        "/Game/REPLACE/Textures/*"
+      ],
+      "types": {
+        "character": {
+          "match": [
+            "*char*",
+            "*hero*",
+            "*npc*"
+          ],
+          "size_min": [
+            0.3,
+            0.3,
+            1.0
+          ],
+          "size_max": [
+            2,
+            2,
+            3
+          ],
+          "upright": true,
+          "pivot": "base",
+          "tris": 60000,
+          "materials": 6,
+          "collision": "optional"
+        },
+        "prop": {
+          "match": [
+            "*"
+          ],
+          "size_min": [
+            0.05,
+            0.05,
+            0.05
+          ],
+          "size_max": [
+            20,
+            20,
+            20
+          ],
+          "pivot": "base",
+          "tris": 20000,
+          "materials": 4,
+          "collision": "required"
+        }
+      },
+      "texture_rules": {
+        "max_size": 4096,
+        "power_of_two": true
+      },
+      "credits": {
+        "file": "CREDITS.md",
+        "file_column": "File",
+        "ai_column": "AI tool"
+      },
+      "_todo": "models and textures: the art folders (gv-unreal measure, 'art'). Sizes per type in metres: ask what the game's characters and props should measure."
+    },
+    "physics": {
+      "scenes": [
+        {
+          "scene": "/Game/REPLACE/L_Level",
+          "seconds": 5,
+          "settle": 2,
+          "kill_y": -50,
+          "max_speed": 1
+        }
+      ],
+      "tunnel": {
+        "speed": 40,
+        "fall_speed": 20,
+        "radius": 0.05
+      },
+      "_todo": "scenes: the maps with physics props. tunnel.speed: the fastest projectile or body in the game (m/s)."
+    },
+    "ui": {
+      "widgets": [
+        "/Game/REPLACE/WBP_MainMenu"
+      ],
+      "sizes": [
+        [
+          1920,
+          1080
+        ],
+        [
+          1280,
+          800
+        ],
+        [
+          1280,
+          720
+        ]
+      ],
+      "min_font_px": 14,
+      "min_contrast": 4.5,
+      "overlap_share": 0.1,
+      "_todo": "widgets: the menus and HUD (gv-unreal measure, 'widgets')."
+    },
+    "anim": {
+      "files": [
+        "/Game/REPLACE/*"
+      ],
+      "models": {
+        "/Game/REPLACE/SK_Player": [
+          "/Game/REPLACE/*"
+        ]
+      },
+      "loops": [
+        "*idle*",
+        "*walk*",
+        "*run*"
+      ],
+      "snap_m": 0.02,
+      "snap_deg": 5,
+      "_todo": "models: each character's skeletal mesh and the folders of its animations (gv-unreal measure, 'rigs')."
+    },
+    "save": {
+      "runs": [
+        {
+          "name": "midgame",
+          "scene": "/Game/REPLACE/L_Level",
+          "save": "REPLACE:SaveGame",
+          "load": "REPLACE:LoadGame",
+          "change": {
+            "Player:position": [
+              3,
+              0,
+              1
+            ]
+          },
+          "track": []
+        }
+      ],
+      "_todo": "save and load: 'ActorLabel:FunctionOrEvent' (gv-unreal measure, 'saves'). change: values the save must keep, 'ActorLabel:Variable' or 'ActorLabel:position'. Ask what the save should keep."
+    },
+    "shots": {
+      "shots": [
+        {
+          "name": "main",
+          "scene": "/Game/REPLACE/L_Level",
+          "size": [
+            480,
+            270
+          ],
+          "camera": "REPLACE"
+        }
+      ],
+      "baselines": "verify/baselines",
+      "pixel_tolerance": 0.1,
+      "max_changed": 0.0005,
+      "shift": 1,
+      "_todo": "camera: a CameraActor's label in that map (gv-unreal measure, 'markers'.cameras); add one where the view matters. The first run keeps the baselines."
+    },
+    "audio": {
+      "files": [
+        "/Game/REPLACE/Audio/*"
+      ],
+      "scenes": [
+        "/Game/REPLACE/L_Level"
+      ],
+      "categories": {
+        "ui": {
+          "match": [
+            "*click*",
+            "*ui*",
+            "*button*"
+          ],
+          "lufs": [
+            -26,
+            -14
+          ],
+          "peak_db": -1.0
+        },
+        "music": {
+          "match": [
+            "*music*",
+            "*theme*"
+          ],
+          "lufs": [
+            -24,
+            -14
+          ],
+          "peak_db": -1.0
+        },
+        "sfx": {
+          "match": [
+            "*"
+          ],
+          "lufs": [
+            -30,
+            -12
+          ],
+          "peak_db": -1.0
+        }
+      },
+      "bus_for": {
+        "*click*": "UI",
+        "*music*": "Music"
+      },
+      "range_3d": [
+        5,
+        120
+      ],
+      "_todo": "files: the sound folders (gv-unreal measure, 'audio'). bus_for: the project's sound classes."
+    },
+    "monkey": {
+      "scene": "/Game/REPLACE/L_Level",
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "frames": 600,
+      "kill_y": -50,
+      "track": [
+        "Player"
+      ],
+      "_todo": "scene: a map that plays (its game mode spawns the player: 'bodies'.pawn_in)."
+    },
+    "determinism": {
+      "scene": "/Game/REPLACE/L_Level",
+      "seed": 1,
+      "frames": 300,
+      "every": 10,
+      "tolerance": 0.001,
+      "_todo": "scene: as monkey."
+    },
+    "bot": {
+      "scene": "/Game/REPLACE/L_Level",
+      "goals": [
+        "Goal_"
+      ],
+      "reach": 1.0,
+      "move": "/Game/REPLACE/IA_Move",
+      "jump": "/Game/REPLACE/IA_Jump",
+      "stuck_seconds": 4,
+      "timeout_seconds": 60,
+      "_todo": "move and jump: the Input Actions (gv-unreal measure, 'input'; move is the Axis2D one)."
+    },
+    "replay": {
+      "replays": [
+        "verify/replays/*.json"
+      ],
+      "tolerance": 0.05,
+      "_todo": "a replay is a file in verify/replays: {\"scene\", \"frames\", \"events\": [{\"frame\", \"action\", \"value\"}]}; with no \"end\", the first run keeps its own."
+    }
+  }
+}

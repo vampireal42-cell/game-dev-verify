@@ -20,6 +20,7 @@ ABOUT = {
     "anim": "sequences on the wrong or a missing skeleton, loops that jump",
     "ui": "UMG widgets at several screen sizes: off screen, text cut, overlap, font size, contrast, focus",
     "save": "the game's save and load, round trip: values that don't come back",
+    "measure": "what setup needs: maps, characters (size, speeds), markers, cameras, rigs, widgets, input, saves",
     "monkey": "random presses of the project's input actions: Blueprint runtime errors, falling out",
     "determinism": "the same inputs twice: the first frame and actor where the runs differ",
     "replay": "recorded inputs again: errors, actors that end somewhere else (config: a replay file or a list)",

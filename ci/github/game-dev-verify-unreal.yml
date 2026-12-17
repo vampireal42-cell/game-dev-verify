@@ -1,0 +1,56 @@
+# GitHub Actions template for an Unreal project with game-dev-verify installed (tools/gv-unreal.sh and
+# Plugins/GameDevVerify). Copy it to .github/workflows/game-dev-verify.yml.
+#
+# GitHub's own machines have no Unreal, and the engine is too big to install on each run, so this runs on a
+# self-hosted runner: a Windows machine of yours with Unreal installed, registered with the repository
+# (Settings > Actions > Runners > New self-hosted runner) and given the label "unreal". Set UNREAL below to
+# its UnrealEditor-Cmd.exe if the Epic launcher's list can't find the engine. Nobody else's code should run on
+# your machine: keep the repository private, or require approval for workflows from outside contributors.
+# game-dev-verify doesn't run this template itself. Check the first run's log.
+#
+# The editor must not have the project open on the runner while this runs.
+name: game-dev-verify
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: [self-hosted, windows, unreal]
+    timeout-minutes: 90
+    env:
+      GV_TIMEOUT: "1800"
+      # UNREAL: C:\Program Files\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Load everything
+        shell: bash
+        run: tools/gv-unreal.sh load
+      - name: Input and animation
+        shell: bash
+        run: tools/gv-unreal.sh input && tools/gv-unreal.sh anim verify/anim.json
+      - name: Level, physics, UI and save
+        shell: bash
+        run: |
+          tools/gv-unreal.sh level verify/level.json
+          tools/gv-unreal.sh physics verify/physics.json
+          tools/gv-unreal.sh ui verify/ui.json
+          tools/gv-unreal.sh save verify/save.json
+      - name: Tests
+        shell: bash
+        run: tools/gv-unreal.sh test
+      - name: Random input and replays
+        shell: bash
+        run: tools/gv-unreal.sh monkey verify/monkey.json && tools/gv-unreal.sh replay verify/replay.json
+      - name: Screenshots (the runner has a GPU)
+        shell: bash
+        run: tools/gv-unreal.sh shots verify/shots.json
+      - name: Dashboard
+        if: always()
+        shell: bash
+        run: tools/gv-unreal.sh dashboard
+      - name: Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: game-dev-verify-reports
+          path: reports/gv/

@@ -42,6 +42,10 @@
 - Unreal play checks: `monkey`, `determinism`, `replay` and `bot`, played in the editor with Enhanced
   Input actions injected one fixed frame at a time, and the `gvx-playtest` skill. `unreal/Example` gets
   L_Play with a hero, a leaf that drifts at random and a sealed pen, made in Blueprints.
+- Unreal setup: `gv-unreal measure` (the player's capsule and speeds, markers and cameras per map, rigs,
+  widgets, input, save games and save/load events, sound and art folders), presets `action-3d` and
+  `topdown-3d` with `gv-unreal init`, the `gvx-setup` skill, and a GitHub Actions template for a
+  self-hosted runner with Unreal installed.
 - The GameDevVerify toolset: on Unreal 5.9 the plugin registers the checks with the editor's Toolset
   Registry, so Unreal MCP (the engine's own MCP server) offers them to Claude: `run_check`,
   `list_checks`, `read_report`, run in the editor that's open, 1 to 15 s a check.

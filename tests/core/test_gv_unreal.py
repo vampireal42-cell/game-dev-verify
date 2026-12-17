@@ -101,5 +101,47 @@ class Finding(unittest.TestCase):
         self.assertIsNone(gvx.explain(0, "all fine"))
 
 
+OWN_NAMES = ("types", "categories", "bodies", "models", "bus_for", "change")  # keys under these are the person's own names
+
+
+def keys(value, prefix=""):
+    """Every key path in a config: checks.reach.from. Lists are walked through as one; a name under OWN_NAMES is *."""
+    out = set()
+    if isinstance(value, dict):
+        own = prefix.rstrip(".").rsplit(".", 1)[-1] in OWN_NAMES
+        for k, v in value.items():
+            k = "*" if own else k
+            out.add(prefix + k)
+            out |= keys(v, prefix + k + ".")
+    elif isinstance(value, list):
+        for v in value:
+            out |= keys(v, prefix)
+    return out
+
+
+class Presets(unittest.TestCase):
+    def test_init_writes_each_config_once(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(gvx.main(["--project", d, "init", "nope"]), 2)
+            self.assertEqual(gvx.main(["--project", d, "init", "action-3d"]), 0)
+            written = sorted(os.listdir(os.path.join(d, "verify")))
+            self.assertIn("level.json", written)
+            with open(os.path.join(d, "verify", "level.json"), "w") as fh:
+                fh.write("{}")
+            self.assertEqual(gvx.main(["--project", d, "init", "topdown-3d"]), 0)
+            self.assertEqual(open(os.path.join(d, "verify", "level.json")).read(), "{}", "init overwrote a config")
+
+    def test_preset_keys_are_ones_the_checks_read(self):
+        """Every key a preset writes is in the working example's config for that check (or is _todo), so a
+        filled-in preset is a config the check understands. Names under types/categories/bodies/models are
+        the person's own."""
+        folder = os.path.join(ROOT, "unreal", "presets")
+        example = os.path.join(ROOT, "unreal", "Example", "verify")
+        for preset in os.listdir(folder):
+            for name, config in json.load(open(os.path.join(folder, preset), encoding="utf-8"))["configs"].items():
+                known = keys(json.load(open(os.path.join(example, name + ".json"), encoding="utf-8"))) | {"_todo"}
+                for k in sorted(keys(config) - known):
+                    self.fail("%s: %s.json sets %s, which the example's config doesn't" % (preset, name, k))
+
 if __name__ == "__main__":
     unittest.main()

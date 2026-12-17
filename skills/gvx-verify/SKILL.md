@@ -12,7 +12,7 @@ Unreal support is early: `load`, `input`, `assets`, `level`, `audio`, `physics`,
    - `load_missing_class`: a Blueprint whose parent class is gone; `load_blueprint_error`: a Blueprint that doesn't compile.
    - `load_empty_mesh` (warn): a placed actor's mesh is empty, usually because its mesh was deleted.
    - A C++ project must be built (Development Editor) before the checks can open it: they say so.
-2. By what changed (each needs its config in `verify/`; `unreal/Example/verify` in game-dev-verify has working ones, with the keys the Godot and Unity checks use, in metres):
+2. By what changed (each needs its config in `verify/`; if the project has none yet, set them up first: `/gvx-setup`; `unreal/Example/verify` in game-dev-verify has working ones, with the keys the Godot and Unity checks use, in metres):
 
    | Changed | Run |
    |---|---|

@@ -26,6 +26,9 @@ usage: gv-unreal [--project DIR] COMMAND [args]
   replay CONFIG|FILE     recorded inputs played again: errors, and actors that end somewhere else
   bot CONFIG             walks to each goal along the navigation mesh with the move action: reached, stuck
   test [--filter NAME]   the project's automation tests (default filter: Project.)
+  measure                find what setup needs: maps, characters (capsule size, speeds), markers and cameras per
+                         map, rigs, widgets, input actions, save games and save/load events, sound and art folders
+  init PRESET            write verify/*.json from a preset (action-3d, topdown-3d); never overwrites one
   install PROJECT_DIR    copy the GameDevVerify plugin, tools/gv-unreal.* and the gvx-* skills into a project
   demo                   every check on unreal/Example (it hides bugs on purpose), one line each
   dashboard              reports/gv/index.html
@@ -44,7 +47,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gv  # noqa: E402  (bin/gv.py: history, post-run, dashboard, stopping a process tree; it adds core/ to the path)
 
-COMMANDS = {"load", "test", "input", "assets", "level", "audio", "shots", "physics", "anim", "ui", "save", "monkey", "determinism", "replay", "bot"}
+COMMANDS = {"load", "test", "input", "assets", "level", "audio", "shots", "physics", "anim", "ui", "save", "measure", "monkey", "determinism", "replay", "bot"}
 # Checks that need the editor running (navigation builds over ticks, physics): started with -ExecCmds "py ..."
 # instead of as a commandlet, and stopped when they log GV|done.
 EDITOR_CHECKS = {"level", "shots", "physics", "ui", "save", "monkey", "determinism", "replay", "bot"}
@@ -410,7 +413,11 @@ def cmd_install(target):
     if os.path.isdir(core):
         shutil.rmtree(core)
     shutil.copytree(os.path.join(repo, "core"), core, ignore=shutil.ignore_patterns("__pycache__"))
-    print("copied tools/gv-unreal.py (with .sh, .cmd) and tools/core")
+    presets = os.path.join(tools, "unreal-presets")
+    if os.path.isdir(presets):
+        shutil.rmtree(presets)
+    shutil.copytree(os.path.join(repo, "unreal", "presets"), presets)
+    print("copied tools/gv-unreal.py (with .sh, .cmd), tools/core and tools/unreal-presets")
     for skill in sorted(os.listdir(os.path.join(repo, "skills"))):
         if skill.startswith("gvx-"):
             d = os.path.join(target, ".claude", "skills", skill)
@@ -418,12 +425,44 @@ def cmd_install(target):
                 shutil.rmtree(d)
             shutil.copytree(os.path.join(repo, "skills", skill), d)
             print("copied .claude/skills/%s" % skill)
-    print("next: close the Unreal editor on the project, then tools/gv-unreal.sh load (PowerShell: tools\\gv-unreal.cmd load)")
+    print("next: close the Unreal editor on the project, then tools/gv-unreal.sh load (PowerShell: tools\\gv-unreal.cmd load),")
+    print("      then tools/gv-unreal.sh init PRESET and measure (the gvx-setup skill walks through it)")
     print("keep reports/ out of version control (add it to .gitignore)")
     return 0
 
 
 DEMO = ["load", "input", "assets verify/assets.json", "level verify/level.json", "audio verify/audio.json", "physics verify/physics.json", "shots verify/shots.json", "anim verify/anim.json", "ui verify/ui.json", "save verify/save.json", "monkey verify/monkey.json", "determinism verify/determinism.json", "replay verify/replay.json", "bot verify/bot.json", "test"]
+
+
+def presets_dir():
+    """unreal/presets in a checkout; tools/unreal-presets in a project it was installed into."""
+    for d in (os.path.join(os.path.dirname(HERE), "unreal", "presets"), os.path.join(HERE, "unreal-presets")):
+        if os.path.isdir(d):
+            return d
+    return None
+
+
+def cmd_init(project, preset):
+    folder = presets_dir()
+    names = sorted(f[:-5] for f in os.listdir(folder) if f.endswith(".json")) if folder else []
+    if preset not in names:
+        print("usage: gv-unreal init PRESET   (presets: %s)" % " ".join(names), file=sys.stderr)
+        for n in names:
+            print("  %-12s %s" % (n, json.load(open(os.path.join(folder, n + ".json"), encoding="utf-8"))["description"]), file=sys.stderr)
+        return 2
+    out_dir = os.path.join(project, "verify")
+    os.makedirs(out_dir, exist_ok=True)
+    for name, config in json.load(open(os.path.join(folder, preset + ".json"), encoding="utf-8"))["configs"].items():
+        out = os.path.join(out_dir, name + ".json")
+        if os.path.exists(out):
+            print("kept verify/%s.json (exists)" % name)
+            continue
+        with open(out, "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(config, fh, indent=2)
+            fh.write("\n")
+        print("wrote verify/%s.json" % name)
+    print("next: tools/gv-unreal.sh measure, then fill in each file's _todo and REPLACE (the gvx-setup skill does this)")
+    return 0
 
 
 def cmd_demo():
@@ -464,6 +503,8 @@ def main(argv):
         return cmd_install(args[0] if args else "")
     if command == "dashboard":
         return gv.cmd_dashboard(project)
+    if command == "init":
+        return cmd_init(project, args[0] if args else "")
     if command not in COMMANDS:
         print("unknown command '%s' (gv-unreal help)" % command, file=sys.stderr)
         return 2
