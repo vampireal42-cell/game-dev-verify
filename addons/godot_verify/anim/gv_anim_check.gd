@@ -25,7 +25,8 @@ extends RefCounted
 ##   "body_radius": 0.07, "radii": {"Spine": 0.15}  capsules along each bone to its child, for "through the body"
 ##   "body": "mesh" | "capsules"     what "into the body" is measured against: the skinned mesh itself
 ##                                   (default when the character has one; capsules still cover the deep core)
-##                                   or capsules along bones only
+##                                   or capsules along bones only. Also used by limb_clip: where two limbs
+##                                   come within 15 cm, their skins say how deep they really go.
 ##   "radii": "auto", "radius_scale": 1.0, "radius_quantile": 0.5   or measure each bone's radius from the
 ##                                   skinned mesh (that quantile of the distances of the vertices it moves most
 ##                                   from its bone line; lower = the limb's core)
@@ -61,6 +62,10 @@ var radii: Dictionary = {}
 var worst: Dictionary = {}
 ## The skinned body per held item (its own ignored bones left out), when "body" isn't "capsules".
 var _bodies: Dictionary = {}
+## The whole skin (nothing ignored) and its vertices per bone, for limb clipping against the skin.
+var _limb_body: GVBodyMesh = null
+var _limb_groups: Dictionary = {}
+const SKIN_MARGIN: float = 0.15
 var _pairs: Array[Dictionary] = []
 
 
@@ -728,7 +733,16 @@ func build_limbs() -> void:
 				skipped = skipped or (_any_match(na, [pr[0]]) and _any_match(nb, [pr[1]])) or (_any_match(na, [pr[1]]) and _any_match(nb, [pr[0]]))
 			if skipped:
 				continue
-			_pairs.append({"a": a, "b": b, "rest": _overlap(sa, sb, rest)})
+			_pairs.append({"a": a, "b": b, "rest": _overlap(sa, sb, rest), "rest_skin": 0.0})
+	# The skin: tubes are the fast first pass; where two limbs come within SKIN_MARGIN of each other,
+	# the skin says how deep they really go (a belly, a coat, a big forearm).
+	if str(spec.get("body", config.get("body", "mesh"))) != "capsules":
+		_limb_body = GVBodyMesh.build(_skeleton, [], 6000)
+		if _limb_body != null:
+			_limb_groups = _limb_body.by_bone(40)
+			var skin: Dictionary = _limb_body.pose(rest)
+			for pair: Dictionary in _pairs:
+				pair["rest_skin"] = _skin_overlap(pair, rest, skin)
 
 
 ## Steps between two bones in the bone tree.
@@ -750,6 +764,15 @@ static func bone_hops(skeleton: Skeleton3D, a: int, b: int) -> int:
 	return 999
 
 
+## How deep two limbs' skins go into each other, where their capsules come close; 0 elsewhere.
+func _skin_overlap(pair: Dictionary, bones: Array[Transform3D], skin: Dictionary) -> float:
+	var sa: Dictionary = _segments[int(pair["a"])]
+	var sb: Dictionary = _segments[int(pair["b"])]
+	if skin.is_empty() or _overlap(sa, sb, bones) < -SKIN_MARGIN:
+		return 0.0
+	return GVBodyMesh.depth_between(skin, _limb_groups, int(sa["bone"]), int(sb["bone"]))
+
+
 ## How deep two capsules overlap (negative: the gap between them).
 static func _overlap(sa: Dictionary, sb: Dictionary, bones: Array[Transform3D]) -> float:
 	var close: PackedVector3Array = Geometry3D.get_closest_points_between_segments(
@@ -764,15 +787,20 @@ func _check_limbs(clip: String, samples: Array[Dictionary], times: PackedFloat32
 		# An accepted clip: what it overlaps becomes allowed, for the clips checked after it.
 		for s: Dictionary in samples:
 			var bones: Array[Transform3D] = s["bones"] as Array[Transform3D]
+			var skin: Dictionary = _limb_body.pose(bones) if _limb_body != null else {}
 			for pair: Dictionary in _pairs:
 				pair["rest"] = maxf(float(pair["rest"]), _overlap(_segments[int(pair["a"])], _segments[int(pair["b"])], bones))
+				pair["rest_skin"] = maxf(float(pair["rest_skin"]), _skin_overlap(pair, bones, skin))
 		return
 	var worst: Dictionary = {}  # pair index -> [excess, t]
 	for i: int in samples.size():
 		var bones: Array[Transform3D] = samples[i]["bones"] as Array[Transform3D]
+		var skin: Dictionary = _limb_body.pose(bones) if _limb_body != null else {}
 		for p: int in _pairs.size():
 			var pair: Dictionary = _pairs[p]
 			var excess: float = _overlap(_segments[int(pair["a"])], _segments[int(pair["b"])], bones) - maxf(float(pair["rest"]), 0.0)
+			if not skin.is_empty():
+				excess = maxf(excess, _skin_overlap(pair, bones, skin) - float(pair["rest_skin"]))
 			if excess > _lim("limb_depth") and excess > float((worst.get(p, [0.0, 0.0]) as Array)[0]):
 				worst[p] = [excess, times[i]]
 	if worst.is_empty():

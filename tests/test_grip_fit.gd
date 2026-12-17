@@ -279,3 +279,69 @@ func test_body_mesh_inside_the_skin() -> void:
 	sk.set_bone_pose_rotation(0, Quaternion(Vector3.FORWARD, PI / 2))
 	var bent: Dictionary = body.pose(await GVAnimCheck.capture_poses(sk, stage.get_tree()))
 	assert_eq(float(GVBodyMesh.depth_in(bent, Vector3(0.06, 0.5, 0))[0]), 0.0)
+
+
+## A wide torso (bone 0) and a thin forearm (bone 1, its own chain) as one skinned mesh.
+func _belly_and_arm() -> Skeleton3D:
+	var sk := Skeleton3D.new()
+	sk.add_bone("Spine")
+	sk.add_bone("ForeArm")
+	sk.set_bone_rest(1, Transform3D(Basis.IDENTITY, Vector3(1.0, 0, 0)))
+	sk.reset_bone_poses()
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var bones := PackedInt32Array()
+	var weights := PackedFloat32Array()
+	for ring: int in 9:  # torso: radius 0.25 (a belly), 0.8 m tall, around the y axis
+		for k: int in 24:
+			var a: float = TAU * k / 24.0
+			verts.append(Vector3(cos(a) * 0.25, ring * 0.1, sin(a) * 0.25))
+			normals.append(Vector3(cos(a), 0, sin(a)))
+			bones.append_array([0, 0, 0, 0])
+			weights.append_array([1.0, 0.0, 0.0, 0.0])
+	for ring: int in 4:  # forearm: radius 0.04 along y, from the forearm bone up
+		for k: int in 8:
+			var a: float = TAU * k / 8.0
+			verts.append(Vector3(1.0 + cos(a) * 0.04, ring * 0.1, sin(a) * 0.04))
+			normals.append(Vector3(cos(a), 0, sin(a)))
+			bones.append_array([1, 0, 0, 0])
+			weights.append_array([1.0, 0.0, 0.0, 0.0])
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_BONES] = bones
+	arrays[Mesh.ARRAY_WEIGHTS] = weights
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_POINTS, arrays)
+	var skin := Skin.new()
+	skin.add_named_bind("Spine", Transform3D.IDENTITY)
+	skin.add_named_bind("ForeArm", Transform3D(Basis.IDENTITY, Vector3(-1.0, 0, 0)))
+	var holder := Node3D.new()
+	stage.add_child(holder)
+	holder.add_child(sk)
+	sk.owner = holder
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.skin = skin
+	sk.add_child(mi)
+	mi.owner = holder
+	mi.skeleton = NodePath("..")
+	return sk
+
+
+func test_limb_into_belly_on_the_skin() -> void:
+	var sk: Skeleton3D = _belly_and_arm()
+	var body: GVBodyMesh = GVBodyMesh.build(sk, [])
+	var groups: Dictionary = body.by_bone(40)
+	assert_true((groups[0] as Array).size() <= 40 and (groups[0] as Array).size() >= 30, "at most 40 vertices per bone")
+	assert_eq((groups[1] as Array).size(), 32)
+	var apart: Dictionary = body.pose(await GVAnimCheck.capture_poses(sk, stage.get_tree()))
+	assert_eq(GVBodyMesh.depth_between(apart, groups, 0, 1), 0.0, "1 m apart")
+	# The forearm 0.15 m from the spine's axis: tubes of 0.05 + 0.04 m don't touch, the belly (0.25 m) does.
+	sk.set_bone_pose_position(1, Vector3(0.15, 0, 0))
+	var inside: Dictionary = body.pose(await GVAnimCheck.capture_poses(sk, stage.get_tree()))
+	var depth: float = GVBodyMesh.depth_between(inside, groups, 0, 1)
+	# Its skin is 0.06-0.14 m inside the belly; the search reaches 0.12 m from each vertex, so the depth
+	# found is the shallow side's (a limb deeper than that is still found, as at least that deep).
+	assert_true(depth > 0.05 and depth < 0.15, "the forearm is inside the belly: %.3f" % depth)

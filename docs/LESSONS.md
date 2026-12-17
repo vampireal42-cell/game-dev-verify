@@ -200,3 +200,11 @@ sampled pose (a point behind the nearest skin vertex is inside), with capsules k
 core. The same placement then measured 6-10 cm in, and the fit said FAILED instead of nearly fine.
 The render sheet had the same modifier blind spot as the checks (lesson 36): its bone lines didn't
 follow the IK'd arm the mesh showed. A picture that disagrees with the numbers is a bug in one of them.
+
+## 39. Limbs need the skin too
+
+Tubes along bones said a forearm 0.11 m from a stout character's spine was clear: two thin tubes
+don't touch. His belly is 0.25 m across. Limb clipping now does tubes first (fast), then, wherever two
+limbs come within 15 cm, measures how deep one limb's skin is behind the other's. On a 58-bone rig with
+20 clips that found hands in the face while aiming, which the tubes missed, at three times the time
+(95 s instead of 30 s). `"body": "capsules"` keeps the fast tubes-only run.

@@ -79,6 +79,62 @@ func vertex_count() -> int:
 	return _pos.size()
 
 
+## Kept vertices per bone they mostly follow: bone -> Array of vertex indices, at most `per_bone`
+## each (evenly spread), for limb-against-limb checks.
+func by_bone(per_bone: int = 40) -> Dictionary:
+	var all: Dictionary = {}
+	for v: int in _top.size():
+		if not all.has(_top[v]):
+			all[_top[v]] = []
+		(all[_top[v]] as Array).append(v)
+	var out: Dictionary = {}
+	for b: Variant in all:
+		var list: Array = all[b] as Array
+		var step: int = maxi(1, ceili(list.size() / float(per_bone)))
+		var kept: Array = []
+		for i: int in range(0, list.size(), step):
+			kept.append(list[i])
+		out[b] = kept
+	return out
+
+
+## How deep bone `a`'s skin goes into bone `b`'s skin (and b's into a's), in a posed skin: for each
+## sampled vertex of one, the nearest vertex of the other and how far behind its normal it lies.
+## Vertices more than REACH from the other's skin aren't measured, so a limb sunk deeper reads as at
+## least as deep as its shallow side: enough to find it.
+static func depth_between(skin: Dictionary, groups: Dictionary, a: int, b: int) -> float:
+	return maxf(_one_way(skin, groups, a, b), _one_way(skin, groups, b, a))
+
+
+static func _one_way(skin: Dictionary, groups: Dictionary, from: int, into: int) -> float:
+	var posed: PackedVector3Array = skin["posed"]
+	var normals: PackedVector3Array = skin["normals"]
+	var grid: Dictionary = skin["grid"]
+	var top: PackedInt32Array = skin["top"]
+	var deepest: float = 0.0
+	for v: Variant in groups.get(from, []) as Array:
+		var p: Vector3 = posed[int(v)]
+		var key := Vector3i(floori(p.x / CELL), floori(p.y / CELL), floori(p.z / CELL))
+		var best: int = -1
+		var best_d: float = REACH * REACH
+		for x: int in range(-1, 2):
+			for y: int in range(-1, 2):
+				for z: int in range(-1, 2):
+					var cell: Variant = grid.get(key + Vector3i(x, y, z))
+					if cell == null:
+						continue
+					for w: Variant in cell as Array:
+						if top[int(w)] != into:
+							continue
+						var d: float = p.distance_squared_to(posed[int(w)])
+						if d < best_d:
+							best_d = d
+							best = int(w)
+		if best >= 0:
+			deepest = maxf(deepest, -(p - posed[best]).dot(normals[best]))
+	return deepest
+
+
 ## Skins every kept vertex for `poses` (world-space bone poses, as GVAnimCheck.capture_poses gives).
 ## Returns the posed skin, for depth_in(): {"posed", "normals", "grid", "top"}.
 func pose(poses: Array[Transform3D]) -> Dictionary:
