@@ -225,3 +225,12 @@ A judge prompt that demands an order of advice ("look first, then the command") 
 
 GVTool runs in `_ready`. A test that adds one to the tree to reach its helpers starts the tool and quits
 the tree. Helpers that need the tree are static and take it as a parameter.
+
+## 43. A real project is the test the examples can't be
+
+A trial on five of Godot's official demos (December 2026) found what the planted-bug examples never
+could: `$Sound.play()` read as a node called `Sound.play` (13 false alarms in one project), a tunnel
+probe that "passed" a GridMap level it never probed, the bullet speed used for things falling onto
+floors, one warning per key for split-screen copies of an action, every tile labelled 0:0 in a TileSet
+of one-tile sources, and the same enemy listed ten times. Each example hides one bug on purpose; a real
+project shows the false alarms. Run new checks on a real project before trusting their defaults.

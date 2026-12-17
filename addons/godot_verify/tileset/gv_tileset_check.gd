@@ -6,7 +6,7 @@ extends RefCounted
 ##   "alpha": 0.5                     pixels at or above this alpha count as drawn
 ##   "area_slack": 0.25               collision and drawing may differ by this share of the tile
 ##   "solid_share": 0.9               a tile drawn over this share should have collision
-##   "skip": ["4:0"]                  atlas coords (in any source) that are decoration on purpose
+##   "skip": ["4:0", "3/0:0"]         atlas coords (in any source, or SOURCE/x:y) that are decoration on purpose
 ## Findings per tile: invisible wall (collision, nothing drawn), collision over transparent pixels,
 ## drawing with no collision, collision sticking out of the tile, a texture that doesn't divide into
 ## tiles, and a region size that isn't the tile size.
@@ -51,10 +51,13 @@ func check_tileset(ts: TileSet, path: String) -> void:
 			findings.append(GVFinding.new("tile_grid", GVFinding.WARN, "art", "%s: the %s px texture doesn't divide into %s px tiles (margins %s, separation %s)" % [name, image.get_size(), region, source.margins, source.separation]))
 		for t: int in source.get_tiles_count():
 			var coords: Vector2i = source.get_tile_id(t)
-			if (config.get("skip", []) as Array).has("%d:%d" % [coords.x, coords.y]):
+			var skip: Array = config.get("skip", []) as Array
+			if skip.has("%d:%d" % [coords.x, coords.y]) or skip.has("%d/%d:%d" % [ts.get_source_id(i), coords.x, coords.y]):
 				continue
 			count += 1
-			check_tile(name, source, image, coords, layers)
+			# With several sources (often one tile each, all at 0:0) the source and the pixel place tell them apart.
+			var label: String = name if ts.get_source_count() == 1 else "%s source %d" % [name, ts.get_source_id(i)]
+			check_tile(label, source, image, coords, layers)
 
 
 func check_tile(name: String, source: TileSetAtlasSource, image: Image, coords: Vector2i, layers: int) -> void:
@@ -76,7 +79,7 @@ func check_tile(name: String, source: TileSetAtlasSource, image: Image, coords: 
 			area += absf(_area(pts))
 			for v: Vector2 in pts:
 				outside = maxf(outside, maxf(absf(v.x) - half.x, absf(v.y) - half.y))
-	var where: String = "%s tile %d:%d" % [name, coords.x, coords.y]
+	var where: String = "%s tile %d:%d" % [name, coords.x, coords.y] + (" (texture %d,%d)" % [rect.position.x, rect.position.y] if name.contains(" source ") else "")
 	var drawn_share: float = drawn / tile_area
 	var solid_share: float = area / tile_area
 	lines.append("%-26s drawn %3.0f%%, collision %3.0f%%" % [where, drawn_share * 100.0, solid_share * 100.0])

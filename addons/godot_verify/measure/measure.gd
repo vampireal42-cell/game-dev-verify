@@ -57,8 +57,25 @@ func run_tool() -> Dictionary:
 		"physics_fps": ProjectSettings.get_setting("physics/common/physics_ticks_per_second", 60),
 		"actions": InputMap.get_actions().filter(func(a: StringName) -> bool: return not str(a).begins_with("ui_"))}
 	var lines: PackedStringArray = []
+	# The same body placed in several scenes (an enemy in every level) is one line: where it's defined,
+	# and how many other places use it.
+	var groups: Dictionary = {}
+	var order: Array[String] = []
 	for b: Dictionary in bodies:
-		lines.append("body   %s %s: %s; values %s" % [b["scene"], b["node"] if str(b["node"]) != "." else "(root)", b["size"], b["values"]])
+		var key: String = "%s|%s" % [b["size"], b["values"]]
+		if not groups.has(key):
+			groups[key] = []
+			order.append(key)
+		(groups[key] as Array).append(b)
+	for key: String in order:
+		var same: Array = groups[key]
+		var b: Dictionary = same[0]
+		for other: Variant in same:
+			if str((other as Dictionary)["node"]) == ".":
+				b = other as Dictionary  # its own scene first
+				break
+		lines.append("body   %s %s%s: %s; values %s" % [b["scene"], b["node"] if str(b["node"]) != "." else "(root)",
+			" (and %d more place(s))" % (same.size() - 1) if same.size() > 1 else "", b["size"], b["values"]])
 	# The same rig placed several times in a scene (enemies) is one line, with a count.
 	var seen: Dictionary = {}
 	for r: Dictionary in rigs:
