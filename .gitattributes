@@ -14,3 +14,4 @@
 /docs/images export-ignore
 *.cmd text eol=crlf
 /unity export-ignore
+/unreal export-ignore

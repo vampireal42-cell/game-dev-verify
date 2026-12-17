@@ -499,7 +499,8 @@ def cmd_check(runner, project, args):
     if os.path.isdir(core_tests):
         suites += [("Core: " + f[:-3], os.path.join(core_tests, f)) for f in sorted(os.listdir(core_tests)) if f.startswith("test_") and f.endswith(".py")]
     for name, rel in (("Skills", ("tests", "skills", "test_skills.py")), ("MCP server", ("tests", "mcp", "test_mcp.py")),
-                      ("Unity example (skipped without Unity)", ("tests", "unity", "test_example.py"))):
+                      ("Unity example (skipped without Unity)", ("tests", "unity", "test_example.py")),
+                      ("Unreal example (skipped without Unreal)", ("tests", "unreal", "test_example.py"))):
         if os.path.isfile(os.path.join(project, *rel)):
             suites.append((name, os.path.join(project, *rel)))
     for name, path in suites:

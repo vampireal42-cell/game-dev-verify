@@ -61,13 +61,20 @@ in the shared format. [unity/Example](../unity/Example) is a Unity 6 project wit
 
 The editor can't have the project open while a check runs (batch mode would refuse it); the command says so.
 
-## Unreal, planned
+## Unreal: started
 
-- **Unity**: C# editor code run with `Unity -batchmode -nographics -executeMethod GameDevVerify.Run`
-  (rendering checks without `-nographics`), reading the same JSON configs. Scenes are loaded with
-  `EditorSceneManager`; NavMesh, Physics and the Animator give the same measurements as Godot's.
-- **Unreal**: editor Python (`UnrealEditor-Cmd -run=pythonscript`) or C++ commandlets, with Automation
-  for rendering. NavigationSystem and the skeletal mesh APIs cover the level and animation checks.
+`bin/gv-unreal.py` (`.sh`, `.cmd`) runs `UnrealEditor-Cmd PROJECT -run=pythonscript` headless (`-NullRHI`)
+with the checks in a content-only plugin, `unreal/Plugins/GameDevVerify`: editor Python (the engine's
+Python Editor Script Plugin), so a project needs nothing compiled. The engine comes from `UNREAL`, else
+the version the `.uproject` names, from the Epic launcher's list. `gv-unreal install` copies the plugin
+and enables it with its two engine plugins.
 
-Contributions welcome: start with `load`, `test` and the report format, then one check at a time with
-an example that fails on purpose, as the Godot checks have.
+| Command | What it checks |
+|---|---|
+| `load` | Every asset under `/Game` loaded, every Blueprint compiled, every map opened. The log's errors and warnings are sorted by the asset being loaded (a marker is logged before each); the asset registry's dependencies catch references Unreal drops quietly (a material instance whose parent is gone). `load_missing_reference`, `load_missing_class`, `load_blueprint_error`, `load_empty_mesh`, `load_broken_asset`, `load_error` |
+| `test` | Automation tests (`-ExecCmds "Automation RunTests Project."`), read from the exported `index.json`: `test_failed`, `test_skipped`. `Project.Maps.PIE` comes with the engine and plays each map |
+| next | `level` (NavigationSystem), `physics`, `anim`, `shots`, the play checks; the same configs as Godot and Unity where they fit |
+
+`unreal/Example` is Blueprint-only, built by editor Python, with three assets deleted on purpose. A
+planted failing test would need a C++ module (and a compiler for everyone running the demo), so the
+failing-test path is covered by a unit test on a written report instead. Tested on Unreal 5.9.

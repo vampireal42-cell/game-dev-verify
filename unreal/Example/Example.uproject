@@ -1,0 +1,12 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.9",
+	"Category": "",
+	"Description": "Game-Dev-Verify's Unreal example: every check finds a bug planted on purpose.",
+	"Plugins": [
+		{"Name": "PythonScriptPlugin", "Enabled": true},
+		{"Name": "EditorScriptingUtilities", "Enabled": true},
+		{"Name": "GameDevVerify", "Enabled": true}
+	],
+	"AdditionalPluginDirectories": ["../Plugins"]
+}

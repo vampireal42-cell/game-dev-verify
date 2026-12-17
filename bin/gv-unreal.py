@@ -1,0 +1,410 @@
+"""gv-unreal: Game-Dev-Verify for Unreal Engine 5. Python 3.8+, standard library only.
+
+usage: gv-unreal [--project DIR] COMMAND [args]
+  load [--skip /Game/A,..]  load every asset under /Game, compile every Blueprint, open every map: missing
+                         references, deleted parent classes, Blueprint compile errors, errors logged while loading
+  test [--filter NAME]   the project's automation tests (default filter: Project.)
+  install PROJECT_DIR    copy the GameDevVerify plugin, tools/gv-unreal.* and the gvx-* skills into a project
+  demo                   every check on unreal/Example (it hides bugs on purpose), one line each
+  dashboard              reports/gv/index.html
+Runs UnrealEditor-Cmd headless (-NullRHI); the editor must not have the project open. UNREAL picks the
+editor (UnrealEditor-Cmd.exe); otherwise the engine the .uproject names, from the Epic launcher's list.
+GV_TIMEOUT (seconds, default 1800) stops a run. Exit 0 pass, 1 fail, 2 not run."""
+import glob
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import gv  # noqa: E402  (bin/gv.py: history, post-run, dashboard, stopping a process tree; it adds core/ to the path)
+
+COMMANDS = {"load", "test"}
+STAMP = re.compile(r"^\[[^\]]*\]\[[^\]]*\]")
+LAUNCHER = os.path.join(os.environ.get("PROGRAMDATA", "C:/ProgramData"), "Epic", "UnrealEngineLauncher", "LauncherInstalled.dat")
+
+
+def find_project(argv):
+    if "--project" in argv[:-1]:
+        i = argv.index("--project")
+        project = argv[i + 1]
+        del argv[i:i + 2]
+    else:
+        project = os.getcwd()
+        while not glob.glob(os.path.join(project, "*.uproject")) and os.path.dirname(project) != project:
+            project = os.path.dirname(project)
+    return os.path.abspath(project)
+
+
+def uproject(project):
+    found = sorted(glob.glob(os.path.join(project, "*.uproject")))
+    return found[0] if found else ""
+
+
+def engines():
+    """Installed engines: {"5.9": ROOT}, from the Epic launcher's list and the usual folder."""
+    found = {}
+    try:
+        for item in json.load(open(LAUNCHER, encoding="utf-8")).get("InstallationList", []):
+            m = re.match(r"UE_(\d+\.\d+)$", item.get("AppName", ""))
+            if m:
+                found[m.group(1)] = item["InstallLocation"]
+    except (OSError, ValueError):
+        pass
+    for root in glob.glob(os.path.join(os.environ.get("PROGRAMFILES", "C:/Program Files"), "Epic Games", "UE_*")):
+        found.setdefault(os.path.basename(root)[3:], root)
+    return found
+
+
+def editor_in(root):
+    for rel in (("Win64", "UnrealEditor-Cmd.exe"), ("Linux", "UnrealEditor"), ("Mac", "UnrealEditor.app/Contents/MacOS/UnrealEditor")):
+        path = os.path.join(root, "Engine", "Binaries", *rel)
+        if os.path.exists(path):
+            return path
+    return ""
+
+
+def find_unreal(project):
+    if os.environ.get("UNREAL"):
+        return os.environ["UNREAL"], ""
+    want = ""
+    try:
+        want = json.load(open(uproject(project), encoding="utf-8")).get("EngineAssociation", "")
+    except (OSError, ValueError):
+        pass
+    found = engines()
+    if want in found and editor_in(found[want]):
+        return editor_in(found[want]), ""
+    usable = {v: editor_in(r) for v, r in found.items() if editor_in(r)}
+    if usable:
+        newest = sorted(usable, key=lambda v: [int(x) for x in v.split(".") if x.isdigit()])[-1]
+        return usable[newest], "the project wants Unreal %s; using %s (set UNREAL to choose)" % (want or "?", newest)
+    return "", "no Unreal editor found: install one with the Epic Games Launcher, or set UNREAL to UnrealEditor-Cmd.exe"
+
+
+def plugin_dir(project):
+    """The GameDevVerify plugin: in the project's Plugins/, or a folder its .uproject adds."""
+    dirs = [os.path.join(project, "Plugins")]
+    try:
+        dirs += [os.path.normpath(os.path.join(project, d)) for d in json.load(open(uproject(project), encoding="utf-8")).get("AdditionalPluginDirectories", [])]
+    except (OSError, ValueError):
+        pass
+    for d in dirs:
+        if os.path.isfile(os.path.join(d, "GameDevVerify", "GameDevVerify.uplugin")):
+            return os.path.join(d, "GameDevVerify")
+    return ""
+
+
+def run_unreal(unreal, project, extra, timeout, log):
+    """Runs the editor headless, printing the check's own lines (GV| ...) as they come. Returns (exit code, log text)."""
+    if os.path.exists(log):
+        os.remove(log)
+    cmd = [unreal, uproject(project)] + extra + ["-unattended", "-nop4", "-nosplash", "-NullRHI", "-nosound", "-NoLiveCoding", "-abslog=" + log]
+    kw = {"creationflags": 0x00000200} if os.name == "nt" else {"start_new_session": True}
+    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kw)
+    state = {"pos": 0, "text": ""}
+
+    def drain():
+        try:
+            with open(log, encoding="utf-8", errors="replace") as fh:
+                fh.seek(state["pos"])
+                chunk = fh.read()
+                state["pos"] = fh.tell()
+        except OSError:
+            return
+        state["text"] += chunk
+        for line in chunk.splitlines():
+            m = re.search(r"GV\| (.*)", line)
+            if m:
+                print(m.group(1), flush=True)
+
+    started = time.time()
+    while proc.poll() is None:
+        drain()
+        if time.time() - started > timeout:
+            gv.stop_tree(proc)
+            drain()
+            print("STOPPED: Unreal ran past %d s (GV_TIMEOUT)" % timeout, file=sys.stderr)
+            return 124, state["text"]
+        time.sleep(0.5)
+    time.sleep(0.3)
+    drain()
+    return proc.returncode, state["text"]
+
+
+def explain(rc, text):
+    """A plain reason when Unreal stopped before the check ran (exit 2), or None."""
+    if re.search(r"modules are missing or built with a different engine version|Could not find a valid 'Game' module|Unable to load module", text):
+        return "the project's C++ modules aren't built for this engine: build the editor target (Development Editor) first"
+    if re.search(r"Plugin 'GameDevVerify' failed to load|Unable to find plugin 'GameDevVerify'|GameDevVerify.*could not be found", text):
+        return "the GameDevVerify plugin isn't in the project: gv-unreal install PROJECT"
+    if "PythonScriptPlugin" in text and re.search(r"Unable to find plugin 'PythonScriptPlugin'|Python.*not available", text):
+        return "the Python Editor Script Plugin isn't enabled: enable it (Edit > Plugins), or let gv-unreal install add it"
+    if re.search(r"is (already )?(open|locked)|Another instance|LockFile", text, re.I):
+        return "the Unreal editor may have this project open: close it, then run again"
+    return None
+
+
+def report(project, name, res):
+    import report as core_report  # core/report.py
+    return core_report.finish(name, res, {}, os.path.join(project, "reports", "gv", name + ".md"))
+
+
+# Log lines worth a finding, by what they say. Unreal logs a lot of harmless warnings: only these count.
+KINDS = [
+    ("load_missing_reference", "fail", "code", re.compile(r"Failed to load|Can't find file|Couldn't find file|Missing import|Failed import|could not be found|Could not find", re.I)),
+    ("load_missing_class", "fail", "code", re.compile(r"Can't find class|Unable to find class|invalid parent|parent class|ParentClass", re.I)),
+    ("load_blueprint_error", "fail", "code", re.compile(r"\[Compiler\]|LogBlueprint: Error|Blueprint .*(failed|error)", re.I)),
+]
+
+
+def read_load(text, results):
+    """The load run's findings: the log's errors and warnings, by the asset being loaded when they came."""
+    found, keys = [], set()
+    current = ""
+    for raw in text.splitlines():
+        line = STAMP.sub("", raw).strip()
+        m = re.search(r"GV\|asset (\S+) (\S+)", line)
+        if m:
+            current = m.group(1)
+            continue
+        if "GV|end" in line:
+            current = ""
+            continue
+        if not current or "GV|" in line:
+            continue
+        error = ": Error:" in line
+        warning = ": Warning:" in line
+        if not (error or warning):
+            continue
+        message = re.sub(r"^\w+: (Error|Warning): ", "", line)
+        message = re.sub(r"\s+", " ", re.sub(r"\[AssetLog\] .*?\.u(?:asset|map): ", "", message))  # the file's path: the asset says it
+        check = None
+        for name, level, fixer, pattern in KINDS:
+            if pattern.search(message):
+                check = (name, level, fixer)
+                break
+        if check is None:
+            if not error:
+                continue
+            check = ("load_error", "fail", "code")
+        refs = [p for p in re.findall(r"/Game/[\w/.-]+", message) if not p.startswith(current)]
+        text_out = "%s: %s" % (current, message[:300])
+        if check[0] == "load_missing_reference" and refs:
+            text_out = "%s refers to %s, which doesn't exist (deleted or moved without a redirector)" % (current, refs[0].split(".")[0])
+        key = (check[0], current, refs[0].split(".")[0] if refs else message[:120])
+        if key in keys:
+            continue
+        keys.add(key)
+        found.append({"check": check[0], "level": check[1], "fixer": check[2], "text": text_out, "node": current})
+    for item in results.get("assets", []):
+        for ref in item.get("missing", []):
+            if not any(f["node"] == item["package"] and ref in f["text"] and f["check"] == "load_missing_reference" for f in found):
+                found.append({"check": "load_missing_reference", "level": "fail", "fixer": "code",
+                              "text": "%s refers to %s, which doesn't exist (deleted or moved without a redirector)" % (item["package"], ref),
+                              "node": item["package"]})
+        if not item.get("loaded"):
+            key = ("load_broken_asset", item["package"])
+            if not any(f["node"] == item["package"] for f in found):
+                found.append({"check": "load_broken_asset", "level": "fail", "fixer": "code",
+                              "text": "%s (%s) doesn't load" % (item["package"], item["class"]), "node": item["package"]})
+        for comp in item.get("empty_meshes", []):
+            found.append({"check": "load_empty_mesh", "level": "warn", "fixer": "art",
+                          "text": "%s: %s has no mesh (its mesh was deleted, or it was never set)" % (item["package"], comp), "node": item["package"]})
+    return found
+
+
+def cmd_load(unreal, project, args, timeout):
+    plugin = plugin_dir(project)
+    if not plugin:
+        print("LOAD NOT RUN: the GameDevVerify plugin isn't in the project: gv-unreal install PROJECT")
+        return 2
+    folder = os.path.join(project, "reports", "gv")
+    os.makedirs(folder, exist_ok=True)
+    out = os.path.join(folder, "load_unreal.json")
+    if os.path.exists(out):
+        os.remove(out)
+    skip = args[args.index("--skip") + 1] if "--skip" in args[:-1] else ""
+    script = os.path.join(plugin, "Content", "Python", "gv_run.py").replace("\\", "/")
+    command = "%s load --out %s%s" % (script, out.replace("\\", "/"), (" --skip " + skip) if skip else "")
+    log = os.path.join(project, "Saved", "Logs", "gv-unreal-load.log")
+    os.makedirs(os.path.dirname(log), exist_ok=True)
+    rc, text = run_unreal(unreal, project, ["-run=pythonscript", "-script=" + command], timeout, log)
+    if not os.path.exists(out):
+        print("LOAD NOT RUN: %s (Unreal exit %d; log: %s)" % (explain(rc, text) or "the check didn't finish", rc, log))
+        return 2
+    results = json.load(open(out, encoding="utf-8"))
+    assets = results.get("assets", [])
+    kinds = {}
+    for a in assets:
+        kinds[a["class"]] = kinds.get(a["class"], 0) + 1
+    lines = ["%d asset(s): %s" % (len(assets), ", ".join("%d %s" % (n, k) for k, n in sorted(kinds.items(), key=lambda kv: -kv[1])))]
+    return report(project, "load", {"count": len(assets), "findings": read_load(text, results), "lines": lines,
+                                    "looked_at": "Looked at %d asset(s), %d map(s) and %d Blueprint(s)." % (
+                                        len(assets), kinds.get("World", 0), sum(1 for a in assets if a.get("compiled")))})
+
+
+def cmd_test(unreal, project, args, timeout):
+    flt = args[args.index("--filter") + 1] if "--filter" in args[:-1] else "Project."
+    folder = os.path.join(project, "reports", "gv", "unreal_tests")
+    if os.path.isdir(folder):
+        import shutil
+        shutil.rmtree(folder)
+    os.makedirs(folder)
+    log = os.path.join(project, "Saved", "Logs", "gv-unreal-test.log")
+    os.makedirs(os.path.dirname(log), exist_ok=True)
+    rc, text = run_unreal(unreal, project, ["-ExecCmds=Automation RunTests %s;Quit" % flt, "-TestExit=Automation Test Queue Empty",
+                                            "-ReportExportPath=" + folder.replace("\\", "/")], timeout, log)
+    index = os.path.join(folder, "index.json")
+    if not os.path.exists(index):
+        why = explain(rc, text)
+        if not why and re.search(r"No automation tests matched|Found 0 automation tests", text):
+            why = "no automation test matches '%s' (--filter NAME)" % flt
+        print("TEST NOT RUN: %s (Unreal exit %d; log: %s)" % (why or "no test report was written", rc, log))
+        return 2
+    return report(project, "test", read_tests(index, flt))
+
+
+def read_tests(index, flt):
+    data = json.load(open(index, encoding="utf-8-sig"))
+    found, lines = [], []
+    tests = data.get("tests", [])
+    for t in tests:
+        name = t.get("fullTestPath") or t.get("testDisplayName", "?")
+        state = t.get("state", "")
+        if state == "Fail":
+            errors = [e.get("event", {}).get("message", "") for e in t.get("entries", []) if e.get("event", {}).get("type") == "Error"]
+            found.append({"check": "test_failed", "level": "fail", "fixer": "code",
+                          "text": "%s: %s" % (name, (errors[0] if errors else "failed")[:300]), "node": name})
+        elif state in ("NotRun", "Skipped"):
+            found.append({"check": "test_skipped", "level": "note", "fixer": "", "text": "%s didn't run" % name, "node": name})
+    passed = sum(1 for t in tests if t.get("state") == "Success")
+    lines.append("%d test(s) matching '%s': %d passed, %d failed" % (len(tests), flt, passed, sum(1 for t in tests if t.get("state") == "Fail")))
+    return {"count": len(tests), "findings": found, "lines": lines, "looked_at": "Looked at %d automation test(s)." % len(tests)}
+
+
+def cmd_install(target):
+    import shutil
+    if not target or not uproject(target):
+        print("usage: gv-unreal install PROJECT_DIR   (an Unreal project: it has a .uproject)", file=sys.stderr)
+        return 2
+    target = os.path.abspath(target)
+    repo = os.path.dirname(HERE)
+    src = os.path.join(repo, "unreal", "Plugins", "GameDevVerify")
+    if not os.path.isdir(src):
+        print("run install from a game-dev-verify checkout (bin/gv-unreal.py)", file=sys.stderr)
+        return 2
+    dst = os.path.join(target, "Plugins", "GameDevVerify")
+    if os.path.isdir(dst):
+        shutil.rmtree(dst)
+    shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__"))
+    print("copied Plugins/GameDevVerify (editor Python only: nothing to compile)")
+    path = uproject(target)
+    project = json.load(open(path, encoding="utf-8"))
+    plugins = project.setdefault("Plugins", [])
+    for name in ("PythonScriptPlugin", "EditorScriptingUtilities", "GameDevVerify"):
+        entry = next((p for p in plugins if p.get("Name") == name), None)
+        if entry is None:
+            plugins.append({"Name": name, "Enabled": True})
+            print("enabled %s in %s" % (name, os.path.basename(path)))
+        elif not entry.get("Enabled"):
+            entry["Enabled"] = True
+            print("enabled %s in %s" % (name, os.path.basename(path)))
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(project, fh, indent="\t")
+        fh.write("\n")
+    tools = os.path.join(target, "tools")
+    os.makedirs(tools, exist_ok=True)
+    for name in ("gv-unreal.py", "gv-unreal.sh", "gv-unreal.cmd", "gv.py"):
+        shutil.copy(os.path.join(HERE, name), os.path.join(tools, name))
+    core = os.path.join(tools, "core")
+    if os.path.isdir(core):
+        shutil.rmtree(core)
+    shutil.copytree(os.path.join(repo, "core"), core, ignore=shutil.ignore_patterns("__pycache__"))
+    print("copied tools/gv-unreal.py (with .sh, .cmd) and tools/core")
+    for skill in sorted(os.listdir(os.path.join(repo, "skills"))):
+        if skill.startswith("gvx-"):
+            d = os.path.join(target, ".claude", "skills", skill)
+            if os.path.isdir(d):
+                shutil.rmtree(d)
+            shutil.copytree(os.path.join(repo, "skills", skill), d)
+            print("copied .claude/skills/%s" % skill)
+    print("next: close the Unreal editor on the project, then tools/gv-unreal.sh load (PowerShell: tools\\gv-unreal.cmd load)")
+    print("keep reports/ out of version control (add it to .gitignore)")
+    return 0
+
+
+DEMO = ["load", "test"]
+
+
+def cmd_demo():
+    example = os.path.join(os.path.dirname(HERE), "unreal", "Example")
+    if not os.path.isdir(example):
+        print("gv-unreal demo runs on unreal/Example in a game-dev-verify checkout", file=sys.stderr)
+        return 2
+    rows = []
+    for spec in DEMO:
+        parts = spec.split()
+        print("== %s ==" % spec, flush=True)
+        rc = main(["--project", example] + parts)
+        first = ""
+        try:
+            data = json.load(open(os.path.join(example, "reports", "gv", parts[0] + ".json"), encoding="utf-8"))
+            fails = [f for f in data.get("findings", []) if f.get("level") == "fail"]
+            if fails:
+                first = "%s: %s" % (fails[0]["check"], fails[0]["text"])
+        except (OSError, ValueError):
+            pass
+        rows.append((parts[0], rc, first[:100]))
+    print("")
+    for name, rc, first in rows:
+        print("%-8s %-8s %s" % (name, {0: "pass", 1: "FAIL"}.get(rc, "not run"), first))
+    return 0 if all(rc in (0, 1) for _, rc, _ in rows) else 2
+
+
+def main(argv):
+    argv = list(argv)
+    project = find_project(argv)
+    command, args = (argv[0], argv[1:]) if argv else ("", [])
+    if command in ("", "help", "-h", "--help"):
+        print(__doc__.split("\n", 2)[2].strip())
+        return 2
+    if command == "demo":
+        return cmd_demo()
+    if command == "install":
+        return cmd_install(args[0] if args else "")
+    if command == "dashboard":
+        return gv.cmd_dashboard(project)
+    if command not in COMMANDS:
+        print("unknown command '%s' (gv-unreal help)" % command, file=sys.stderr)
+        return 2
+    if not uproject(project):
+        print("no .uproject here or above: run it in an Unreal project, or pass --project DIR", file=sys.stderr)
+        return 2
+    marker = os.path.join(project, "reports", "gv", ".last")
+    if os.path.exists(marker):
+        os.remove(marker)
+    unreal, note = find_unreal(project)
+    if not unreal:
+        print(note, file=sys.stderr)
+        return 2
+    if note:
+        print("  " + note)
+    timeout = int(os.environ.get("GV_TIMEOUT", "1800"))
+    try:
+        rc = cmd_load(unreal, project, args, timeout) if command == "load" else cmd_test(unreal, project, args, timeout)
+    except KeyboardInterrupt:
+        rc = 130
+    known = [a for a in args if a in ("--accept-known", "--new")]
+    if os.path.exists(marker):  # known findings and the trend line (core/postrun.py)
+        import postrun as post
+        rc = post.main([project, str(rc)] + known)
+    gv.record_history(project, command, args, rc)
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

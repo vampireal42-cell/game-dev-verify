@@ -22,6 +22,11 @@
 - Unity setup: `gv-unity measure`, presets `action-3d` and `topdown-3d` with `gv-unity init`, the
   `gvu-setup` skill, and a GitHub Actions template (`ci/github/game-dev-verify-unity.yml`, which needs
   the project's Unity licence as a secret and is not run here).
+- Unreal, first part: `gv-unreal` (`bin/gv-unreal.py`, `.sh`, `.cmd`) with `load` (every asset, Blueprint
+  and map; deleted references from the log and the asset registry, missing parent classes, Blueprint
+  compile errors, empty meshes) and `test` (automation tests), a content-only editor-Python plugin,
+  `gv-unreal install`, the `gvx-verify` skill, and `unreal/Example` with assets deleted on purpose.
+  Tested on Unreal 5.9.
 - `gv-unity demo`, and a test that runs every Unity check on the example when Unity is installed (part
   of `gv check`).
 

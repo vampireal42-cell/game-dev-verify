@@ -1,0 +1,16 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "0.1.0",
+  "FriendlyName": "Game-Dev-Verify",
+  "Description": "Checks for AI-assisted game development: every asset and map loads, Blueprints compile, references resolve. Run by gv-unreal; editor Python only, nothing to compile.",
+  "Category": "Testing",
+  "CreatedBy": "game-dev-verify",
+  "CanContainContent": true,
+  "IsBetaVersion": true,
+  "Installed": false,
+  "Plugins": [
+    {"Name": "PythonScriptPlugin", "Enabled": true},
+    {"Name": "EditorScriptingUtilities", "Enabled": true}
+  ]
+}

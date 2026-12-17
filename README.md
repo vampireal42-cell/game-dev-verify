@@ -281,8 +281,26 @@ tools/gv-unity.sh test        # the project's Unity Test Framework tests (--play
 | `gvu-verify` | After any change to a Unity project: load everything, level reach and doors, physics, UI, input, animation, save and load, screenshots, assets, audio, the tests. |
 
 Each run starts Unity in batch mode (about 10 to 30 s); `bin/gv-unity.sh demo` runs them all on the example. [unity/Example](unity/Example) is a small Unity
-project with a bug of each kind planted. More checks follow one at a time; Unreal after Unity
-([docs/engines.md](docs/engines.md)).
+project with a bug of each kind planted ([docs/engines.md](docs/engines.md)).
+
+## Unreal (early)
+
+Unreal Engine 5 has its own command and skill too. The checks are editor Python in a content-only
+plugin, so there is nothing to compile:
+
+```bash
+game-dev-verify/bin/gv-unreal.sh install /path/to/unreal/project  # plugin, tools/gv-unreal.sh, gvx-* skills
+cd /path/to/unreal/project                                        # close the Unreal editor on it first
+tools/gv-unreal.sh load       # every asset, Blueprint and map: deleted references, missing parents, empty meshes
+tools/gv-unreal.sh test       # the project's automation tests (Project.Maps.PIE plays each map)
+```
+
+| Skill | When |
+|---|---|
+| `gvx-verify` | After any change to an Unreal project: load everything, run the automation tests. |
+
+Each run starts the editor headless (about 15 to 60 s). [unreal/Example](unreal/Example) is a small
+Blueprint-only project with assets deleted on purpose. Tested on Unreal 5.9.
 
 ## This repo's own tests
 
