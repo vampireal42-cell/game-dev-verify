@@ -1,3 +1,14 @@
+# Normalise line endings (the wrapper is a shell script).
 * text=auto eol=lf
 *.png binary
+*.jpg binary
 *.glb binary
+*.wav binary
+*.ogg binary
+# The Godot Asset Library downloads the repository as an archive: keep it to the addon and the tools.
+/tests export-ignore
+/evals export-ignore
+/tools_dev export-ignore
+/examples export-ignore
+/.github export-ignore
+/docs/images export-ignore

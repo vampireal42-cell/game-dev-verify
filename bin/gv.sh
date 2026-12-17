@@ -150,11 +150,23 @@ if [ ! -f "$GODOT" ] && ! command -v "$GODOT" >/dev/null 2>&1; then
 	exit 2
 fi
 
+# timeout SECONDS CMD...: coreutils timeout, or gtimeout, or perl's alarm (macOS has none of
+# coreutils by default). A run stopped by the alarm exits 124 like coreutils.
+run_timed() {
+	if command -v timeout >/dev/null 2>&1; then timeout "$@"
+	elif command -v gtimeout >/dev/null 2>&1; then gtimeout "$@"
+	else
+		perl -e 'my $s = shift; my $pid = fork(); if ($pid == 0) { exec @ARGV or exit 127 }
+			local $SIG{ALRM} = sub { kill "TERM", $pid; sleep 2; kill "KILL", $pid; exit 124 };
+			alarm $s; waitpid($pid, 0); exit($? >> 8)' "$@"
+	fi
+}
+
 # Runs Godot headless with a timeout; drops the engine banner line.
 godot() {
 	local mode=(--headless)
 	[ -n "${GV_WINDOWED:-}" ] && mode=()
-	timeout "$TIMEOUT" "$GODOT" "${mode[@]}" --path "$PROJECT" "$@" 2>&1 | grep -v "^Godot Engine v"
+	run_timed "$TIMEOUT" "$GODOT" "${mode[@]}" --path "$PROJECT" "$@" 2>&1 | grep -v "^Godot Engine v"
 	local status=${PIPESTATUS[0]}
 	if [ "$status" -eq 124 ]; then
 		echo "STOPPED: no result after ${TIMEOUT}s (GV_TIMEOUT)" >&2
@@ -174,7 +186,7 @@ need_config() {
 do_import() {
 	echo "== Import =="
 	local log
-	log="$(timeout "$TIMEOUT" "$GODOT" --headless --path "$PROJECT" --import 2>&1)"
+	log="$(run_timed "$TIMEOUT" "$GODOT" --headless --path "$PROJECT" --import 2>&1)"
 	local status=$?
 	if [ $status -ne 0 ] || grep -qE "(^|[^_])ERROR:|SCRIPT ERROR|Parse Error" <<<"$log"; then
 		echo "$log"

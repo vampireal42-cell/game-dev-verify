@@ -7,22 +7,33 @@ on:
   workflow_dispatch:
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest]
         godot: ["4.7.2", "4.8"]
+        include:
+          - os: macos-latest
+            godot: "4.8"
     env:
       GV_TIMEOUT: "900"
     steps:
       - uses: actions/checkout@v4
-      - name: Get Godot ${{ matrix.godot }}
+      - name: Get Godot ${{ matrix.godot }} (Linux)
+        if: runner.os == 'Linux'
         run: |
           curl -sSfL -o godot.zip "https://github.com/godotengine/godot-builds/releases/download/${{ matrix.godot }}-stable/Godot_v${{ matrix.godot }}-stable_linux.x86_64.zip"
           unzip -q godot.zip
           mv "Godot_v${{ matrix.godot }}-stable_linux.x86_64" "$RUNNER_TEMP/godot" && chmod +x "$RUNNER_TEMP/godot"
           echo "GODOT=$RUNNER_TEMP/godot" >> "$GITHUB_ENV"
+      - name: Get Godot ${{ matrix.godot }} (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          curl -sSfL -o godot.zip "https://github.com/godotengine/godot-builds/releases/download/${{ matrix.godot }}-stable/Godot_v${{ matrix.godot }}-stable_macos.universal.zip"
+          unzip -q godot.zip -d "$RUNNER_TEMP"
+          echo "GODOT=$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
       - name: Check
         run: bash bin/gv.sh check
       - name: Example checks and the dashboard
@@ -35,6 +46,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: reports-godot-${{ matrix.godot }}
+          name: reports-${{ runner.os }}-godot-${{ matrix.godot }}
           path: reports/gv/
           if-no-files-found: ignore
