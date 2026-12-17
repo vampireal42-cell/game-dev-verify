@@ -1,0 +1,7 @@
+{
+  "files": ["/Game/Anim/*"],
+  "models": {"/Game/Anim/hero/SkeletalMeshes/hero": ["/Game/Anim/hero/*"]},
+  "loops": ["*idle*", "*walk*", "*wave*"],
+  "snap_m": 0.02,
+  "snap_deg": 5
+}

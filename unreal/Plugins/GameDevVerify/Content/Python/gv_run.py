@@ -7,9 +7,9 @@ import traceback
 import unreal
 
 
-CHECKS = ("input", "assets", "level", "audio")
+CHECKS = ("input", "assets", "level", "audio", "shots", "physics", "anim")
 # Checks that need the editor running (ticks, physics, navigation): they say GV|done themselves.
-EDITOR = ("level",)
+EDITOR = ("level", "shots", "physics")
 
 
 def main(argv):

@@ -296,12 +296,15 @@ tools/gv-unreal.sh input      # Enhanced Input: unmapped actions, shared keys, n
 tools/gv-unreal.sh assets verify/assets.json    # mesh scale (made in metres?), pivots, textures, pixel art, credits
 tools/gv-unreal.sh level verify/level.json      # navigation reach to every goal, doors each body fits through
 tools/gv-unreal.sh audio verify/audio.json      # loudness, clipping, sound classes, sounds heard everywhere
+tools/gv-unreal.sh physics verify/physics.json  # bodies falling out of the world, overlapping, tunnelling
+tools/gv-unreal.sh shots verify/shots.json      # screenshots against baselines (needs a GPU)
+tools/gv-unreal.sh anim verify/anim.json        # animations on the wrong skeleton, loops that jump
 tools/gv-unreal.sh test       # the project's automation tests (Project.Maps.PIE plays each map)
 ```
 
 | Skill | When |
 |---|---|
-| `gvx-verify` | After any change to an Unreal project: load everything, input, assets, level reach and doors, audio, the automation tests. |
+| `gvx-verify` | After any change to an Unreal project: load everything, input, assets, level reach and doors, audio, physics, screenshots, animation, the automation tests. |
 
 Each run starts the editor headless (about 15 to 60 s). [unreal/Example](unreal/Example) is a small
 Blueprint-only project with assets deleted on purpose. Tested on Unreal 5.9.

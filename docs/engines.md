@@ -77,7 +77,10 @@ and enables it with its two engine plugins.
 | `assets` | Static meshes and textures against rules per type (the Godot and Unity config, in metres with height up), credits through the shared `core/credits.py` |
 | `level` | Runs in the editor rather than a commandlet (`-ExecCmds "py ..."`, stopped by `-TestExit` when the check logs `GV\|done`): navigation builds over editor ticks, set to the config's agent and a cell a quarter of its radius in memory; reach, door clearance, stuck markers (capsule overlaps), budgets |
 | `audio` | Loudness and peaks through the shared `core/audio.py` (it reads each SoundWave's source WAV, from its import data), sound classes, unused sounds; placed AudioComponents with no attenuation or a range outside `range_3d` |
-| next | `physics`, `anim`, `shots`, the play checks |
+| `physics` | Plays each map (Play In Editor, no window) and watches every simulating body; probe balls added in memory are fired at thin walls and floors. Unreal pushes overlapping bodies apart gently, so `max_speed` 1 (sideways and up only) catches them |
+| `shots` | Runs with rendering on (`-RenderOffscreen`): a SceneCapture2D at each camera, with auto exposure, motion blur and temporal AA off, captured until two captures match; the comparison is the shared `core/shots.py` |
+| `anim` | AnimSequences against the skeletal meshes that play them (same or compatible skeleton), loop seams through AnimPose at the start and the exact end; Anim Blueprint graphs aren't readable from Python, so state machines aren't checked yet |
+| next | the play checks (monkey, determinism, replay, bot) |
 
 `unreal/Example` is Blueprint-only, built by editor Python, with three assets deleted on purpose. A
 planted failing test would need a C++ module (and a compiler for everyone running the demo), so the

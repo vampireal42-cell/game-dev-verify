@@ -36,6 +36,9 @@
   door clearance, stuck markers, budgets), `audio` (loudness through `core/audio.py`, which now
   reads WAV files itself; sound classes; placed sounds heard everywhere or too far), each with planted
   bugs in `unreal/Example`.
+- Unreal `physics` (Play In Editor: falling out of the world, overlaps, jitter, tunnelling probes) and
+  `shots` (rendered offscreen, compared by the shared `core/shots.py`), and `anim` (wrong or missing
+  skeleton, loops that jump). `gv check` now shows a suite's failing tests, not only its last lines.
 - `gv-unity demo`, and a test that runs every Unity check on the example when Unity is installed (part
   of `gv check`).
 

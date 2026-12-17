@@ -11,6 +11,12 @@ usage: gv-unreal [--project DIR] COMMAND [args]
                          through, markers inside geometry, budgets (runs the editor, not a commandlet)
   audio CONFIG           loudness and peaks of each sound's source WAV (the shared core/audio.py), sound classes,
                          unused sounds; placed sounds with no attenuation or heard too near or too far
+  physics CONFIG         plays each map: bodies that fall out of the world, start overlapping or never rest; fast
+                         balls fired at thin walls and floors to find the ones they pass through
+  shots CONFIG [--accept NAME|all]
+                         renders each camera shot offscreen (needs a GPU) and compares it with its baseline
+  anim [CONFIG]          animation sequences: on another skeleton than the mesh that plays them, no skeleton,
+                         loops that jump (the last frame isn't the first), one-frame sequences, unused ones
   test [--filter NAME]   the project's automation tests (default filter: Project.)
   install PROJECT_DIR    copy the GameDevVerify plugin, tools/gv-unreal.* and the gvx-* skills into a project
   demo                   every check on unreal/Example (it hides bugs on purpose), one line each
@@ -30,10 +36,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gv  # noqa: E402  (bin/gv.py: history, post-run, dashboard, stopping a process tree; it adds core/ to the path)
 
-COMMANDS = {"load", "test", "input", "assets", "level", "audio"}
+COMMANDS = {"load", "test", "input", "assets", "level", "audio", "shots", "physics", "anim"}
 # Checks that need the editor running (navigation builds over ticks, physics): started with -ExecCmds "py ..."
 # instead of as a commandlet, and stopped when they log GV|done.
-EDITOR_CHECKS = {"level"}
+EDITOR_CHECKS = {"level", "shots", "physics"}
+GRAPHICS_CHECKS = {"shots"}  # these render: a GPU, offscreen
 
 
 def core_dir():
@@ -42,6 +49,15 @@ def core_dir():
         if os.path.isfile(os.path.join(d, "report.py")):
             return d
     return ""
+
+
+def core_module(name):
+    d = core_dir()
+    if d not in sys.path:
+        sys.path.insert(0, d)
+    return __import__(name)
+
+
 STAMP = re.compile(r"^\[[^\]]*\]\[[^\]]*\]")
 LAUNCHER = os.path.join(os.environ.get("PROGRAMDATA", "C:/ProgramData"), "Epic", "UnrealEngineLauncher", "LauncherInstalled.dat")
 
@@ -117,11 +133,12 @@ def plugin_dir(project):
     return ""
 
 
-def run_unreal(unreal, project, extra, timeout, log):
+def run_unreal(unreal, project, extra, timeout, log, graphics=False):
     """Runs the editor headless, printing the check's own lines (GV| ...) as they come. Returns (exit code, log text)."""
     if os.path.exists(log):
         os.remove(log)
-    cmd = [unreal, uproject(project)] + extra + ["-unattended", "-nop4", "-nosplash", "-NullRHI", "-nosound", "-NoLiveCoding", "-abslog=" + log]
+    cmd = [unreal, uproject(project)] + extra + ["-unattended", "-nop4", "-nosplash", "-RenderOffscreen" if graphics else "-NullRHI",
+                                                 "-nosound", "-NoLiveCoding", "-abslog=" + log]
     kw = {"creationflags": 0x00000200} if os.name == "nt" else {"start_new_session": True}
     env = dict(os.environ, GV_CORE=core_dir(), GV_PROJECT=project)
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env, **kw)
@@ -284,8 +301,16 @@ def cmd_check(unreal, project, command, args, timeout):
         extra = ["-ExecCmds=py " + line, "-TestExit=GV|done"]
     else:
         extra = ["-run=pythonscript", "-script=" + line]
-    rc, text = run_unreal(unreal, project, extra, timeout, log)
     marker = os.path.join(project, "reports", "gv", ".last")
+    if command in GRAPHICS_CHECKS and os.path.exists(marker):
+        os.remove(marker)  # shots writes no report inside Unreal: an old marker would hide a failed render
+    rc, text = run_unreal(unreal, project, extra, timeout, log, graphics=command in GRAPHICS_CHECKS)
+    if command == "shots" and args and not args[0].startswith("-"):
+        # Unreal rendered the pictures; comparing them is the core's, shared by every engine.
+        if not os.path.isdir(os.path.join(project, "reports", "gv", "shots", "new")):
+            print("SHOTS NOT RUN: %s (Unreal exit %d; log: %s)" % (explain(rc, text) or "Unreal rendered nothing", rc, log))
+            return 2
+        return core_module("shots").main([project] + list(args))
     if not os.path.exists(marker):
         print("%s NOT RUN: %s (Unreal exit %d; log: %s)" % (command.upper(), explain(rc, text) or "the check didn't finish", rc, log))
         return 2
@@ -386,7 +411,7 @@ def cmd_install(target):
     return 0
 
 
-DEMO = ["load", "input", "assets verify/assets.json", "level verify/level.json", "audio verify/audio.json", "test"]
+DEMO = ["load", "input", "assets verify/assets.json", "level verify/level.json", "audio verify/audio.json", "physics verify/physics.json", "shots verify/shots.json", "anim verify/anim.json", "test"]
 
 
 def cmd_demo():

@@ -516,8 +516,13 @@ def cmd_check(runner, project, args):
         print("== %s ==" % name, flush=True)
         env = dict(os.environ, GV_PROJECT=project, GODOT=runner.exe)
         res = subprocess.run(python_cmd() + [path], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
-        print("\n".join(res.stdout.decode("utf-8", "replace").rstrip().splitlines()[-3:]), flush=True)
+        lines = res.stdout.decode("utf-8", "replace").rstrip().splitlines()
+        print("\n".join(lines[-3:]), flush=True)
         if res.returncode:
+            # unittest's failures, which the checks' own output can bury above the last lines
+            start = next((i for i, l in enumerate(lines) if re.match(r"(FAIL|ERROR): ", l)), None)
+            if start is not None:
+                print("\n".join(l for l in lines[start:] if l not in lines[-3:])[:6000], flush=True)
             return 1
     return 0
 

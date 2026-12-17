@@ -59,6 +59,19 @@ class UnrealExample(unittest.TestCase):
                                                      ("audio_heard_everywhere", "Hum_Generator"), ("audio_range", "Door_Creak")],
                     clean=["Fountain", "door_open"])
 
+    def test_anim(self):
+        self.expect(["anim", "verify/anim.json"], [("anim_loop_snap", "heroWave"), ("anim_wrong_skeleton", "heroJump")])
+        rc, found = self.run_check("anim", "verify/anim.json")
+        self.assertEqual([f["text"] for f in found if f["level"] != "note" and ("heroIdle" in f["text"] or "heroWalk" in f["text"])], [], "Idle and Walk loop cleanly")
+
+    def test_physics(self):
+        self.expect(["physics", "verify/physics.json"], [("physics_fell", "Crate_OnLid"), ("physics_explosion", "Crate_Stack"), ("physics_tunnel", "Wall_Thin")],
+                    clean=["Crate_Resting", "Wall_Thick"])
+
+    def test_shots(self):
+        self.expect(["shots", "verify/shots.json"], [("shot_changed", "yard")])
+        self.assertTrue(os.path.isfile(os.path.join(EXAMPLE, "reports", "gv", "shots", "yard_compare.png")), "a compare sheet for the changed shot")
+
     def test_project_tests_run(self):
         rc, found = self.run_check("test")
         self.assertEqual(rc, 0, found)

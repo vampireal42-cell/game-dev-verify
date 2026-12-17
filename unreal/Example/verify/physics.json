@@ -1,0 +1,4 @@
+{
+  "scenes": [{"scene": "/Game/Maps/L_Physics", "seconds": 4, "settle": 2, "kill_y": -10, "max_speed": 1}],
+  "tunnel": {"speed": 20, "fall_speed": 20, "radius": 0.05}
+}

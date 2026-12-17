@@ -1,0 +1,9 @@
+{
+  "shots": [
+    {"name": "yard", "scene": "/Game/Maps/L_Shots", "size": [480, 270], "camera": "Cam_Yard", "hide": ["Clock"]}
+  ],
+  "baselines": "verify/baselines",
+  "pixel_tolerance": 0.1,
+  "max_changed": 0.0005,
+  "shift": 1
+}
