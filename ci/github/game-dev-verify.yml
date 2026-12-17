@@ -25,12 +25,15 @@ jobs:
       - name: Tests
         run: bash tools/gv.sh test
       - name: Code health
-        run: bash tools/gv.sh health verify/health.json --out res://reports/health.md
+        run: bash tools/gv.sh health verify/health.json
       - name: RPC audit
-        run: bash tools/gv.sh rpc --out res://reports/rpc.md
+        run: bash tools/gv.sh rpc
+      - name: Dashboard
+        if: always()
+        run: bash tools/gv.sh dashboard
       - name: Reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: game-dev-verify-reports
-          path: reports/
+          path: reports/gv/
