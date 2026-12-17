@@ -258,7 +258,50 @@ static func judge(step: Dictionary, states: Dictionary, peers: Variant) -> Dicti
 			var actual: Variant = dig(states[label] as Dictionary, str(want.get("key", "")))
 			if not compare(actual, str(want.get("op", "==")), want.get("value")):
 				problems.append("%s: %s is %s, wanted %s %s" % [label, want.get("key", ""), actual, want.get("op", "=="), want.get("value")])
+	# Desync: every client's copy of the state must match the host's.
+	for item: Variant in step.get("same", []) as Array:
+		var same: Dictionary = item as Dictionary if item is Dictionary else {"key": str(item)}
+		var key: String = str(same.get("key", ""))
+		if not states.has("host"):
+			continue
+		var truth: Variant = dig(states["host"] as Dictionary, key)
+		if truth == null:
+			problems.append("host doesn't report '%s', so sync can't be compared (add it to smoke_state())" % key)
+			continue
+		for label: String in labels:
+			if label == "host" or not states.has(label):
+				continue
+			var where: String = differs(truth, dig(states[label] as Dictionary, key), float(same.get("tolerance", 0.01)), key)
+			if not where.is_empty():
+				problems.append("%s is out of sync with the host: %s" % [label, where])
 	return {"problems": problems, "states": states, "net": net}
+
+
+## "" if a and b match (numbers within `tol`, through nested dictionaries and arrays), else where and how
+## they first differ.
+static func differs(a: Variant, b: Variant, tol: float, path: String) -> String:
+	if a is Dictionary and b is Dictionary:
+		for k: Variant in a as Dictionary:
+			if not (b as Dictionary).has(k):
+				return "%s.%s is missing (host: %s)" % [path, k, (a as Dictionary)[k]]
+			var d: String = differs((a as Dictionary)[k], (b as Dictionary)[k], tol, "%s.%s" % [path, k])
+			if not d.is_empty():
+				return d
+		for k: Variant in b as Dictionary:
+			if not (a as Dictionary).has(k):
+				return "%s.%s exists only here (%s)" % [path, k, (b as Dictionary)[k]]
+		return ""
+	if a is Array and b is Array:
+		if (a as Array).size() != (b as Array).size():
+			return "%s has %d item(s), the host %d" % [path, (b as Array).size(), (a as Array).size()]
+		for i: int in (a as Array).size():
+			var d: String = differs(a[i], b[i], tol, "%s[%d]" % [path, i])
+			if not d.is_empty():
+				return d
+		return ""
+	if typeof(a) in [TYPE_INT, TYPE_FLOAT] and typeof(b) in [TYPE_INT, TYPE_FLOAT]:
+		return "" if absf(float(a) - float(b)) <= tol else "%s is %s, the host %s" % [path, b, a]
+	return "" if a == b else "%s is %s, the host %s" % [path, b, a]
 
 
 ## A value from nested dictionaries by a dotted key ("players.count"). null if missing.

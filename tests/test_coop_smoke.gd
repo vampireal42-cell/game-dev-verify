@@ -76,3 +76,16 @@ func test_judge_with_labels_and_drops() -> void:
 	assert_any_contains(verdict["problems"] as PackedStringArray, "host used 5.0 kbps")
 	assert_eq((verdict["problems"] as PackedStringArray).size(), 1, "client3 reported; client1 isn't expected")
 	assert_eq((verdict["net"] as Dictionary)["host"], 5.0)
+
+
+func test_desync_found() -> void:
+	var host_state: Dictionary = {"world": {"doors": {"gate": true}, "crates": [[1.0, 0.0], [4.0, 2.0]]}}
+	var same_state: Dictionary = {"world": {"doors": {"gate": true}, "crates": [[1.0, 0.0], [4.0, 2.004]]}}
+	var drifted: Dictionary = {"world": {"doors": {"gate": false}, "crates": [[1.0, 0.0], [4.0, 2.0]]}}
+	var step: Dictionary = {"same": [{"key": "world", "tolerance": 0.01}]}
+	var ok: Dictionary = PEER.judge(step, {"host": host_state, "client1": same_state}, 1)
+	assert_eq((ok["problems"] as PackedStringArray).size(), 0, str(ok["problems"]))
+	var bad: Dictionary = PEER.judge(step, {"host": host_state, "client1": drifted}, 1)
+	assert_eq(bad["problems"], PackedStringArray(["client1 is out of sync with the host: world.doors.gate is false, the host true"]))
+	var unreported: Dictionary = PEER.judge({"same": ["nothing"]}, {"host": host_state, "client1": host_state}, 1)
+	assert_eq((unreported["problems"] as PackedStringArray).size(), 1, "a key nobody reports isn't 'in sync'")

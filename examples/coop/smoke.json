@@ -10,6 +10,7 @@
     {"name": "spawn", "do": {"host": "spawn"}, "wait": 0.5,
      "expect": [{"on": "all", "key": "players", "op": "==", "value": 3}]},
     {"name": "everyone moves", "do": {"all": "move"}, "wait": 0.5,
-     "expect": [{"on": "all", "key": "others_min_x", "op": ">=", "value": 4.9}]}
+     "expect": [{"on": "all", "key": "others_min_x", "op": ">=", "value": 4.9}],
+     "same": [{"key": "boxes", "tolerance": 0.01}]}
   ]
 }

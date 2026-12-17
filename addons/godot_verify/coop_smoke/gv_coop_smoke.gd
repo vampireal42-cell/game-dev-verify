@@ -13,6 +13,8 @@ extends RefCounted
 ##   "steps": [{"name": "spawn", "do": {"host": "spawn"}, "wait": 0.5,
 ##              "expect": [{"on": "all", "key": "players", "op": "==", "value": 3}]}]
 ## "do" keys: "all", "host", "clients", or "client1".."clientN" (the most specific wins).
+## "same": ["world", {"key": "players", "tolerance": 0.1}]   desync: each client's state under the key
+##                                                  must match the host's (numbers within tolerance)
 ## "op": == != > >= < <= has missing. Every step also fails if a peer didn't report or had engine errors.
 ##   "network": {"latency_ms": 120, "jitter_ms": 20, "loss": 0.02}   clients reach the host through a
 ##                                                  relay that delays, reorders and drops packets

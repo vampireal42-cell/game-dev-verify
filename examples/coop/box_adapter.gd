@@ -57,7 +57,10 @@ func smoke_state() -> Dictionary:
 		var box := child as Node3D
 		if box.get_multiplayer_authority() != multiplayer.get_unique_id():
 			others_min_x = minf(others_min_x, box.position.x)
-	return {"players": _world.get_child_count(), "others_min_x": others_min_x if not is_inf(others_min_x) else -1.0}
+	var boxes: Dictionary = {}
+	for child: Node in _world.get_children():
+		boxes[str(child.name)] = snappedf((child as Node3D).position.x, 0.001)
+	return {"players": _world.get_child_count(), "others_min_x": others_min_x if not is_inf(others_min_x) else -1.0, "boxes": boxes}
 
 
 func _make_player(owner_id: Variant) -> Node:
