@@ -9,7 +9,7 @@ description: Install game-dev-verify into a Godot 4 project and set up its check
    It never overwrites an existing `tools/gv.sh` without saying so.
 2. Run `tools/gv.sh import`, then `tools/gv.sh load --skip res://addons`. Fix load errors first: every other check assumes the project loads.
 3. Pick a preset with the user (multiple choice): `action-3d` (single player, third or first person), `coop-3d` (online together: adds the co-op smoke, a bad network, a bandwidth budget), `topdown-3d` (seen from above, many units), `platformer-2d` (side-on, jumps), `topdown-2d` (2D seen from above). Run `tools/gv.sh init <preset>`. It writes `verify/*.json` and never overwrites one that exists.
-4. Fill in every `_todo`. **Measure first, ask second:**
+4. Fill in every `_todo`. **Measure first, ask second:** start with `tools/gv.sh measure`: it lists player-like bodies with their collision size and speed/jump values, rigs with their feet, hands, height and clips, levels, UI screens, gravity and input actions (`reports/gv/measure.json`). Use those numbers; show the user what you took from where, and ask only what it couldn't find.
    - read the player scene for its collision capsule (radius, full height) and the movement code for walk/run speeds;
    - read the rig for bone names and the rest pose for the feet's sole heights; list held items and their grip markers;
    - list the UI screens, the sound folders and buses, and the asset folders;

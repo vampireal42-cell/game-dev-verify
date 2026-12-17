@@ -27,6 +27,7 @@
 #   tiles CONFIG           TileSets: collision vs what's drawn, invisible walls, bounds, grid
 #   anim2d CONFIG          2D animation: sprite frames (sizes, jitter), Skeleton2D clips (feet, pops, loops, held items)
 #   fit CONFIG             where each held item should sit in the hand (anim config); --write, --sheets
+#   measure                find player bodies, rigs, levels, screens and settings, for setup
 #   again [COMMAND]        run the last check (or COMMAND's last run) again, as it ran: fix, then again
 #   demo                   (this repository) run every example check, one line each, then the dashboard
 #   dashboard              build reports/gv/index.html from every check's last report and the run history
@@ -266,6 +267,7 @@ case "$command" in
 	tiles) need_config tiles "$@"; config="$1"; shift; godot "$ADDON/tileset/tileset_check.tscn" -- --config "$config" "$@" ;;
 	anim2d) need_config anim2d "$@"; config="$1"; shift; godot "$ADDON/anim2d/anim_check_2d.tscn" -- --config "$config" "$@" ;;
 	fit) need_config fit "$@"; config="$1"; shift; godot "$ADDON/anim/grip_fit.tscn" -- --config "$config" "$@" ;;
+	measure) godot "$ADDON/measure/measure.tscn" -- "$@" ;;
 	again)
 		# Re-run a check exactly as it last ran (from reports/gv/history.jsonl), plus any extra args:
 		# the fix-and-recheck loop. "gv.sh again" repeats the last check; "gv.sh again level" the last level run.
