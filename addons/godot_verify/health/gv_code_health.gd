@@ -65,12 +65,14 @@ func check_scenes() -> void:
 
 func check_node_paths(scene_path: String, root: Node, node: Node, script_path: String) -> void:
 	var text: String = FileAccess.get_file_as_string(script_path)
-	var re := RegEx.create_from_string("(?:\\$\"?|get_node(?:_or_null)?\\(\\s*\")([%A-Za-z0-9_/.]+)")
+	# $Path ends at a dot ($Sound.play()); quoted paths ($"Odd Name", get_node("...")) may hold spaces. A
+	# get_node() called on another object (x.get_node(...)) is relative to that object: left out.
+	var re := RegEx.create_from_string("(?<![.\\w])(?:\\$\"([^\"]+)\"|\\$([%A-Za-z0-9_/]+)|get_node(?:_or_null)?\\(\\s*\\^?\"([^\"]+)\")")
 	var seen: Dictionary = {}
 	for line: String in text.split("\n"):
 		var code: String = line.get_slice("#", 0)
 		for m: RegExMatch in re.search_all(code):
-			var p: String = m.get_string(1).trim_suffix(".")
+			var p: String = m.get_string(1) + m.get_string(2) + m.get_string(3)
 			if p.begins_with("/") or p.begins_with("..") or seen.has(p) or p.is_empty():
 				continue
 			seen[p] = true

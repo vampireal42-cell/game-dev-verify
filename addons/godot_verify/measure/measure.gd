@@ -58,9 +58,19 @@ func run_tool() -> Dictionary:
 		"actions": InputMap.get_actions().filter(func(a: StringName) -> bool: return not str(a).begins_with("ui_"))}
 	var lines: PackedStringArray = []
 	for b: Dictionary in bodies:
-		lines.append("body   %s %s: %s; values %s" % [b["scene"], b["node"], b["size"], b["values"]])
+		lines.append("body   %s %s: %s; values %s" % [b["scene"], b["node"] if str(b["node"]) != "." else "(root)", b["size"], b["values"]])
+	# The same rig placed several times in a scene (enemies) is one line, with a count.
+	var seen: Dictionary = {}
 	for r: Dictionary in rigs:
-		lines.append("rig    %s: %d bones, %.2f m tall, feet %s, hands %s, %d clips" % [r["scene"], r["bones"], r["height"], r["feet"], r["hands"], (r["clips"] as Array).size()])
+		var key: String = "%s|%d|%.2f|%s" % [r["scene"], r["bones"], r["height"], r["feet"]]
+		seen[key] = int(seen.get(key, 0)) + 1
+	for r: Dictionary in rigs:
+		var key: String = "%s|%d|%.2f|%s" % [r["scene"], r["bones"], r["height"], r["feet"]]
+		if not seen.has(key):
+			continue
+		var times: int = int(seen[key])
+		seen.erase(key)
+		lines.append("rig    %s%s: %d bones, %.2f m tall, feet %s, hands %s, %d clips" % [r["scene"], " (x%d)" % times if times > 1 else "", r["bones"], r["height"], r["feet"], r["hands"], (r["clips"] as Array).size()])
 	lines.append("levels %d, screens %d, input actions %s" % [levels.size(), screens.size(), data["actions"]])
 	return {"count": scenes.size(), "findings": [] as Array[GVFinding], "lines": lines, "data": data,
 		"looked_at": "Looked at %d scene(s)." % scenes.size()}
@@ -91,8 +101,20 @@ func _body(scene: String, root: Node, body: Node) -> Dictionary:
 			continue
 		for word: String in SPEEDISH:
 			if n.contains(word) and (body.get(prop["name"]) is float or body.get(prop["name"]) is int):
-				values[prop["name"]] = body.get(prop["name"])
+				values[str(prop["name"])] = body.get(prop["name"])
+	for k: Variant in size:
+		if size[k] is float:
+			size[k] = snappedf(float(size[k]), 0.001)
+	# Constants too (BULLET_SPEED, JUMP_VELOCITY): the physics check's tunnel speed comes from these.
+	var script := body.get_script() as Script
+	if script != null:
+		var consts: Dictionary = script.get_script_constant_map()
+		for k: Variant in consts:
+			for word: String in SPEEDISH:
+				if str(k).to_lower().contains(word) and (consts[k] is float or consts[k] is int):
+					values[str(k)] = consts[k]
 	return {"scene": scene, "node": str(root.get_path_to(body)), "size": size, "values": values}
+
 
 
 func _rig(scene: String, root: Node, sk: Skeleton3D) -> Dictionary:
@@ -110,10 +132,16 @@ func _rig(scene: String, root: Node, sk: Skeleton3D) -> Dictionary:
 		var y: float = (sk.get_bone_global_rest(i)).origin.y
 		low = minf(low, y)
 		high = maxf(high, y)
+	# The clips of the AnimationPlayer nearest the rig, not of every player in the scene.
 	var clips: PackedStringArray = []
-	for p: Node in root.find_children("*", "AnimationPlayer", true, false):
-		for c: StringName in (p as AnimationPlayer).get_animation_list():
-			clips.append(str(c))
+	var around: Node = sk.get_parent()
+	while around != null:
+		var players: Array[Node] = around.find_children("*", "AnimationPlayer", true, false)
+		if not players.is_empty():
+			for c: StringName in (players[0] as AnimationPlayer).get_animation_list():
+				clips.append(str(c))
+			break
+		around = around.get_parent() if around != root else null
 	var scale: float = (sk.global_transform.basis.get_scale().y if sk.is_inside_tree() else _scale_to(root, sk))
 	return {"scene": scene, "skeleton": str(root.get_path_to(sk)), "bones": sk.get_bone_count(),
 		"height": snappedf((high - low) * scale, 0.01), "feet": feet, "hands": hands, "clips": clips}

@@ -14,7 +14,9 @@ func test_yard_problems_found() -> void:
 	assert_eq(by_node.get("LostCrate", ""), "physics_fell")
 	assert_eq(by_node.get("ShakyCrate", ""), "physics_jitter")
 	assert_false(by_node.has("RestingCrate"), "a crate at rest is fine: %s" % by_node)
-	var t: Array[GVFinding] = await tool.call("tunnels", root, {"speed": 60.0, "radius": 0.05}, stage.get_tree())
+	var probe: Dictionary = await tool.call("tunnels", root, {"speed": 60.0, "radius": 0.05}, stage.get_tree())
+	var t: Array[GVFinding] = probe["findings"]
+	assert_eq(int(probe["probed"]), 3, "floor, fence and wall")
 	assert_eq(t.size(), 1, "only the 2 cm fence lets the ball through")
 	assert_eq(t[0].node, "ThinFence")
 	root.queue_free()

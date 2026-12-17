@@ -73,3 +73,28 @@ func test_data_rules_and_table() -> void:
 	assert_any_contains(texts, "id=lamp is also used by")
 	assert_eq(checker.findings.size(), 5, "nothing about apple or lamp: %s" % [texts])
 	assert_any_contains(checker.tables, "| apple | apple | Apple | 0.2 | food |")
+
+
+func test_node_path_forms() -> void:
+	# Found in a real project: "$Sound.play()" was read as a node called "Sound.play".
+	var path: String = "user://health_paths.gd.txt"
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string("func _ready() -> void:\n\t$Sound.play()\n\t$Body/Arm.set_transform(Transform3D())\n" +
+		"\tvar x: Node = $\"Odd Name\"\n\tvar y: Node = get_node(^\"Sound\")\n\tvar z: Node = other.get_node(\"NotMine\")\n" +
+		"\t$Missing.queue_free()\n\tget_node(\"Gone\").hide()\n")
+	f.close()
+	var root := Node.new()
+	for n: String in ["Sound", "Body", "Odd Name"]:
+		var c := Node3D.new()
+		c.name = n
+		root.add_child(c)
+	var arm := Node3D.new()
+	arm.name = "Arm"
+	root.get_node("Body").add_child(arm)
+	var health := GVCodeHealth.new({})
+	health.check_node_paths("test.tscn", root, root, path)
+	var missing: PackedStringArray = []
+	for finding: GVFinding in health.findings:
+		missing.append(finding.text.get_slice("'", 1))
+	assert_eq(missing, PackedStringArray(["Missing", "Gone"]), "only the two missing nodes")
+	root.free()

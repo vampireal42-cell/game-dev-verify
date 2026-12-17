@@ -349,11 +349,12 @@
           ]
         }
       ],
-      "_todo": "List levels with physics props. Ask the owner for the fastest legit speed (max_speed) and the lowest y anything should reach (kill_y). Bodies driven by code or input go in ignore. tunnel.speed: the fastest thing that must not pass through walls (bullets, thrown props), in m/s.",
+      "_todo": "List levels with physics props. Ask the owner for the fastest legit speed (max_speed) and the lowest y anything should reach (kill_y). Bodies driven by code or input go in ignore. tunnel.speed: the fastest projectile (gv measure lists constants like BULLET_SPEED); fall_speed: the fastest falling body, in m/s.",
       "tunnel": {
         "speed": 40,
         "radius": 0.05,
-        "max": 20
+        "max": 20,
+        "fall_speed": 20
       }
     },
     "save": {

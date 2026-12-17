@@ -4,12 +4,13 @@ extends GVTool
 ##   physics_fell       a body ends below kill_y: it fell through the floor or out of the world
 ##   physics_explosion  a body moves faster than max_speed: usually shapes overlapping at spawn
 ##   physics_jitter     after settle seconds a body still moves back and forth (long path, no progress)
-##   physics_tunnel     (3D) a ball fired at each static collider at tunnel.speed comes out the far side
+##   physics_tunnel     (3D) a ball fired through a static collider's thinnest side (walls from the side,
+##                      floors from above) at tunnel.speed comes out the far side; StaticBody3D and GridMap cells
 ## Config (verify/physics.json):
 ##   {"scenes": [{"scene": "res://levels/yard.tscn", "seconds": 4, "settle": 2,
 ##                "kill_y": -50, "max_speed": 60, "jitter": 0.05 (m of back-and-forth per second at rest),
 ##                "ignore": ["Player"] (bodies driven by code or input)}],
-##    "tunnel": {"speed": 40, "radius": 0.05, "max": 20}}
+##    "tunnel": {"speed": 40 (fastest projectile, m/s), "fall_speed": 20 (fastest falling body), "radius": 0.05, "max": 20}}
 
 
 func tool_name() -> String:
@@ -40,9 +41,13 @@ func run_tool() -> Dictionary:
 		lines.append("%-28s %d bodies, %d finding(s)" % [str(spec.get("scene", "")).get_file(), bodies.size(), res.size()])
 		var tunnel: Dictionary = config.get("tunnel", {}) as Dictionary
 		if not tunnel.is_empty() and root is Node3D:
-			var t: Array[GVFinding] = await tunnels(root as Node3D, tunnel, get_tree())
+			var probe: Dictionary = await tunnels(root as Node3D, tunnel, get_tree())
+			var t: Array[GVFinding] = probe["findings"]
 			findings.append_array(t)
-			lines.append("%-28s tunnel probes: %d wall(s) let a %.0f m/s ball through" % ["", t.size(), float(tunnel.get("speed", 40))])
+			if int(probe["probed"]) == 0:
+				findings.append(GVFinding.new("physics_tunnel_none", GVFinding.NOTE, "level", "%s: no static colliders (StaticBody3D or GridMap with shapes) to probe for tunneling" % str(spec.get("scene", "")).get_file()))
+			lines.append("%-28s tunnel probes: %d of %d collider(s) let a ball through (%.0f m/s into walls, %.0f m/s into floors)" % [
+				"", t.size(), probe["probed"], float(tunnel.get("speed", 40)), float(tunnel.get("fall_speed", 20))])
 		root.queue_free()
 		await get_tree().process_frame
 	return {"count": count, "findings": findings, "lines": lines, "looked_at": "Looked at %d body(ies)." % count}
@@ -109,31 +114,23 @@ static func watch(root: Node, bodies: Array[Node], spec: Dictionary, tree: Scene
 	return out
 
 
-## Fires a ball at the middle of each static collider (from the side the probe can see most of) at
-## `speed`; one that ends up past the far side went through.
-static func tunnels(root: Node3D, tunnel: Dictionary, tree: SceneTree) -> Array[GVFinding]:
+## Fires a ball through each static collider along its thinnest side (a wall from the side, a floor from
+## above) at `speed`; one that ends up past the far side went through. Static bodies and GridMap cells
+## (one probe per kind of cell) are probed. Returns {"findings", "probed"}.
+static func tunnels(root: Node3D, tunnel: Dictionary, tree: SceneTree) -> Dictionary:
 	var out: Array[GVFinding] = []
-	var speed: float = float(tunnel.get("speed", 40.0))
 	var radius: float = float(tunnel.get("radius", 0.05))
-	var statics: Array[Node] = root.find_children("*", "StaticBody3D", true, false)
-	for s: Node in statics.slice(0, int(tunnel.get("max", 20))):
-		var body := s as StaticBody3D
-		var box := AABB()
-		var first: bool = true
-		for c: Node in body.get_children():
-			var cs := c as CollisionShape3D
-			if cs == null or cs.shape == null:
-				continue
-			var mesh: Mesh = cs.shape.get_debug_mesh()
-			var aabb: AABB = cs.global_transform * mesh.get_aabb()
-			box = aabb if first else box.merge(aabb)
-			first = false
-		if first:
-			continue
-		# Through the thinnest horizontal side: that's where a fast object passes.
-		var thin: int = 0 if box.size.x <= box.size.z else 2
+	var targets: Array[Dictionary] = collider_boxes(root)
+	var reported: Dictionary = {}
+	targets.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _thin(a["box"] as AABB) < _thin(b["box"] as AABB))
+	targets = targets.slice(0, int(tunnel.get("max", 20)))
+	for t: Dictionary in targets:
+		var box: AABB = t["box"]
+		var thin: int = _thin_axis(box)
+		# Through walls at the fastest projectile's speed; into floors at falling speed.
+		var speed: float = float(tunnel.get("fall_speed", 20.0)) if thin == 1 else float(tunnel.get("speed", 40.0))
 		var dir := Vector3.ZERO
-		dir[thin] = 1.0
+		dir[thin] = -1.0 if thin == 1 else 1.0  # floors from above
 		var centre: Vector3 = box.get_center()
 		var start: Vector3 = centre - dir * (box.size[thin] / 2.0 + radius * 2.0 + speed / 60.0 * 1.5)
 		var ball := RigidBody3D.new()
@@ -150,9 +147,67 @@ static func tunnels(root: Node3D, tunnel: Dictionary, tree: SceneTree) -> Array[
 		for i: int in 12:
 			await tree.physics_frame
 		var past: float = (ball.global_position - centre).dot(dir)
-		if past > box.size[thin] / 2.0:
-			var name: String = str(root.get_path_to(body))
-			out.append(GVFinding.new("physics_tunnel", GVFinding.WARN, "level", "%s (%.2f thick) lets a %.2f-wide ball at %.0f m/s pass through: fast objects (bullets, thrown props) need a thicker collider or continuous collision detection" % [
-				name, box.size[thin], radius * 2.0, speed]).on(name))
+		if past > box.size[thin] / 2.0 and not reported.has(str(t["kind"])):
+			reported[t["kind"]] = true
+			var name: String = str(t["name"])
+			out.append(GVFinding.new("physics_tunnel", GVFinding.WARN, "level", "%s (%.2f thick) lets a %.2f-wide ball at %.0f m/s pass through: fast objects (bullets, thrown props, falling bodies) need a thicker collider or continuous collision detection" % [
+				name, box.size[thin], radius * 2.0, speed]).on(str(t["node"])))
 		ball.queue_free()
+	return {"findings": out, "probed": targets.size()}
+
+
+static func _thin_axis(box: AABB) -> int:
+	var axis: int = 0
+	for i: int in [1, 2]:
+		if box.size[i] < box.size[axis]:
+			axis = i
+	return axis
+
+
+static func _thin(box: AABB) -> float:
+	return box.size[_thin_axis(box)]
+
+
+## Every static collider's world box: {"name", "node", "box"}. GridMaps give one box per kind of cell
+## (item and orientation), at its first use.
+static func collider_boxes(root: Node3D) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for s: Node in root.find_children("*", "StaticBody3D", true, false):
+		var box := AABB()
+		var first: bool = true
+		for c: Node in s.get_children():
+			var cs := c as CollisionShape3D
+			if cs == null or cs.shape == null or cs.disabled:
+				continue
+			var aabb: AABB = cs.global_transform * cs.shape.get_debug_mesh().get_aabb()
+			box = aabb if first else box.merge(aabb)
+			first = false
+		if not first:
+			out.append({"name": str(root.get_path_to(s)), "node": str(root.get_path_to(s)), "box": box, "kind": str(root.get_path_to(s))})
+	for g: Node in root.find_children("*", "GridMap", true, false):
+		var grid := g as GridMap
+		if grid.mesh_library == null:
+			continue
+		var kinds: Dictionary = {}
+		for cell: Vector3i in grid.get_used_cells():
+			var item: int = grid.get_cell_item(cell)
+			var key: String = "%d/%d" % [item, grid.get_cell_item_orientation(cell)]
+			if kinds.has(key):
+				continue
+			kinds[key] = true
+			var shapes: Array = grid.mesh_library.get_item_shapes(item)
+			var cell_xf := Transform3D(grid.get_cell_item_basis(cell), grid.map_to_local(cell))
+			var box := AABB()
+			var first: bool = true
+			for i: int in range(0, shapes.size() - 1, 2):
+				var shape := shapes[i] as Shape3D
+				if shape == null:
+					continue
+				var aabb: AABB = grid.global_transform * cell_xf * (shapes[i + 1] as Transform3D) * shape.get_debug_mesh().get_aabb()
+				box = aabb if first else box.merge(aabb)
+				first = false
+			if not first:
+				var item_name: String = grid.mesh_library.get_item_name(item)
+				out.append({"name": "%s cell %s (%s)" % [root.get_path_to(grid), cell, item_name if not item_name.is_empty() else "item %d" % item],
+					"node": str(root.get_path_to(grid)), "box": box, "kind": "%s/%d" % [root.get_path_to(grid), item]})
 	return out

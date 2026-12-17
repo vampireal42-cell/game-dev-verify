@@ -299,7 +299,7 @@ def cmd_install(target):
                 shutil.rmtree(dst)
             shutil.copytree(os.path.join(skills, skill), dst)
             print("copied .claude/skills/%s" % skill)
-    print("next: tools/gv import, then tools/gv load --skip res://addons (see the gv-setup skill)")
+    print("next: tools/gv.sh import (PowerShell: tools\\gv.cmd import), then the same with load --skip res://addons (see the gv-setup skill)")
     return 0
 
 
