@@ -31,6 +31,7 @@
 #   save CONFIG            save, reload, compare: values and nodes the game's save loses
 #   input [CONFIG]         actions the code asks for but don't exist, unbound, shared keys, no gamepad, no rebinding
 #   export [CONFIG]        presets, templates, files the export drops; --build PRESET does a real export
+#   a11y CONFIG            colours colour-blind players can't tell apart, subtitle timing, colour-blind views
 #   measure                find player bodies, rigs, levels, screens and settings, for setup
 #   again [COMMAND]        run the last check (or COMMAND's last run) again, as it ran: fix, then again
 #   demo                   (this repository) run every example check, one line each, then the dashboard
@@ -275,6 +276,7 @@ case "$command" in
 	save) need_config save "$@"; config="$1"; shift; godot "$ADDON/saveload/save_check.tscn" -- --config "$config" "$@" ;;
 	input) if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then c="$1"; shift; set -- --config "$c" "$@"; fi; godot "$ADDON/input/input_check.tscn" -- "$@" ;;
 	export) if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then c="$1"; shift; set -- --config "$c" "$@"; fi; godot "$ADDON/export/export_check.tscn" -- "$@" ;;
+	a11y) need_config a11y "$@"; config="$1"; shift; godot "$ADDON/a11y/a11y_check.tscn" -- --config "$config" "$@" ;;
 	measure) godot "$ADDON/measure/measure.tscn" -- "$@" ;;
 	again)
 		# Re-run a check exactly as it last ran (from reports/gv/history.jsonl), plus any extra args:

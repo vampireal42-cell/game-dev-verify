@@ -1,0 +1,15 @@
+1
+00:00:01,000 --> 00:00:03,500
+Welcome back. The gates open at dawn.
+
+2
+00:00:03,600 --> 00:00:04,400
+Quick, everyone needs to get to the north tower before the storm hits!
+
+3
+00:00:04,200 --> 00:00:06,000
+Go.
+
+4
+00:00:06,500 --> 00:00:10,500
+This line is far too long to fit on one subtitle line comfortably on a television

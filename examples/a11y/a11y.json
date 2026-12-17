@@ -1,0 +1,8 @@
+{
+  "colors": [
+    {"name": "teams", "colors": ["#c83c32", "#3c9a3c"], "min_delta": 15},
+    {"name": "markers", "colors": ["#1f5fbf", "#f0a020"], "min_delta": 15}
+  ],
+  "images": ["res://examples/shots/baselines/*.png"],
+  "subtitles": [{"file": "res://examples/a11y/intro.srt"}]
+}
