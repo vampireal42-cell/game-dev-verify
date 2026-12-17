@@ -24,6 +24,7 @@ namespace GameDevVerify
                 ["input"] = InputCheck.Run,
                 ["level"] = LevelCheck.Run,
                 ["anim"] = AnimCheck.Run,
+                ["save"] = SaveCheck.Run,
             };
 
         /// <summary>Checks in other assemblies (compiled only when their package is there) add themselves here.</summary>

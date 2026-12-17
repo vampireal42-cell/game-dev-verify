@@ -1,0 +1,8 @@
+{
+  "runs": [
+    {"name": "midgame", "scene": "Assets/Scenes/Save.unity",
+     "save": "Game:GameState.Save", "load": "Game:GameState.Load",
+     "change": {"Game:GameState.gold": 250, "Game:GameState.health": 40, "Player:position": [3, 0, 2], "Chest_1:Chest.opened": true},
+     "track": ["Chest_2:Chest.opened"]}
+  ]
+}

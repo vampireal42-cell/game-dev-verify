@@ -51,7 +51,8 @@ in the shared format. [unity/Example](../unity/Example) is a Unity 6 project wit
 | `input` | `.inputactions` assets and the Input Manager's axes against the C# code, and the Active Input Handling setting |
 | `level` | A NavMesh baked in memory from the colliders: reach from start markers to goals, door clearance per body, markers inside geometry, budgets (the Godot level config's keys) |
 | `anim` | Animator Controllers (unreachable states, conditions on missing parameters), clips against models (curves on renamed bones, events with no receiver, loops that snap), and the code's `SetTrigger`/`Play` names |
-| next | `anim` held items and feet, `save`, `shots`, `assets`, `audio`, play-mode checks, setup |
+| `save` | The game's own save and load methods, called in edit mode with the scene's scripts woken: changed values compared after a fresh reopen and load |
+| next | `anim` held items and feet, `shots`, `assets`, `audio`, play-mode checks, setup |
 
 The editor can't have the project open while a check runs (batch mode would refuse it); the command says so.
 
