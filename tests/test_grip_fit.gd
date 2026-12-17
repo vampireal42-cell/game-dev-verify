@@ -359,3 +359,18 @@ func test_rig_verdict_when_no_clip_fits_alone() -> void:
 	assert_eq(f.check, "rig_clips")
 	assert_true(f.text.contains("grip leaves the palm in 1") and f.text.contains("into the body in 1") and f.text.contains("can't reach its point in 2"), f.text)
 	assert_true(f.text.contains("46° apart"), f.text)
+
+
+func test_runtime_fit_for_an_item_held_in_code() -> void:
+	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://examples/fit/fit_runtime.json")) as Dictionary
+	var cspec: Dictionary = (cfg["characters"] as Array)[0]
+	var root := (load("res://examples/fit/code_holder.tscn") as PackedScene).instantiate() as Node3D
+	stage.add_child(root)
+	var fitter := GVGripFit.new(cspec, (cspec["held"] as Array)[0], stage)
+	var res: Dictionary = await fitter.fit_runtime(root, 1.0)
+	assert_false(res.has("error"), str(res.get("error", "")))
+	var b: Dictionary = res["before"]
+	var a: Dictionary = res["after"]
+	assert_true(float(b["grip"]) > 0.05 and float(b["aim"]) > 45.0, "the code holds it 10 cm out of the palm, pointing away: %s" % b)
+	assert_true(float(a["grip"]) < 0.03 and float(a["depth"]) < 0.01 and float(a["aim"]) < 8.0, "the correction fixes it: %s" % a)
+	root.queue_free()

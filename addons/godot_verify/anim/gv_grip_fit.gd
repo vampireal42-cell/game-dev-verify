@@ -178,6 +178,67 @@ func aim_ik(root: Node3D, ik: Dictionary) -> Dictionary:
 		"palm_mean_after": best_mean if best_mean != INF else 0.0, "target": target.position}
 
 
+## For items the game places in code every frame (no BoneAttachment3D): watches the scene run for
+## `seconds`, then searches the correction C in the item's own space (item_world * C) that best puts the
+## grip in the palm, keeps it out of the body, reaches the other hand and aims it. C goes on a node
+## holding the item's meshes and markers, or into the holding code. Returns like fit(), plus
+## "runtime": true; "hand_space" is C.
+func fit_runtime(root: Node3D, seconds: float) -> Dictionary:
+	_skeleton = GVAnimCheck._find(root, str(config.get("skeleton", "")), "Skeleton3D") as Skeleton3D
+	_item = root.get_node_or_null(str(spec.get("item", ""))) as Node3D
+	_hand = _skeleton.find_bone(str(spec.get("hand", ""))) if _skeleton != null else -1
+	if _skeleton == null or _item == null or _hand < 0:
+		result = {"error": "need a Skeleton3D, the item '%s' and the hand bone '%s'" % [spec.get("item", ""), spec.get("hand", "")]}
+		return result
+	await host.get_tree().process_frame  # let the scene's own code place the item once
+	var grip_node := _item.get_node_or_null(str(spec.get("grip", ""))) as Node3D
+	var to_item: Transform3D = _item.global_transform.affine_inverse()
+	_grip = to_item * grip_node.global_position if grip_node != null else Vector3.ZERO
+	var support: Dictionary = spec.get("support", {}) as Dictionary
+	var fore_node := _item.get_node_or_null(str(support.get("point", ""))) as Node3D if not support.is_empty() else null
+	var support_bone: int = _skeleton.find_bone(str(support.get("hand", "")))
+	_has_fore = fore_node != null and support_bone >= 0
+	_fore = to_item * fore_node.global_position if fore_node != null else Vector3.ZERO
+	_barrel = GVAnimCheck.axis(str(spec.get("barrel", "+z")))
+	_up = GVAnimCheck.axis(str(spec.get("up", "+y")))
+	var opts: Dictionary = spec.get("fit", {}) as Dictionary
+	_pts = PackedVector3Array()
+	for p: Vector3 in GVAnimCheck.item_points(_item, 0.04, int(opts.get("points", 120))):
+		_pts.append(to_item * p)
+	var ignore: Array = spec.get("ignore_bones", [spec.get("hand", "")]) as Array
+	var radii: Dictionary = GVAnimCheck.radii_for(config, _skeleton)
+	var forward: Vector3 = (root.global_basis * _facing()).normalized()
+	var started: int = Time.get_ticks_msec()
+	var every: int = 0
+	while (Time.get_ticks_msec() - started) / 1000.0 < seconds:
+		var poses: Array[Transform3D] = await GVAnimCheck.capture_poses(_skeleton, host.get_tree())
+		every += 1
+		if every % 3 != 0:
+			continue
+		var segs: Array[Array] = []
+		for i: int in _skeleton.get_bone_count():
+			if GVAnimCheck._any_match(_skeleton.get_bone_name(i), ignore):
+				continue
+			for child: int in _skeleton.get_bone_children(i):
+				segs.append([poses[i].origin, poses[child].origin, float(radii.get(_skeleton.get_bone_name(i), config.get("body_radius", 0.07))), _skeleton.get_bone_name(i)])
+		# "hand" is the item's own frame here: the search moves the item relative to where the code put it.
+		_frames.append({"clip": "(running)", "t": (Time.get_ticks_msec() - started) / 1000.0, "hand": _item.global_transform,
+			"poses": poses, "segs": segs, "shoulder": Vector3.ZERO, "skin": {},
+			"support": GVAnimCheck.palm_point(_skeleton, poses, support_bone, support.get("palm", {}) as Dictionary) if support_bone >= 0 else Vector3.INF,
+			"palm": GVAnimCheck.palm_point(_skeleton, poses, _hand, spec.get("palm", {}) as Dictionary),
+			"aim": GVAnimCheck._any_match("(running)", spec.get("aim_clips", []) as Array),
+			"hold": GVAnimCheck._any_match("(running)", spec.get("support_clips", ["*"]) as Array), "forward": forward})
+	if _frames.is_empty():
+		result = {"error": "no frames sampled in %.1f s" % seconds}
+		return result
+	var before: Dictionary = measure(Transform3D.IDENTITY)
+	# A correction can be anything, so start from the same spread of turns as a fresh fit.
+	var best: Transform3D = search(Transform3D.IDENTITY, int(opts.get("max_evals", 2500)))
+	var after: Dictionary = measure(best)
+	result = {"before": before, "after": after, "hand_space": best, "evals": _evals, "frames": _frames.size(), "per_clip": [], "runtime": true}
+	return result
+
+
 ## How far from the grip, along the grip-to-foregrip line, the support arm can reach in every hold
 ## frame with the item placed at `t`: where a foregrip could be. 0 if not even next to the grip.
 func reachable_span(t: Transform3D) -> Dictionary:

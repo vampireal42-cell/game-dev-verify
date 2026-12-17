@@ -15,6 +15,7 @@ extends RefCounted
 ##             "support": {"hand": "LeftHand", "point": "Foregrip", "max_gap": 0.05},   second hand on the item
 ##             "support_clips": ["aim*"],          clips where the second hand should be on it (default all)
 ##             "barrel": "+z", "aim_clips": ["aim*"], "max_aim_deg": 10,  item axis that should point forward
+##             "frame": "Child"   measure the item's axes on this child instead (a correction node)
 ##             "up": "+y", "max_roll_deg": 20,     item axis that should point up while aiming (not on its side)
 ##             "fit": {...}}]                     options for the grip-fit solver (see GVGripFit)
 ##   "limb_clip": {"min_segment": 0.05, "skip_hops": 1, "skip_pairs": [["LeftHand", "Spine"]], "bones": ["*"],
@@ -209,8 +210,11 @@ func _held_sample(spec: Dictionary, bones: Array[Transform3D]) -> Dictionary:
 		var point := item.get_node_or_null(str(support.get("point", ""))) as Node3D
 		var other: int = _skeleton.find_bone(str(support.get("hand", "")))
 		out["support_gap"] = point.global_position.distance_to(palm_point(_skeleton, bones, other, support.get("palm", {}) as Dictionary)) if point != null and other >= 0 else INF
-	out["barrel"] = item.global_basis * axis(str(spec.get("barrel", "+z")))
-	out["up"] = item.global_basis * axis(str(spec.get("up", "+y")))
+	# "frame": a child whose axes are the item's (a correction node under an item placed by code).
+	var frame := item.get_node_or_null(str(spec.get("frame", ""))) as Node3D if spec.has("frame") else null
+	var axes: Basis = (frame if frame != null else item).global_basis
+	out["barrel"] = axes * axis(str(spec.get("barrel", "+z")))
+	out["up"] = axes * axis(str(spec.get("up", "+y")))
 	var points: PackedVector3Array = item_points(item)
 	var lowest: float = INF
 	for p: Vector3 in points:

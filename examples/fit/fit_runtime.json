@@ -1,0 +1,21 @@
+{
+  "characters": [
+    {
+      "scene": "res://examples/fit/code_holder.tscn",
+      "skeleton": "Holder/Skeleton3D",
+      "player": "Holder/AnimationPlayer",
+      "fps": 30,
+      "floor_y": 0.0,
+      "forward": "+z",
+      "runtime": {"seconds": 2},
+      "clips": [],
+      "held": [{"item": "Rifle", "grip": "Grip", "hand": "RightHand", "max_gap": 0.03,
+                "ignore_bones": ["RightHand", "RightForeArm", "LeftHand", "LeftForeArm"],
+                "support": {"hand": "LeftHand", "point": "Foregrip", "max_gap": 0.04},
+                "barrel": "+z", "aim_clips": ["*"], "max_aim_deg": 8,
+                "fit": {"max_move": 0.4}}],
+      "body_radius": 0.06,
+      "radii": {"Spine": 0.14, "Hips": 0.14, "Head": 0.1, "LeftForeArm": 0.04, "RightForeArm": 0.04, "LeftArm": 0.05, "RightArm": 0.05}
+    }
+  ]
+}

@@ -41,15 +41,27 @@ func run_tool() -> Dictionary:
 			add_child(root)
 			var fitter := GVGripFit.new(cspec, hspec, self)
 			var started: int = Time.get_ticks_msec()
-			var before: Array[GVFinding] = await _held_findings(cspec, hspec, fitter.fit_clips(), root)
+			# Held in code (no BoneAttachment3D): the scene runs on its own and the fit finds a correction.
+			var runtime: bool = cspec.has("runtime")
+			var clips_now: Array = [] if runtime else fitter.fit_clips()
+			var before: Array[GVFinding] = await _held_findings(cspec, hspec, clips_now, root)
 			var item := root.get_node_or_null(item_path) as Node3D
 			var start_local: Transform3D = item.transform if item != null else Transform3D.IDENTITY
-			var res: Dictionary = await fitter.fit(root)
+			var res: Dictionary = {}
+			if runtime:
+				res = await fitter.fit_runtime(root, float((cspec["runtime"] as Dictionary).get("seconds", 3.0)))
+			else:
+				res = await fitter.fit(root)
 			if res.has("error"):
 				findings.append(GVFinding.new("fit", GVFinding.FAIL, "", "%s: %s" % [item_path.get_file(), res["error"]]))
 				root.queue_free()
 				continue
-			var after: Array[GVFinding] = await _held_findings(cspec, hspec, fitter.fit_clips(), root, res.get("ik", {}) as Dictionary)
+			var after: Array[GVFinding] = []
+			if runtime:
+				# Check the correction as it would be used: the item's meshes and markers under a node with C.
+				after = await _held_findings(cspec, wrap_correction(item, hspec, res["hand_space"] as Transform3D), [], root)
+			else:
+				after = await _held_findings(cspec, hspec, fitter.fit_clips(), root, res.get("ik", {}) as Dictionary)
 			count += 1
 			tries += int(res["evals"])
 			var name: String = item_path.get_file()
@@ -93,11 +105,15 @@ func run_tool() -> Dictionary:
 					("foregrip %.3f m" % float(al["support"])) if fitter._has_fore else "one hand", al["aim"], r["turn_deg"], "fits alone" if ok else "doesn't fit even alone"])
 			if each.size() >= 2 and not verdicts.values().has("alone"):
 				findings.append(rig_verdict(name, each, hspec, fitter._has_fore, sup_max))
-			var local: Transform3D = res["local"]
+			var local: Transform3D = res["hand_space"] if runtime else res["local"]
 			var value: String = GVGripFit.transform_text(local)
 			var deg: Vector3 = local.basis.get_euler() * (180.0 / PI)
-			findings.append(GVFinding.new("fit", GVFinding.NOTE, "animation", "%s: set its transform to %s (position %s, rotation_degrees %s)" % [item_path, value, local.origin.snapped(Vector3.ONE * 0.001), deg.snapped(Vector3.ONE * 0.1)]))
-			if not bool(res["attached"]):
+			if runtime:
+				findings.append(GVFinding.new("fit", GVFinding.NOTE, "animation", "%s is placed by code: put its meshes and markers under a child Node3D with transform %s (position %s, rotation_degrees %s), or multiply it into the holding code (item_transform * this)" % [
+					item_path, value, local.origin.snapped(Vector3.ONE * 0.001), deg.snapped(Vector3.ONE * 0.1)]))
+			else:
+				findings.append(GVFinding.new("fit", GVFinding.NOTE, "animation", "%s: set its transform to %s (position %s, rotation_degrees %s)" % [item_path, value, local.origin.snapped(Vector3.ONE * 0.001), deg.snapped(Vector3.ONE * 0.1)]))
+			if not runtime and not bool(res["attached"]):
 				findings.append(GVFinding.new("fit", GVFinding.WARN, "animation", "%s is not under a BoneAttachment3D on %s: the value fits this pose only. Attach it to the hand bone and run the fit again." % [name, hspec.get("hand", "")]))
 			for f: GVFinding in after:
 				f.text += " (after the fit)"
@@ -111,9 +127,11 @@ func run_tool() -> Dictionary:
 				elif verdicts.get(clip, "") == "pose" or f.check == "held_support":
 					f.text += ": even placed for this clip alone it doesn't fit; the clip's pose is the problem (the other hand can't reach, or the arm folds in), or the item's markers are off"
 				findings.append(f)
-			if args.has("--sheets"):
+			if args.has("--sheets") and not runtime:
 				lines.append("  sheets: %s" % await _sheets(root, item, start_local, local, b, name))
-			if args.has("--write"):
+			if args.has("--write") and runtime:
+				lines.append("  write: not for items placed by code: add the correction node by hand (see the note)")
+			elif args.has("--write"):
 				lines.append("  write: %s" % write_transform(path, item_path, value))
 				if res.has("ik"):
 					lines.append("  write: %s" % write_nodes(path, ["SupportIKTarget", "SupportIKPole", "SupportIK"], str((res["ik"] as Dictionary)["tscn"])))
@@ -122,7 +140,7 @@ func run_tool() -> Dictionary:
 				per_clip[(row as Dictionary)["clip"]] = {"alone": _plain((row as Dictionary)["alone"] as Dictionary), "transform": GVGripFit.transform_text((row as Dictionary)["hand_space"] as Transform3D)}
 			if res.has("ik"):
 				data[item_path + ":ik"] = {"tscn": (res["ik"] as Dictionary)["tscn"], "worst_with_ik": _last_worst.duplicate()}
-			data[item_path] = {"scene": path, "before": _plain(b), "after": _plain(a), "transform": value, "attached": res["attached"], "per_clip": per_clip,
+			data[item_path] = {"scene": path, "before": _plain(b), "after": _plain(a), "transform": value, "attached": res.get("attached", false), "runtime": runtime, "per_clip": per_clip,
 				"held_findings_before": before.size(), "held_findings_after": after.size()}
 			root.queue_free()
 	return {"count": count, "findings": findings, "lines": lines, "data": data,
@@ -138,7 +156,8 @@ func _held_findings(cspec: Dictionary, hspec: Dictionary, clips: Array, root: No
 	var spec: Dictionary = cspec.duplicate(true)
 	spec["held"] = [hspec]
 	spec["clips"] = clips
-	spec.erase("runtime")
+	if not cspec.has("runtime") or not clips.is_empty():
+		spec.erase("runtime")
 	if ik.is_empty():
 		spec.erase("limb_clip")
 	var checker := GVAnimCheck.new(spec, self)
@@ -269,3 +288,20 @@ static func rig_verdict(item: String, each: Array, hspec: Dictionary, has_fore: 
 	return GVFinding.new("rig_clips", GVFinding.WARN, "animation",
 		"%s: no clip can hold it even on its own (of %d clips, %s; the clips hold it up to %.0f° apart). These clips don't suit this body with this item: retarget or author clips for it, or change the item's size or markers. Tuning the placement won't fix it." % [
 			item, each.size(), ", ".join(why), spread])
+
+
+## Moves the item's children under a new "GripCorrection" node with transform `c` (the runtime fit's
+## answer) and returns the held spec with its marker paths pointing through it.
+static func wrap_correction(item: Node3D, hspec: Dictionary, c: Transform3D) -> Dictionary:
+	var wrap := Node3D.new()
+	wrap.name = "GripCorrection"
+	for child: Node in item.get_children():
+		child.reparent(wrap, false)
+	item.add_child(wrap)
+	wrap.transform = c
+	var out: Dictionary = hspec.duplicate(true)
+	out["grip"] = "GripCorrection/" + str(hspec.get("grip", ""))
+	out["frame"] = "GripCorrection"
+	if out.has("support"):
+		(out["support"] as Dictionary)["point"] = "GripCorrection/" + str((hspec["support"] as Dictionary).get("point", ""))
+	return out
