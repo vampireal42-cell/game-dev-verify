@@ -5,6 +5,8 @@ usage: gv-unity [--project DIR] COMMAND [args]
                          deleted references, missing shaders, errors logged while loading (--skip Assets/A,..)
   level CONFIG           a NavMesh baked in memory: goals the player can't reach, doors a body doesn't fit
                          through, markers inside walls, budgets
+  anim [CONFIG]          Animator Controllers, clips and the code driving them: unreachable states, missing and
+                         unknown parameters, curves pointing at renamed bones, events with no receiver, loops that snap
   physics CONFIG         step each scene's physics: bodies falling out, exploding apart, never resting; thin walls
                          a fast ball goes through
   ui CONFIG              uGUI screens at several sizes: off-screen, cut text, overlaps, font size, contrast,
@@ -34,7 +36,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gv  # noqa: E402  (bin/gv.py: history, post-run, dashboard, stopping a process tree; it adds core/ to the path)
 
-COMMANDS = {"load", "physics", "ui", "input", "level"}  # run inside Unity by GameDevVerify.Gv.Run
+COMMANDS = {"load", "physics", "ui", "input", "level", "anim"}  # run inside Unity by GameDevVerify.Gv.Run
 SHOW = re.compile(r"error CS\d+|Aborting batchmode|another Unity instance is running|No valid Unity Editor license|executeMethod class")
 
 
@@ -256,7 +258,7 @@ def cmd_install(target):
     return 0
 
 
-DEMO = ["load", "level verify/level.json", "physics verify/physics.json", "ui verify/ui.json", "input", "test"]
+DEMO = ["load", "level verify/level.json", "physics verify/physics.json", "ui verify/ui.json", "input", "anim", "test"]
 
 
 def cmd_demo():

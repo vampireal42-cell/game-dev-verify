@@ -24,6 +24,8 @@ EXPECTED = {
     "input": [("input_unbound", "Dash"), ("input_no_gamepad", "Interact"), ("input_shared", "space"), ("input_missing", "Crouch"),
               ("input_missing", "Player/Sprint"), ("input_system_disabled", ""), ("input_no_remap", "")],
     "level verify/level.json": [("reach", "Goal_Vault"), ("door_clearance", "medium"), ("stuck", "Goal_Buried"), ("budget", "shadow lights")],
+    "anim": [("anim_unreachable_state", "Wave"), ("anim_param_missing", "'Jump'"), ("anim_loop_snap", "Walk"), ("anim_no_receiver", "Land()"),
+             ("anim_broken_binding", "ArmR"), ("anim_param_unknown", "Play(\"Run\")"), ("anim_param_unknown", "SetTrigger(\"Attack\")")],
     "test": [("test_failed", "NoisyStartsWithAPositiveSpeed")],
 }
 # Clean things that must stay clean.
@@ -32,6 +34,7 @@ NOT_EXPECTED = {
     "physics verify/physics.json": ["RestingCrate", "StoneWall"],
     "ui verify/ui.json": ["Title", "Box/Play"],
     "level verify/level.json": ["Goal_Field: can't", "small ("],
+    "anim": ["Idle loops", "Footstep", "\"Speed\""],
 }
 
 

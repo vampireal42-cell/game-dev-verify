@@ -50,7 +50,8 @@ in the shared format. [unity/Example](../unity/Example) is a Unity 6 project wit
 | `ui` | uGUI screens at each size under their CanvasScaler: the Godot ui check's findings, with uGUI navigation (in its own assembly, compiled only with com.unity.ugui) |
 | `input` | `.inputactions` assets and the Input Manager's axes against the C# code, and the Active Input Handling setting |
 | `level` | A NavMesh baked in memory from the colliders: reach from start markers to goals, door clearance per body, markers inside geometry, budgets (the Godot level config's keys) |
-| next | `anim` (Animator structure, broken curve bindings; then held items), `save`, `shots`, `assets`, `audio`, play-mode checks, setup |
+| `anim` | Animator Controllers (unreachable states, conditions on missing parameters), clips against models (curves on renamed bones, events with no receiver, loops that snap), and the code's `SetTrigger`/`Play` names |
+| next | `anim` held items and feet, `save`, `shots`, `assets`, `audio`, play-mode checks, setup |
 
 The editor can't have the project open while a check runs (batch mode would refuse it); the command says so.
 
