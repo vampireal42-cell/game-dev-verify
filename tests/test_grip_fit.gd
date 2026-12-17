@@ -234,6 +234,9 @@ func test_support_ik_puts_the_hand_on_the_foregrip() -> void:
 	assert_eq(ik["bones"], ["LeftArm", "LeftForeArm", "LeftHand"])
 	assert_true(str(ik["tscn"]).contains('[node name="SupportIK" type="TwoBoneIK3D" parent="Skeleton3D"]'))
 	assert_true(root.get_node_or_null("Skeleton3D/SupportIK") is TwoBoneIK3D)
+	assert_true(str(ik["tscn"]).contains('[node name="SupportIKTarget" type="Marker3D"') and not str(ik["tscn"]).contains("@TARGET@"))
+	assert_true(float(ik["palm_miss_after"]) <= float(ik["palm_miss_before"]) + 0.001,
+		"aiming the IK doesn't make the palm miss more: %.3f -> %.3f" % [ik["palm_miss_before"], ik["palm_miss_after"]])
 	# Measured for real, with the IK running: the hand is on the foregrip and the elbow stays out of the body.
 	var spec: Dictionary = (sh[0] as Dictionary).merged({"clips": ["hold_short"]}, true)
 	var checker := GVAnimCheck.new(spec, stage)

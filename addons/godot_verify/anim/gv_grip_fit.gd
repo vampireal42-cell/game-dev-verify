@@ -113,7 +113,69 @@ func fit(root: Node3D) -> Dictionary:
 	if not _ik.is_empty():
 		result["ik"] = add_ik(root)
 		(result["ik"] as Dictionary).merge(reachable_span(best))
+		(result["ik"] as Dictionary).merge(await aim_ik(root, result["ik"] as Dictionary))
 	return result
+
+
+## The IK can extend the hand only along one of its bone's axes, and the palm sits off that axis, so
+## the palm misses its point by a few cm. Like a hand finding the grip, move the IK's target by the
+## miss it leaves (measured in the item's space over the hold frames, where the arm can reach), twice.
+func aim_ik(root: Node3D, ik: Dictionary) -> Dictionary:
+	var target := _item.get_node_or_null("SupportIKTarget") as Marker3D
+	if target == null:
+		return {}
+	var support: Dictionary = spec.get("support", {}) as Dictionary
+	var bone: int = _skeleton.find_bone(str(support.get("hand", "")))
+	var palm_cfg: Dictionary = support.get("palm", {}) as Dictionary
+	var first: float = -1.0
+	var last: float = 0.0
+	var first_mean: float = -1.0
+	var best_mean: float = INF
+	var best_pos: Vector3 = target.position
+	var mode: int = _player.callback_mode_process
+	_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	for round: int in 3:
+		var miss := Vector3.ZERO
+		var worst: float = 0.0
+		var total: float = 0.0
+		var n: int = 0
+		for name: StringName in _player.get_animation_list():
+			var clip: String = str(name)
+			if not GVAnimCheck._any_match(clip, fit_clips()) or not GVAnimCheck._any_match(clip, spec.get("support_clips", ["*"]) as Array):
+				continue
+			var anim: Animation = _player.get_animation(name)
+			_player.play(name)
+			for k: int in 4:
+				_player.seek(anim.length * (k + 0.5) / 4.0, true)
+				var poses: Array[Transform3D] = await GVAnimCheck.capture_poses(_skeleton, host.get_tree())
+				if poses[_ik[0]].origin.distance_to(target.global_position) > _reach * 0.97:
+					continue  # out of reach: aiming better won't help, the span report covers it
+				var palm: Vector3 = GVAnimCheck.palm_point(_skeleton, poses, bone, palm_cfg)
+				var off: Vector3 = _item.global_transform.affine_inverse() * palm - _fore
+				miss += off
+				worst = maxf(worst, off.length())
+				total += off.length()
+				n += 1
+		if n == 0:
+			break
+		if first < 0.0:
+			first = worst
+			first_mean = total / n
+		# Keep the target only while it helps on average: the hand's twist comes from the clip, so the
+		# miss can point a different way in every frame, and one shift can't take all of it away.
+		if total / n < best_mean:
+			best_mean = total / n
+			best_pos = target.position
+			last = worst
+		if round == 2:
+			break
+		target.position -= miss / n
+	target.position = best_pos
+	_player.stop()
+	_player.callback_mode_process = mode as AnimationMixer.AnimationCallbackModeProcess
+	ik["tscn"] = str(ik["tscn"]).replace("@TARGET@", "%s, %s, %s" % [snappedf(target.position.x, 0.0001), snappedf(target.position.y, 0.0001), snappedf(target.position.z, 0.0001)])
+	return {"palm_miss_before": maxf(first, 0.0), "palm_miss_after": last, "palm_mean_before": maxf(first_mean, 0.0),
+		"palm_mean_after": best_mean if best_mean != INF else 0.0, "target": target.position}
 
 
 ## How far from the grip, along the grip-to-foregrip line, the support arm can reach in every hold
@@ -182,8 +244,6 @@ func _setup_ik(support: Dictionary) -> void:
 ## Adds a TwoBoneIK3D for the support arm with the foregrip as its target and a pole below and outside
 ## the shoulder (elbow down and out), to the live scene. Returns the nodes and the .tscn text for them.
 func add_ik(root: Node3D) -> Dictionary:
-	var support: Dictionary = spec.get("support", {}) as Dictionary
-	var fore_node := _item.get_node_or_null(str(support.get("point", ""))) as Node3D
 	var shoulder: Vector3 = root.to_local((_skeleton.global_transform * _skeleton.get_bone_global_rest(_ik[0])).origin)
 	var side: float = signf(shoulder.x) if absf(shoulder.x) > 0.001 else 1.0
 	var arm: float = _reach - _palm_len
@@ -191,6 +251,11 @@ func add_ik(root: Node3D) -> Dictionary:
 	pole.name = "SupportIKPole"
 	root.add_child(pole)
 	pole.position = shoulder + Vector3(side * 0.6 * arm, -1.0 * arm, 0.0)
+	# The IK aims at its own marker on the item (aim_ik moves it to where the palm lands on the point).
+	var target := Marker3D.new()
+	target.name = "SupportIKTarget"
+	_item.add_child(target)
+	target.position = _fore
 	var ik := TwoBoneIK3D.new()
 	ik.name = "SupportIK"
 	_skeleton.add_child(ik)
@@ -198,21 +263,24 @@ func add_ik(root: Node3D) -> Dictionary:
 	ik.set_root_bone(0, _ik[0])
 	ik.set_middle_bone(0, _ik[1])
 	ik.set_end_bone(0, _ik[2])
-	ik.set_target_node(0, ik.get_path_to(fore_node))
+	ik.set_target_node(0, ik.get_path_to(target))
 	ik.set_pole_node(0, ik.get_path_to(pole))
 	if _palm_len > 0.001:
 		ik.set_extend_end_bone(0, true)
 		ik.set_end_bone_direction(0, _palm_dir)
 		ik.set_end_bone_length(0, _palm_len)
 	var sk_path: String = str(root.get_path_to(_skeleton))
-	var target: String = str(ik.get_path_to(fore_node))
+	var target_path: String = str(ik.get_path_to(target))
 	var text: PackedStringArray = [
+		'[node name="SupportIKTarget" type="Marker3D" parent="%s"]' % str(root.get_path_to(_item)),
+		"transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, @TARGET@)",
+		"",
 		'[node name="SupportIKPole" type="Marker3D" parent="."]',
 		"transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, %s, %s, %s)" % [snappedf(pole.position.x, 0.0001), snappedf(pole.position.y, 0.0001), snappedf(pole.position.z, 0.0001)],
 		"",
 		'[node name="SupportIK" type="TwoBoneIK3D" parent="%s"]' % sk_path,
 		"setting_count = 1",
-		'settings/0/target_node = NodePath("%s")' % target,
+		'settings/0/target_node = NodePath("%s")' % target_path,
 		'settings/0/pole_node = NodePath("%s")' % str(ik.get_path_to(pole)),
 		'settings/0/root_bone_name = "%s"' % _skeleton.get_bone_name(_ik[0]),
 		'settings/0/middle_bone_name = "%s"' % _skeleton.get_bone_name(_ik[1]),

@@ -65,6 +65,11 @@ func run_tool() -> Dictionary:
 				lines.append("  support IK       %s (pole %s, palm %.3f m); out of reach %.3f -> %.3f m; with the IK on: %s %.3f m from the palm" % [
 					" -> ".join(ik["bones"] as Array), (ik["pole"] as Vector3).snapped(Vector3.ONE * 0.01), ik["palm_length"], b["reach"], a["reach"],
 					(hspec["support"] as Dictionary).get("point", "support"), float(_last_worst.get("held_support", 0.0))])
+				if ik.has("palm_miss_after"):
+					lines.append("  IK aim           palm off its point: %.3f m on average, %.3f at worst -> %.3f, %.3f (target moved %.3f m)%s" % [
+						ik["palm_mean_before"], ik["palm_miss_before"], ik["palm_mean_after"], ik["palm_miss_after"],
+						((ik["target"] as Vector3) - fitter._fore).length(),
+						"; the rest is the hand's twist in the clips, which the IK leaves alone" if float(ik["palm_miss_after"]) > 0.03 else ""])
 				var reach_line: String = reach_text(ik, str((hspec["support"] as Dictionary).get("point", "support point")))
 				if not reach_line.is_empty():
 					lines.append("  reach            " + reach_line)
@@ -109,7 +114,7 @@ func run_tool() -> Dictionary:
 			if args.has("--write"):
 				lines.append("  write: %s" % write_transform(path, item_path, value))
 				if res.has("ik"):
-					lines.append("  write: %s" % write_nodes(path, ["SupportIKPole", "SupportIK"], str((res["ik"] as Dictionary)["tscn"])))
+					lines.append("  write: %s" % write_nodes(path, ["SupportIKTarget", "SupportIKPole", "SupportIK"], str((res["ik"] as Dictionary)["tscn"])))
 			var per_clip: Dictionary = {}
 			for row: Variant in res["per_clip"] as Array:
 				per_clip[(row as Dictionary)["clip"]] = {"alone": _plain((row as Dictionary)["alone"] as Dictionary), "transform": GVGripFit.transform_text((row as Dictionary)["hand_space"] as Transform3D)}
