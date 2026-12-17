@@ -249,11 +249,24 @@ Godot 4.7 or newer (tested on 4.7.2 and 4.8), statically typed GDScript, and Pyt
 library only) for the command and the helpers. A run whose own tool script can't load stops at once (exit 2). `GODOT` sets the console executable, `GV_TIMEOUT` the time limit per run (default 600 s).
 Reports go to `reports/gv/`; keep `reports/` out of version control.
 
-## Engines
+## Unity (early)
 
-Godot first. The skills, report format, exit codes, dashboard, brief grader, skill tests and evals are
-engine-neutral; the checks are engine-specific. [docs/engines.md](docs/engines.md) says what a Unity or
-Unreal adapter needs to provide, and [docs/report-format.md](docs/report-format.md) the format they share.
+Unity 6 has its own command and skills, on the same reports, dashboard, known findings and rules:
+
+```bash
+game-dev-verify/bin/gv-unity.sh install /path/to/unity/project   # package, tools/gv-unity.sh, gvu-* skills
+cd /path/to/unity/project                                         # close the Unity editor on it first
+tools/gv-unity.sh load        # compile errors, missing scripts, deleted references, pink materials, load errors
+tools/gv-unity.sh test        # the project's Unity Test Framework tests (--playmode for PlayMode)
+```
+
+| Skill | When |
+|---|---|
+| `gvu-verify` | After any change to a Unity project: load everything, run the tests. |
+
+Each run starts Unity in batch mode (about 10 to 30 s). [unity/Example](unity/Example) is a small Unity
+project with a bug of each kind planted. More checks follow one at a time; Unreal after Unity
+([docs/engines.md](docs/engines.md)).
 
 ## This repo's own tests
 

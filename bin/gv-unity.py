@@ -1,0 +1,292 @@
+"""gv-unity: Game-Dev-Verify for Unity. Python 3.8+, standard library only.
+
+usage: gv-unity [--project DIR] COMMAND [args]
+  load [CONFIG]          open every scene and prefab and load every asset: compile errors, missing scripts,
+                         deleted references, missing shaders, errors logged while loading (--skip Assets/A,..)
+  test [--playmode]      the project's Unity Test Framework tests (EditMode; --playmode for PlayMode)
+  install PROJECT        the package into Packages/, gv-unity into tools/, the gvu-* skills into .claude/skills
+  dashboard              reports/gv/index.html from every report, Godot and Unity alike
+Every check exits 0 (passed), 1 (failed) or 2 (not run: never a pass) and writes reports/gv/NAME.md and .json.
+Also: --accept-known, --new (known findings), as gv.
+UNITY sets the editor executable (default: the version in ProjectSettings/ProjectVersion.txt, from Unity Hub);
+GV_TIMEOUT the time limit per run in seconds (default 900). Close the Unity editor on the project first:
+batch mode can't open a project the editor has open.
+"""
+import glob
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+import xml.etree.ElementTree as ET
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import gv  # noqa: E402  (bin/gv.py: history, post-run, dashboard, stopping a process tree; it adds core/ to the path)
+
+COMMANDS = {"load"}  # run inside Unity by GameDevVerify.Gv.Run
+SHOW = re.compile(r"error CS\d+|Aborting batchmode|another Unity instance is running|No valid Unity Editor license|executeMethod class")
+
+
+def find_project(argv):
+    if "--project" in argv:
+        i = argv.index("--project")
+        return os.path.abspath(argv[i + 1]), argv[:i] + argv[i + 2:]
+    d = os.getcwd()
+    while True:
+        if os.path.isfile(os.path.join(d, "ProjectSettings", "ProjectVersion.txt")):
+            return d, argv
+        parent = os.path.dirname(d)
+        if parent == d:
+            return os.getcwd(), argv
+        d = parent
+
+
+def editor_version(project):
+    try:
+        text = open(os.path.join(project, "ProjectSettings", "ProjectVersion.txt"), encoding="utf-8").read()
+    except OSError:
+        return ""
+    m = re.search(r"m_EditorVersion:\s*(\S+)", text)
+    return m.group(1) if m else ""
+
+
+def hub_editors():
+    """{version: executable} of the editors Unity Hub installed."""
+    roots = {"nt": [os.path.join(os.environ.get("ProgramFiles", "C:/Program Files"), "Unity", "Hub", "Editor", "*", "Editor", "Unity.exe")],
+             "posix": ["/Applications/Unity/Hub/Editor/*/Unity.app/Contents/MacOS/Unity", os.path.expanduser("~/Unity/Hub/Editor/*/Editor/Unity")]}
+    found = {}
+    for pattern in roots.get(os.name, []):
+        for exe in glob.glob(pattern):
+            parts = exe.replace("\\", "/").split("/")
+            version = parts[parts.index("Editor") + 1] if "Editor" in parts else exe
+            found[version] = exe
+    return found
+
+
+def find_unity(project):
+    if os.environ.get("UNITY"):
+        return os.environ["UNITY"], ""
+    editors = hub_editors()
+    want = editor_version(project)
+    if want in editors:
+        return editors[want], ""
+    if editors:
+        newest = sorted(editors, key=lambda v: [int(x) if x.isdigit() else 0 for x in re.split(r"[.a-z]", v)])[-1]
+        return editors[newest], "the project wants Unity %s; using %s (set UNITY to choose)" % (want or "?", newest)
+    return "", "no Unity editor found: install one with Unity Hub, or set UNITY to Unity.exe"
+
+
+def run_unity(unity, project, extra, timeout, log):
+    """Runs Unity in batch mode, printing the check's own lines (and compile errors) as they come.
+    Returns (exit code, the log's text)."""
+    if os.path.exists(log):
+        os.remove(log)
+    cmd = [unity, "-batchmode", "-nographics", "-projectPath", project, "-logFile", log] + extra
+    kw = {"creationflags": 0x00000200} if os.name == "nt" else {"start_new_session": True}
+    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kw)
+    state = {"pos": 0, "text": "", "shown": set()}
+
+    def drain():
+        try:
+            with open(log, encoding="utf-8", errors="replace") as fh:
+                fh.seek(state["pos"])
+                chunk = fh.read()
+                state["pos"] = fh.tell()
+        except OSError:
+            return
+        state["text"] += chunk
+        for line in chunk.splitlines():
+            if line.startswith("GV| "):
+                print(line[4:], flush=True)
+            elif SHOW.search(line) and line.strip() not in state["shown"]:
+                state["shown"].add(line.strip())  # Unity logs each compile error several times
+                print("  " + line.strip(), flush=True)
+
+    started = time.time()
+    while proc.poll() is None:
+        drain()
+        if time.time() - started > timeout:
+            gv.stop_tree(proc)
+            drain()
+            print("STOPPED: Unity ran past %d s (GV_TIMEOUT)" % timeout, file=sys.stderr)
+            return 124, state["text"]
+        time.sleep(0.3)
+    drain()
+    return proc.returncode, state["text"]
+
+
+def explain(rc, text):
+    """A plain reason when Unity stopped before the check ran (exit 2), or None."""
+    if "another Unity instance is running" in text or "It looks like another Unity instance" in text:
+        return "the Unity editor has this project open: close it, then run again (batch mode can't share a project)"
+    if "No valid Unity Editor license" in text or "License is not active" in text:
+        return "Unity has no active licence: open Unity Hub, sign in and activate a (free Personal) licence"
+    if compile_errors(text):
+        return "the project's scripts don't compile (the errors are above): fix them first"
+    if "executeMethod class 'GameDevVerify.Gv' could not be found" in text:
+        return "the Game-Dev-Verify package isn't in the project: gv-unity install PROJECT"
+    return None
+
+
+def compile_errors(text):
+    seen, out = set(), []
+    for line in text.splitlines():
+        m = re.search(r"(\S+\(\d+,\d+\)): error (CS\d+): (.*)", line)
+        if m and line not in seen:
+            seen.add(line)
+            out.append((m.group(1), m.group(2), m.group(3).strip()))
+    return out
+
+
+def report(project, name, res, config=None):
+    import report as core_report  # core/report.py
+    return core_report.finish(name, res, config or {}, os.path.join(project, "reports", "gv", name + ".md"))
+
+
+def cmd_check(unity, project, command, args, timeout):
+    log = os.path.join(project, "Logs", "gv-unity-%s.log" % command)
+    os.makedirs(os.path.dirname(log), exist_ok=True)
+    rest = list(args)
+    if rest and not rest[0].startswith("-"):
+        rest = ["--config", rest[0]] + rest[1:]
+    rc, text = run_unity(unity, project, ["-executeMethod", "GameDevVerify.Gv.Run", "-gv", command] + rest, timeout, log)
+    if rc in (0, 1, 2) and os.path.exists(os.path.join(project, "reports", "gv", ".last")):  # the check wrote its report
+        return rc
+    why = explain(rc, text)
+    if command == "load" and why and "compile" in why:
+        import report as core_report
+        errors = compile_errors(text)
+        found = [core_report.finding("load_compile", "fail", "code", "%s %s: %s" % e, e[0].split("(")[0]) for e in errors]
+        return report(project, "load", {"count": max(1, len(errors)), "findings": found, "lines": ["%d compile error(s)" % len(errors)],
+                                        "looked_at": "Looked at the scripts: they don't compile, so nothing else could load."})
+    print("%s NOT RUN: %s (Unity exit %d; log: %s)" % (command.upper(), why or "Unity stopped before the check finished", rc, log))
+    return 2
+
+
+def cmd_test(unity, project, args, timeout):
+    platform = "PlayMode" if "--playmode" in args else "EditMode"
+    try:
+        manifest = open(os.path.join(project, "Packages", "manifest.json"), encoding="utf-8").read()
+    except OSError:
+        manifest = ""
+    if "com.unity.test-framework" not in manifest:
+        # Without it Unity ignores -runTests and waits until the time limit.
+        print("TEST NOT RUN: the project doesn't have the Unity Test Framework package (com.unity.test-framework):"
+              " add it in the Package Manager, then write tests")
+        return 2
+    folder = os.path.join(project, "reports", "gv")
+    os.makedirs(folder, exist_ok=True)
+    xml = os.path.join(folder, "unity_tests.xml")
+    if os.path.exists(xml):
+        os.remove(xml)
+    log = os.path.join(project, "Logs", "gv-unity-test.log")
+    os.makedirs(os.path.dirname(log), exist_ok=True)
+    rc, text = run_unity(unity, project, ["-runTests", "-testPlatform", platform, "-testResults", xml], timeout, log)
+    if not os.path.exists(xml):
+        print("TEST NOT RUN: %s (Unity exit %d; log: %s)" % (explain(rc, text) or "no test results were written", rc, log))
+        return 2
+    return report(project, "test", read_nunit(xml, platform))
+
+
+def read_nunit(path, platform):
+    """Unity's NUnit 3 results as a report: one finding per failed test."""
+    root = ET.parse(path).getroot()
+    found, lines, total = [], [], 0
+    for case in root.iter("test-case"):
+        total += 1
+        result = case.get("result", "")
+        if result == "Failed":
+            msg = (case.findtext("failure/message") or "").strip().splitlines()
+            found.append({"check": "test_failed", "level": "fail", "fixer": "code", "node": case.get("fullname", ""),
+                          "text": "%s: %s" % (case.get("fullname", ""), msg[0] if msg else "failed")})
+        elif result in ("Skipped", "Inconclusive"):
+            found.append({"check": "test_skipped", "level": "note", "fixer": "code", "node": case.get("fullname", ""),
+                          "text": "%s: %s" % (case.get("fullname", ""), result.lower())})
+    passed = int(root.get("passed", 0) or 0)
+    failed = int(root.get("failed", 0) or 0)
+    lines.append("%s: %d test(s), %d passed, %d failed" % (platform, total, passed, failed))
+    return {"count": total, "findings": found, "lines": lines, "looked_at": "Looked at %d %s test(s)." % (total, platform)}
+
+
+def cmd_install(target):
+    import shutil
+    if not target or not os.path.isfile(os.path.join(target, "ProjectSettings", "ProjectVersion.txt")):
+        print("usage: gv-unity install PROJECT_DIR   (a Unity project: it has ProjectSettings/ProjectVersion.txt)", file=sys.stderr)
+        return 2
+    target = os.path.abspath(target)
+    repo = os.path.dirname(HERE) if os.path.isdir(os.path.join(os.path.dirname(HERE), "unity")) else None
+    if repo is None:
+        print("run install from a game-dev-verify checkout (bin/gv-unity.py)", file=sys.stderr)
+        return 2
+    package = os.path.join(target, "Packages", "com.gamedevverify.unity")
+    if os.path.isdir(package):
+        shutil.rmtree(package)
+    shutil.copytree(os.path.join(repo, "unity", "Packages", "com.gamedevverify.unity"), package)
+    print("copied Packages/com.gamedevverify.unity (an embedded package: Unity picks it up by itself)")
+    tools = os.path.join(target, "tools")
+    os.makedirs(tools, exist_ok=True)
+    for name in ("gv-unity.py", "gv-unity.sh", "gv-unity.cmd", "gv.py"):
+        shutil.copy(os.path.join(HERE, name), os.path.join(tools, name))
+    core = os.path.join(tools, "core")
+    if os.path.isdir(core):
+        shutil.rmtree(core)
+    shutil.copytree(os.path.join(repo, "core"), core, ignore=shutil.ignore_patterns("__pycache__"))
+    print("copied tools/gv-unity.py (with .sh, .cmd) and tools/core")
+    skills = os.path.join(repo, "skills")
+    for skill in sorted(os.listdir(skills)):
+        if skill.startswith("gvu-"):
+            dst = os.path.join(target, ".claude", "skills", skill)
+            if os.path.isdir(dst):
+                shutil.rmtree(dst)
+            shutil.copytree(os.path.join(skills, skill), dst)
+            print("copied .claude/skills/%s" % skill)
+    print("next: close the Unity editor on the project, then tools/gv-unity.sh load (PowerShell: tools\\gv-unity.cmd load)")
+    print("keep reports/ out of version control (add it to .gitignore)")
+    return 0
+
+
+def main(argv):
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
+    project, argv = find_project(argv)
+    command = argv[0] if argv else ""
+    args = argv[1:]
+    if command in ("", "help", "-h", "--help"):
+        print(__doc__.split("\n", 2)[2].strip())
+        return 2
+    if command == "install":
+        return cmd_install(args[0] if args else "")
+    if command == "dashboard":
+        return gv.cmd_dashboard(project)
+    if command not in COMMANDS and command != "test":
+        print("unknown command '%s' (gv-unity help)" % command, file=sys.stderr)
+        return 2
+    marker = os.path.join(project, "reports", "gv", ".last")
+    if os.path.exists(marker):
+        os.remove(marker)
+    unity, note = find_unity(project)
+    if not unity:
+        print(note, file=sys.stderr)
+        return 2
+    if note:
+        print("  " + note)
+    timeout = int(os.environ.get("GV_TIMEOUT", "900"))
+    try:
+        rc = cmd_test(unity, project, args, timeout) if command == "test" else cmd_check(unity, project, command, args, timeout)
+    except KeyboardInterrupt:
+        rc = 130
+    known = [a for a in args if a in ("--accept-known", "--new")]
+    if os.path.exists(marker):  # known findings and the trend line (core/postrun.py)
+        import postrun as post
+        rc = post.main([project, str(rc)] + known)
+    gv.record_history(project, command, args, rc)
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,9 @@
+# Unity makes these; they aren't part of the project.
+Library/
+Temp/
+Logs/
+UserSettings/
+obj/
+reports/
+*.csproj
+*.sln

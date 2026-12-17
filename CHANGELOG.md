@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Unity, first part: `gv-unity` (`bin/gv-unity.py`, `.sh`, `.cmd`) with `load` (compile errors, missing
+  scripts, deleted references, missing shaders, load errors) and `test` (Unity Test Framework), an
+  editor package that writes the shared report format, `gv-unity install`, the `gvu-verify` skill, and
+  `unity/Example`, a Unity 6 project with a bug of each kind planted. Tested on Unity 6000.7.0f1.
+
 ## 0.6.0 (2026-12-17)
 
 - `gv` is Python now (`bin/gv.py`); `gv.sh` (bash, zsh) and `gv.cmd` (PowerShell, cmd) run it, so Windows

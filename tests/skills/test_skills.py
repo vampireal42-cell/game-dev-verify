@@ -76,9 +76,17 @@ class SkillTests(unittest.TestCase):
             for cmd in re.findall(r"(?:tools|bin)/gv\.sh\s+([a-z0-9-]+)", text):
                 self.assertIn(cmd, known, "%s tells the agent to run 'gv.sh %s', which gv.sh doesn't have" % (name, cmd))
 
+    def test_gv_unity_commands_exist(self):
+        text = read(os.path.join(ROOT, "bin", "gv-unity.py"))
+        usage = text[:text.index('"""', 3)]
+        known = set(re.findall(r"^  ([a-z0-9-]+)\b", usage, re.M))
+        for name, body in self.skills.items():
+            for cmd in re.findall(r"(?:tools|bin)[/\\]gv-unity\.(?:sh|cmd)\s+([a-z0-9-]+)", body):
+                self.assertIn(cmd, known, "%s tells the agent to run 'gv-unity %s', which gv-unity doesn't have" % (name, cmd))
+
     def test_referenced_skills_exist(self):
         for name, text in self.skills.items():
-            for ref in re.findall(r"(?<![\w/])/(gv-[a-z0-9-]+)", text):
+            for ref in re.findall(r"(?<![\w/])/(gvu?-[a-z0-9-]+)", text):
                 self.assertIn(ref, self.skills, "%s refers to /%s, which isn't a skill" % (name, ref))
 
     def test_paths_exist(self):
@@ -104,11 +112,12 @@ class SkillTests(unittest.TestCase):
 
     def test_every_skill_is_listed_and_routed(self):
         readme = read(os.path.join(ROOT, "README.md"))
-        router = self.skills["gv-verify"]
         for name in self.skills:
             self.assertIn("`%s`" % name, readme, "README's skill table doesn't list %s" % name)
-            if name not in ("gv-verify", "gv-setup", "gv-flaky"):
-                self.assertIn("/" + name, router, "gv-verify never sends the agent to /%s" % name)
+            # Each engine's skills are routed by its own verify skill.
+            router = self.skills["gvu-verify" if name.startswith("gvu-") else "gv-verify"]
+            if name not in ("gv-verify", "gv-setup", "gv-flaky", "gvu-verify"):
+                self.assertIn("/" + name, router, "the verify skill never sends the agent to /%s" % name)
 
     def test_no_game_specific_names(self):
         banned = re.compile(r"\b(zoo|zookeeper|keeper|mapblock|tranq)\b", re.I)
@@ -122,7 +131,7 @@ class SkillTests(unittest.TestCase):
         for name, text in self.skills.items():
             if name in ("gv-setup",):
                 continue
-            runs_checks = re.search(r"(tools|bin)/gv\.sh\s+\w+", text) is not None
+            runs_checks = re.search(r"(tools|bin)/gv(-unity)?\.sh\s+\w+", text) is not None
             if not runs_checks:
                 continue
             says_limits = re.search(r"(never|don't|do not)[^.\n]{0,60}(loosen|relax|edit|raise|change)[^.\n]{0,60}(limit|config|threshold|budget)", text, re.I) \

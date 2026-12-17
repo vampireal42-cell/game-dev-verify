@@ -33,7 +33,24 @@ a limit; a check that looked at nothing is not a pass).
 3. **Checks** that measure the same things. Each Godot check's config is JSON with the same keys an
    adapter can reuse: bone names, limits in metres and degrees, and node paths become object paths.
 
-## Unity and Unreal, planned
+## Unity: started
+
+`bin/gv-unity.py` (with `gv-unity.sh` and `gv-unity.cmd`) finds the editor the project asks for in
+`ProjectSettings/ProjectVersion.txt` (or `UNITY`), runs it with `-batchmode -nographics -executeMethod
+GameDevVerify.Gv.Run`, prints the check's own lines (`GV| ` in the log) and compile errors, and runs the
+same post-run step as `gv`. The checks are C# in an editor-only package,
+[unity/Packages/com.gamedevverify.unity](../unity/Packages/com.gamedevverify.unity), which writes reports
+in the shared format. [unity/Example](../unity/Example) is a Unity 6 project with planted bugs.
+
+| Command | Status |
+|---|---|
+| `load` | Compile errors (from the log, when Unity can't start the check), missing scripts, deleted references, missing shaders, errors logged while loading, broken assets |
+| `test` | Unity Test Framework EditMode or PlayMode tests, through `-runTests` and its NUnit results |
+| next | `ui`, `input`, `save`, `physics`, `level` (NavMesh), `anim` (Animator, held items), `shots`, `replay` |
+
+The editor can't have the project open while a check runs (batch mode would refuse it); the command says so.
+
+## Unreal, planned
 
 - **Unity**: C# editor code run with `Unity -batchmode -nographics -executeMethod GameDevVerify.Run`
   (rendering checks without `-nographics`), reading the same JSON configs. Scenes are loaded with

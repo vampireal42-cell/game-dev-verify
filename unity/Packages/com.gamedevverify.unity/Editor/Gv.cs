@@ -1,0 +1,97 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+
+namespace GameDevVerify
+{
+    /// <summary>
+    /// The command-line entry: gv-unity (bin/gv-unity.py) starts
+    ///   Unity -batchmode -nographics -projectPath P -executeMethod GameDevVerify.Gv.Run -logFile L -gv COMMAND [args]
+    /// and Unity quits with the check's exit code: 0 passed, 1 failed, 2 not run.
+    /// Lines meant for the person start with "GV| " in the log; the wrapper prints only those.
+    /// </summary>
+    public static class Gv
+    {
+        public const string Prefix = "GV| ";
+        static readonly Dictionary<string, Func<string[], Dictionary<string, object>, Result>> Checks =
+            new Dictionary<string, Func<string[], Dictionary<string, object>, Result>>
+            {
+                ["load"] = LoadCheck.Run,
+            };
+
+        public static string Project => Path.GetDirectoryName(Application.dataPath);
+
+        public static void Print(string line) =>
+            Debug.LogFormat(LogType.Log, LogOption.NoStacktrace, null, "{0}{1}", Prefix, line);
+
+        public static void Run()
+        {
+            int code;
+            try
+            {
+                code = RunCommand(Args());
+            }
+            catch (Exception e)
+            {
+                Print("  " + e);
+                Print("NOT RUN: the check stopped with an exception");
+                code = 2;
+            }
+            EditorApplication.Exit(code);
+        }
+
+        /// <summary>Everything after -gv on Unity's command line.</summary>
+        public static string[] Args()
+        {
+            var all = Environment.GetCommandLineArgs();
+            int at = Array.IndexOf(all, "-gv");
+            return at < 0 ? new string[0] : all.Skip(at + 1).ToArray();
+        }
+
+        public static int RunCommand(string[] args)
+        {
+            if (args.Length == 0 || !Checks.ContainsKey(args[0]))
+            {
+                Print("unknown command: " + (args.Length > 0 ? args[0] : "(none)") + "; known: " + string.Join(", ", Checks.Keys));
+                return 2;
+            }
+            string name = args[0];
+            var rest = args.Skip(1).ToArray();
+            var config = new Dictionary<string, object>();
+            string configPath = Arg(rest, "--config");
+            if (configPath != null)
+            {
+                string path = Path.IsPathRooted(configPath) ? configPath : Path.Combine(Project, configPath);
+                try
+                {
+                    config = Json.Read(File.ReadAllText(path)) as Dictionary<string, object> ?? throw new FormatException("not a JSON object");
+                }
+                catch (Exception e)
+                {
+                    Print($"  can't read {configPath}: {e.Message}");
+                    Print(name.ToUpperInvariant() + " NOT RUN");
+                    return 2;
+                }
+            }
+            var result = Checks[name](rest, config);
+            string outPath = Arg(rest, "--out");
+            if (outPath != null && !Path.IsPathRooted(outPath)) outPath = Path.Combine(Project, outPath);
+            return Report.Finish(name, result, config, Project, outPath);
+        }
+
+        public static string Arg(string[] args, string name, string fallback = null)
+        {
+            int at = Array.IndexOf(args, name);
+            return at >= 0 && at + 1 < args.Length ? args[at + 1] : fallback;
+        }
+
+        public static List<string> Strings(Dictionary<string, object> config, string key) =>
+            config.TryGetValue(key, out var v) && v is List<object> list ? list.Select(x => x?.ToString() ?? "").ToList() : new List<string>();
+
+        public static double Number(Dictionary<string, object> config, string key, double fallback) =>
+            config.TryGetValue(key, out var v) && v is double d ? d : fallback;
+    }
+}
