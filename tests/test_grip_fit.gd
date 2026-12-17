@@ -348,3 +348,14 @@ func test_limb_into_belly_on_the_skin() -> void:
 	# Its skin is 0.06-0.14 m inside the belly; the search reaches 0.12 m from each vertex, so the depth
 	# found is the shallow side's (a limb deeper than that is still found, as at least that deep).
 	assert_true(depth > 0.05 and depth < 0.15, "the forearm is inside the belly: %.3f" % depth)
+
+
+func test_rig_verdict_when_no_clip_fits_alone() -> void:
+	var each: Array = [
+		{"clip": "Aim", "turn_deg": 12.0, "alone": {"grip": 0.05, "depth": 0.0, "support": 0.2}},
+		{"clip": "Idle", "turn_deg": 46.0, "alone": {"grip": 0.0, "depth": 0.03, "support": 0.15}}]
+	var GripFit: GDScript = load("res://addons/godot_verify/anim/grip_fit.gd")
+	var f: GVFinding = GripFit.call("rig_verdict", "Rifle", each, {"max_gap": 0.03}, true, 0.05) as GVFinding
+	assert_eq(f.check, "rig_clips")
+	assert_true(f.text.contains("grip leaves the palm in 1") and f.text.contains("into the body in 1") and f.text.contains("can't reach its point in 2"), f.text)
+	assert_true(f.text.contains("46° apart"), f.text)

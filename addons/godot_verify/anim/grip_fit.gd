@@ -91,6 +91,8 @@ func run_tool() -> Dictionary:
 				verdicts[r["clip"]] = "alone" if ok else "pose"
 				lines.append("    %-14s grip %.3f m, body %.3f m, %s, aim %.0f°, %.0f° turned from the shared placement -> %s" % [r["clip"], al["grip"], al["depth"],
 					("foregrip %.3f m" % float(al["support"])) if fitter._has_fore else "one hand", al["aim"], r["turn_deg"], "fits alone" if ok else "doesn't fit even alone"])
+			if each.size() >= 2 and not verdicts.values().has("alone"):
+				findings.append(rig_verdict(name, each, hspec, fitter._has_fore, sup_max))
 			var local: Transform3D = res["local"]
 			var value: String = GVGripFit.transform_text(local)
 			var deg: Vector3 = local.basis.get_euler() * (180.0 / PI)
@@ -241,3 +243,29 @@ static func reach_text(ik: Dictionary, point: String) -> String:
 			ik.get("blocker", "?"), ik.get("blocker_gap", 0.0), point]
 	return "the %s is %.2f m from the grip; in every hold frame this arm reaches the gun from %.2f to %.2f m out. Move the %s into that range, or use a longer-armed rig or clips with the shoulders turned in." % [
 		point, span, lo, hi, point]
+
+
+## When no clip can hold the item even placed for that clip alone, no placement will: the clips' poses
+## don't suit this body and this item. Says which measure fails in how many clips, and how far apart the
+## clips hold it, so the fix goes to the clips or the model rather than more tuning.
+static func rig_verdict(item: String, each: Array, hspec: Dictionary, has_fore: bool, sup_max: float) -> GVFinding:
+	var grip: int = 0
+	var body: int = 0
+	var fore: int = 0
+	var spread: float = 0.0
+	for row: Variant in each:
+		var al: Dictionary = (row as Dictionary)["alone"]
+		grip += 1 if float(al["grip"]) > float(hspec.get("max_gap", 0.04)) else 0
+		body += 1 if float(al["depth"]) > 0.01 else 0
+		fore += 1 if has_fore and float(al["support"]) > sup_max else 0
+		spread = maxf(spread, float((row as Dictionary)["turn_deg"]))
+	var why: PackedStringArray = []
+	if grip > 0:
+		why.append("the grip leaves the palm in %d" % grip)
+	if body > 0:
+		why.append("it goes into the body in %d" % body)
+	if fore > 0:
+		why.append("the other hand can't reach its point in %d" % fore)
+	return GVFinding.new("rig_clips", GVFinding.WARN, "animation",
+		"%s: no clip can hold it even on its own (of %d clips, %s; the clips hold it up to %.0f° apart). These clips don't suit this body with this item: retarget or author clips for it, or change the item's size or markers. Tuning the placement won't fix it." % [
+			item, each.size(), ", ".join(why), spread])
