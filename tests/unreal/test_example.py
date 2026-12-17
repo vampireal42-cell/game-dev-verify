@@ -64,6 +64,16 @@ class UnrealExample(unittest.TestCase):
         rc, found = self.run_check("anim", "verify/anim.json")
         self.assertEqual([f["text"] for f in found if f["level"] != "note" and ("heroIdle" in f["text"] or "heroWalk" in f["text"])], [], "Idle and Walk loop cleanly")
 
+    def test_ui(self):
+        self.expect(["ui", "verify/ui.json"], [("text_cut", "Options and accessibility"), ("font_size", "Press A"), ("contrast", "v0.1"),
+                                               ("offscreen", "Btn_Credits"), ("focus_unreachable", "Btn_Secret"), ("focus_start", "")],
+                    clean=["Btn_Play", "Btn_Quit", "Title"])
+
+    def test_save(self):
+        self.expect(["save", "verify/save.json"], [("save_lost_value", "Game:Health"), ("save_lost_value", "Chest_1:Opened")])
+        rc, found = self.run_check("save", "verify/save.json")
+        self.assertFalse(any("Gold" in f["text"] or "Chest_2" in f["text"] for f in found), "Gold and Chest_2 round-trip")
+
     def test_monkey(self):
         self.expect(["monkey", "verify/monkey.json"], [("monkey_error", "Accessed None")])
         self.assertTrue(os.path.isfile(os.path.join(EXAMPLE, "reports", "gv", "monkey", "L_Play_seed1.json")), "each run is saved as a replay")

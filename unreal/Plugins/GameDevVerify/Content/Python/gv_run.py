@@ -7,9 +7,9 @@ import traceback
 import unreal
 
 
-CHECKS = ("input", "assets", "level", "audio", "shots", "physics", "anim")
+CHECKS = ("input", "assets", "level", "audio", "shots", "physics", "anim", "ui", "save")
 # Checks that need the editor running (ticks, physics, navigation): they say GV|done themselves.
-EDITOR = ("level", "shots", "physics", "monkey", "determinism", "replay", "bot")
+EDITOR = ("level", "shots", "physics", "ui", "save", "monkey", "determinism", "replay", "bot")
 PLAY = ("monkey", "determinism", "replay", "bot")
 
 

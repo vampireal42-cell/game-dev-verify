@@ -17,6 +17,9 @@ usage: gv-unreal [--project DIR] COMMAND [args]
                          renders each camera shot offscreen (needs a GPU) and compares it with its baseline
   anim [CONFIG]          animation sequences: on another skeleton than the mesh that plays them, no skeleton,
                          loops that jump (the last frame isn't the first), one-frame sequences, unused ones
+  ui CONFIG              UMG widgets laid out at several screen sizes: off screen, text cut off, overlapping
+                         buttons, small fonts, low contrast, controls a gamepad can't reach, nothing focused
+  save CONFIG            the game's own save and load functions, round trip in two play sessions: values lost
   monkey CONFIG          plays the map pressing the project's Enhanced Input actions at random, one run per seed:
                          Blueprint runtime errors, NaN positions, falling out of the world; each run saved as a replay
   determinism CONFIG     the same seeded inputs twice: the first frame and actor where the runs differ
@@ -41,10 +44,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gv  # noqa: E402  (bin/gv.py: history, post-run, dashboard, stopping a process tree; it adds core/ to the path)
 
-COMMANDS = {"load", "test", "input", "assets", "level", "audio", "shots", "physics", "anim", "monkey", "determinism", "replay", "bot"}
+COMMANDS = {"load", "test", "input", "assets", "level", "audio", "shots", "physics", "anim", "ui", "save", "monkey", "determinism", "replay", "bot"}
 # Checks that need the editor running (navigation builds over ticks, physics): started with -ExecCmds "py ..."
 # instead of as a commandlet, and stopped when they log GV|done.
-EDITOR_CHECKS = {"level", "shots", "physics", "monkey", "determinism", "replay", "bot"}
+EDITOR_CHECKS = {"level", "shots", "physics", "ui", "save", "monkey", "determinism", "replay", "bot"}
 GRAPHICS_CHECKS = {"shots"}
 # Played one fixed 1/60 s frame at a time, as fast as the machine goes, so runs repeat exactly.
 PLAY_CHECKS = {"monkey", "determinism", "replay", "bot"}  # these render: a GPU, offscreen
@@ -418,7 +421,7 @@ def cmd_install(target):
     return 0
 
 
-DEMO = ["load", "input", "assets verify/assets.json", "level verify/level.json", "audio verify/audio.json", "physics verify/physics.json", "shots verify/shots.json", "anim verify/anim.json", "monkey verify/monkey.json", "determinism verify/determinism.json", "replay verify/replay.json", "bot verify/bot.json", "test"]
+DEMO = ["load", "input", "assets verify/assets.json", "level verify/level.json", "audio verify/audio.json", "physics verify/physics.json", "shots verify/shots.json", "anim verify/anim.json", "ui verify/ui.json", "save verify/save.json", "monkey verify/monkey.json", "determinism verify/determinism.json", "replay verify/replay.json", "bot verify/bot.json", "test"]
 
 
 def cmd_demo():

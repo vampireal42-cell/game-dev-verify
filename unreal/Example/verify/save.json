@@ -1,0 +1,8 @@
+{
+  "runs": [
+    {"name": "midgame", "scene": "/Game/Maps/L_Save",
+     "save": "Game:SaveGame", "load": "Game:LoadGame",
+     "change": {"Game:Gold": 250, "Game:Health": 40.0, "Chest_1:Opened": true},
+     "track": ["Chest_2:Opened"]}
+  ]
+}

@@ -42,6 +42,9 @@
 - Unreal play checks: `monkey`, `determinism`, `replay` and `bot`, played in the editor with Enhanced
   Input actions injected one fixed frame at a time, and the `gvx-playtest` skill. `unreal/Example` gets
   L_Play with a hero, a leaf that drifts at random and a sealed pen, made in Blueprints.
+- Unreal `ui` (UMG widgets laid out at several screen sizes from Slate's own measurements) and `save`
+  (the game's save and load functions, round trip in two play sessions), with WBP_Menu and L_Save in
+  `unreal/Example`.
 - `gv-unity demo`, and a test that runs every Unity check on the example when Unity is installed (part
   of `gv check`).
 
