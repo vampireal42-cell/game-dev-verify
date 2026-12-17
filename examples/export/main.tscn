@@ -1,0 +1,8 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://examples/export/game.gd" id="1_game"]
+[ext_resource type="Gradient" path="res://examples/export/art/sky.tres" id="2_sky"]
+
+[node name="Main" type="Node"]
+script = ExtResource("1_game")
+metadata/sky = ExtResource("2_sky")
