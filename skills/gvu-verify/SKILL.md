@@ -10,6 +10,7 @@ game-dev-verify runs Unity in batch mode (no window) through `tools/gv-unity.sh`
    - `load_missing_script`: a GameObject uses a script that was deleted or renamed. Find what the script was (git history, the class name in the scene file) and restore or replace it; don't just remove the component without telling the user.
    - `load_missing_reference`: a field points at an object or asset that was deleted. Assign the right object, or say which one is missing.
    - `load_missing_shader`: a material renders pink. `load_error`: an error logged while the asset loaded (often `OnValidate`), quoted.
+   If the project has no `verify/` configs yet, set them up first: `/gvu-setup`.
 2. By what changed (each needs its config in `verify/`; `unity/Example/verify` in game-dev-verify has working ones):
 
    | Changed | Run |

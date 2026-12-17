@@ -69,5 +69,41 @@ class GvUnity(unittest.TestCase):
         self.assertEqual(gvu.cmd_test("unity-that-must-not-start", self.dir, [], 5), 2)
 
 
+
+class UnityPresets(unittest.TestCase):
+    def test_every_preset_key_is_read_by_a_check(self):
+        """A key a preset writes ("min_font_px": ...) is one some Unity check reads, so setup never fills in a
+        number nothing looks at."""
+        import glob
+        import json
+        root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+        # Code only: the doc comments name keys too.
+        source = "".join(line for f in glob.glob(os.path.join(root, "unity", "Packages", "**", "*.cs"), recursive=True)
+                         for line in open(f, encoding="utf-8") if not line.strip().startswith("//"))
+        # shots and audio finish in the core (core/shots.py, core/audio.py).
+        source += "".join(open(f, encoding="utf-8").read() for f in glob.glob(os.path.join(root, "core", "*.py")))
+
+        def keys(v):
+            if isinstance(v, dict):
+                for k, x in v.items():
+                    yield k
+                    yield from keys(x)
+            elif isinstance(v, list):
+                for x in v:
+                    yield from keys(x)
+
+        for path in glob.glob(os.path.join(root, "unity", "presets", "*.json")):
+            preset = json.load(open(path, encoding="utf-8"))
+            self.assertIn("description", preset)
+            for check, config in preset["configs"].items():
+                self.assertTrue('["%s"] = ' % check in source or 'Register("%s"' % check in source,
+                                "%s: no Unity check called %s" % (os.path.basename(path), check))
+                for key in set(keys(config)) - {"_todo"}:
+                    # Map and type names the user picks (body sizes, categories, asset types) aren't keys a check reads.
+                    if key in ("player", "character", "prop", "ui", "music", "sfx", "spawn", "door", "goal") or ":" in key or "REPLACE" in key:
+                        continue
+                    self.assertTrue('"%s"' % key in source, "%s: %s.%s is read by no Unity check" % (os.path.basename(path), check, key))
+
+
 if __name__ == "__main__":
     unittest.main()

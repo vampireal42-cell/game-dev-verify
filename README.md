@@ -257,6 +257,8 @@ Unity 6 has its own command and skills, on the same reports, dashboard, known fi
 game-dev-verify/bin/gv-unity.sh install /path/to/unity/project   # package, tools/gv-unity.sh, gvu-* skills
 cd /path/to/unity/project                                         # close the Unity editor on it first
 tools/gv-unity.sh load        # compile errors, missing scripts, deleted references, pink materials, load errors
+tools/gv-unity.sh measure     # what setup needs: player size and speeds, markers, rigs, screens, sounds
+tools/gv-unity.sh init action-3d                # starting configs in verify/ (or topdown-3d)
 tools/gv-unity.sh level verify/level.json       # NavMesh reach to every goal, doors each body fits through
 tools/gv-unity.sh physics verify/physics.json   # falling through floors, overlapping at spawn, thin walls
 tools/gv-unity.sh ui verify/ui.json             # uGUI screens at several sizes, gamepad navigation, touch
@@ -274,6 +276,7 @@ tools/gv-unity.sh test        # the project's Unity Test Framework tests (--play
 
 | Skill | When |
 |---|---|
+| `gvu-setup` | First time in a Unity project: installs, picks a preset, measures the real sizes, asks the rest. |
 | `gvu-playtest` | Unity: random input, a bot that walks to each goal, recorded replays and determinism, in real play mode. |
 | `gvu-verify` | After any change to a Unity project: load everything, level reach and doors, physics, UI, input, animation, save and load, screenshots, assets, audio, the tests. |
 

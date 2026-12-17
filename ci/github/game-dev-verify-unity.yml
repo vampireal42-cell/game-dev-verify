@@ -1,0 +1,54 @@
+# GitHub Actions template for a Unity project with game-dev-verify installed (tools/gv-unity.sh and
+# Packages/com.gamedevverify.unity). Copy it to .github/workflows/game-dev-verify.yml.
+#
+# Unity needs a licence in CI. Add a repository secret UNITY_LICENSE holding your licence file's contents
+# (Unity_lic.ulf; the GameCI activation guide, game.ci/docs/github/activation, says how to get one).
+# Set the container's tag to your project's Unity version (hub.docker.com/r/unityci/editor lists them).
+# game-dev-verify doesn't run this template itself: it needs a licence. Check the first run's log.
+#
+# The fast checks run on every push and pull request. shots needs a GPU, so it stays on your machine.
+name: game-dev-verify
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container: unityci/editor:ubuntu-6000.0.30f1-base-3
+    env:
+      UNITY: unity-editor
+      GV_TIMEOUT: "1500"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Python
+        run: apt-get update -qq && apt-get install -y -qq python3 > /dev/null
+      - name: Unity's import cache
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-${{ hashFiles('Packages/packages-lock.json', 'ProjectSettings/ProjectVersion.txt') }}
+          restore-keys: Library-
+      - name: Licence
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        run: |
+          mkdir -p "$HOME/.local/share/unity3d/Unity"
+          printf '%s' "$UNITY_LICENSE" > "$HOME/.local/share/unity3d/Unity/Unity_lic.ulf"
+      - name: Load everything
+        run: bash tools/gv-unity.sh load
+      - name: Input and animation
+        run: bash tools/gv-unity.sh input && bash tools/gv-unity.sh anim
+      - name: Tests
+        run: bash tools/gv-unity.sh test
+      - name: Random input and replays
+        run: bash tools/gv-unity.sh monkey verify/monkey.json && bash tools/gv-unity.sh replay verify/replay.json
+      - name: Dashboard
+        if: always()
+        run: bash tools/gv-unity.sh dashboard
+      - name: Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: game-dev-verify-reports
+          path: reports/gv/

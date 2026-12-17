@@ -6,16 +6,24 @@
   scripts, deleted references, missing shaders, load errors) and `test` (Unity Test Framework), an
   editor package that writes the shared report format, `gv-unity install`, the `gvu-verify` skill, and
   `unity/Example`, a Unity 6 project with a bug of each kind planted. Tested on Unity 6000.7.0f1.
-- Unity checks: `level` (a NavMesh baked in memory: reach, door clearance per body, stuck markers,
-  budgets), `anim` (unreachable states, missing and unknown parameters and states, curves on renamed
-  bones, events with no receiver, loops that snap), `save` (the game's own save and load, round trip, value by value), `shots` (Unity renders, `core/shots.py` compares: the screenshot
-  comparison is now in the shared core for every engine), `assets` (models, textures, credits), `audio`
-  (loudness and peaks measured by the new `core/audio.py`; 3D rolloff, mixer groups, unused sounds),
-  play-mode checks `monkey`, `determinism`, `replay` and `bot` (virtual Input System devices, fixed frame time,
-  a replay recorder in the editor menu; the `gvu-playtest` skill), `physics` (falls, overlaps at spawn, bodies that never rest, tunneling through thin box
-  colliders), `ui` (uGUI at several sizes, as the Godot ui check), `input` (Input System assets and Input
-  Manager axes against the code, Active Input Handling). `gv-unity demo`, and a test that runs every
-  Unity check on the example when Unity is installed (part of `gv check`).
+- Unity checks, each with an example in `unity/Example` that has its bugs planted:
+  - `level`: a NavMesh baked in memory; reach, door clearance per body, stuck markers, budgets.
+  - `physics`: falls, overlaps at spawn, bodies that never rest, tunneling through thin box colliders.
+  - `ui`: uGUI at several sizes, as the Godot ui check.
+  - `input`: Input System assets and Input Manager axes against the code, Active Input Handling.
+  - `anim`: unreachable states, missing and unknown parameters and states, curves on renamed bones,
+    events with no receiver, loops that snap.
+  - `save`: the game's own save and load, round trip, value by value.
+  - `shots`: Unity renders, `core/shots.py` compares; the screenshot comparison is now in the shared core.
+  - `assets`: models, textures, credits. `audio`: loudness and peaks measured by the new `core/audio.py`;
+    3D rolloff, mixer groups, unused sounds.
+  - Play mode: `monkey`, `determinism`, `replay` and `bot` (virtual Input System devices, fixed frame time,
+    a replay recorder in the editor menu; the `gvu-playtest` skill).
+- Unity setup: `gv-unity measure`, presets `action-3d` and `topdown-3d` with `gv-unity init`, the
+  `gvu-setup` skill, and a GitHub Actions template (`ci/github/game-dev-verify-unity.yml`, which needs
+  the project's Unity licence as a secret and is not run here).
+- `gv-unity demo`, and a test that runs every Unity check on the example when Unity is installed (part
+  of `gv check`).
 
 ## 0.6.0 (2026-12-17)
 

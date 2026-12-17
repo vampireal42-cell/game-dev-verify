@@ -28,6 +28,9 @@ usage: gv-unity [--project DIR] COMMAND [args]
                          gamepad navigation, touch targets, and every string 40% longer (needs com.unity.ugui)
   input [CONFIG]         Input System actions and Input Manager axes against the code: missing, unbound, shared,
                          no gamepad, old input switched off, no rebinding
+  measure                find what setup needs: player bodies (size, speeds), markers, rigs, UI screens, input
+                         actions, sound folders and mixers, settings (reports/gv/measure.json)
+  init PRESET            write starting configs to verify/ for a kind of game (never overwrites one)
   test [--playmode]      the project's Unity Test Framework tests (EditMode; --playmode for PlayMode)
   install PROJECT        the package into Packages/, gv-unity into tools/, the gvu-* skills into .claude/skills
   demo                   every check on unity/Example (each hides bugs on purpose), one line each
@@ -51,7 +54,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gv  # noqa: E402  (bin/gv.py: history, post-run, dashboard, stopping a process tree; it adds core/ to the path)
 
-COMMANDS = {"load", "physics", "ui", "input", "level", "anim", "save", "shots", "assets", "audio", "monkey", "determinism", "replay", "bot"}  # run inside Unity by GameDevVerify.Gv.Run
+COMMANDS = {"load", "physics", "ui", "input", "level", "anim", "save", "shots", "assets", "audio", "monkey", "determinism", "replay", "bot", "measure"}  # run inside Unity by GameDevVerify.Gv.Run
 SHOW = re.compile(r"error CS\d+|Aborting batchmode|another Unity instance is running|No valid Unity Editor license|executeMethod class")
 
 
@@ -265,7 +268,11 @@ def cmd_install(target):
     if os.path.isdir(core):
         shutil.rmtree(core)
     shutil.copytree(os.path.join(repo, "core"), core, ignore=shutil.ignore_patterns("__pycache__"))
-    print("copied tools/gv-unity.py (with .sh, .cmd) and tools/core")
+    presets = os.path.join(tools, "unity-presets")
+    if os.path.isdir(presets):
+        shutil.rmtree(presets)
+    shutil.copytree(os.path.join(repo, "unity", "presets"), presets)
+    print("copied tools/gv-unity.py (with .sh, .cmd), tools/core and tools/unity-presets")
     skills = os.path.join(repo, "skills")
     for skill in sorted(os.listdir(skills)):
         if skill.startswith("gvu-"):
@@ -282,6 +289,38 @@ def cmd_install(target):
 DEMO = ["load", "level verify/level.json", "physics verify/physics.json", "ui verify/ui.json", "input", "anim", "save verify/save.json", "shots verify/shots.json", "assets verify/assets.json",
         "audio verify/audio.json", "monkey verify/monkey.json", "determinism verify/determinism.json",
         "replay verify/replay.json", "bot verify/bot.json", "test"]
+
+
+def presets_dir():
+    """unity/presets in a checkout; tools/unity-presets in a project it was installed into."""
+    for d in (os.path.join(os.path.dirname(HERE), "unity", "presets"), os.path.join(HERE, "unity-presets")):
+        if os.path.isdir(d):
+            return d
+    return None
+
+
+def cmd_init(project, preset):
+    import json
+    folder = presets_dir()
+    names = sorted(f[:-5] for f in os.listdir(folder) if f.endswith(".json")) if folder else []
+    if preset not in names:
+        print("usage: gv-unity init PRESET   (presets: %s)" % " ".join(names), file=sys.stderr)
+        for n in names:
+            print("  %-12s %s" % (n, json.load(open(os.path.join(folder, n + ".json"), encoding="utf-8"))["description"]), file=sys.stderr)
+        return 2
+    out_dir = os.path.join(project, "verify")
+    os.makedirs(out_dir, exist_ok=True)
+    for name, config in json.load(open(os.path.join(folder, preset + ".json"), encoding="utf-8"))["configs"].items():
+        out = os.path.join(out_dir, name + ".json")
+        if os.path.exists(out):
+            print("kept verify/%s.json (exists)" % name)
+            continue
+        with open(out, "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(config, fh, indent=2)
+            fh.write("\n")
+        print("wrote verify/%s.json" % name)
+    print("next: tools/gv-unity.sh measure, then fill in each file's _todo and REPLACE (the gvu-setup skill does this)")
+    return 0
 
 
 def cmd_demo():
@@ -324,6 +363,8 @@ def main(argv):
         return 2
     if command == "demo":
         return cmd_demo()
+    if command == "init":
+        return cmd_init(project, args[0] if args else "")
     if command == "install":
         return cmd_install(args[0] if args else "")
     if command == "dashboard":

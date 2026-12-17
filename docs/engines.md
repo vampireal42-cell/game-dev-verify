@@ -56,7 +56,8 @@ in the shared format. [unity/Example](../unity/Example) is a Unity 6 project wit
 | `assets` | Models (size per type, centimetres, lying down, pivot, triangles, materials, collision), textures (size, power of two, mipmaps, pixel art), a credits row per asset (the Godot asset audit's config) |
 | `audio` | Unity hands each clip's samples to `core/audio.py` (loudness and peaks, shared with any engine); in Unity: 3D rolloff heard everywhere or out of range, mixer groups, unused sounds |
 | `monkey`, `determinism`, `replay`, `bot` | Real play mode in batch mode (the run's state survives the script reload in a file); fixed frame time and seed; virtual Input System devices; errors, NaN, falling out, snapshots. A recorder in the editor menu writes replays; the bot steers the move stick along a NavMesh baked in memory |
-| next | setup (`measure`, presets, `init`, CI); later `anim` held items and feet |
+| setup | `measure` (player bodies, markers, rigs, screens, input, sounds, settings), presets `action-3d` and `topdown-3d` with `init`, the `gvu-setup` skill, and a GitHub Actions template (`ci/github/game-dev-verify-unity.yml`; needs the project's Unity licence as a secret, so it isn't run here) |
+| next | `anim` held items and feet |
 
 The editor can't have the project open while a check runs (batch mode would refuse it); the command says so.
 

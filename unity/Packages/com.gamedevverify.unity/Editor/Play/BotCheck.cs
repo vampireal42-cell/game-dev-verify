@@ -129,7 +129,7 @@ namespace GameDevVerify
                 if (recent.Count > 30) recent.Dequeue();
                 bool blocked = recent.Count == 30 && Vector3.Distance(Flat(recent.Peek()), Flat(pos)) < 0.3f;
                 bool climbs = target.y > pos.y + climb + 0.3f;
-                if (!jumping && (blocked || climbs) && s.Frame > jumpUntil + 20)
+                if (!string.IsNullOrEmpty(jump) && !jumping && (blocked || climbs) && s.Frame > jumpUntil + 20)
                 {
                     s.Set(jump, 1.0);
                     jumping = true;

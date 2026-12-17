@@ -1,0 +1,308 @@
+{
+  "description": "A 3D game seen from above (strategy, management, twin-stick), many units, in Unity.",
+  "configs": {
+    "level": {
+      "scene": "Assets/REPLACE/Level.unity",
+      "mask": -1,
+      "agent": {
+        "radius": 0.35,
+        "height": 1.8,
+        "climb": 0.35,
+        "slope": 45
+      },
+      "bodies": {
+        "player": [
+          0.35,
+          1.8
+        ]
+      },
+      "must_fit": [
+        "player"
+      ],
+      "markers": {
+        "spawn": "Spawn_",
+        "door": "Door_",
+        "goal": "Goal_"
+      },
+      "checks": {
+        "reach": {
+          "from": "spawn",
+          "to": [
+            "goal"
+          ]
+        },
+        "door_clearance": {
+          "markers": "door",
+          "depth": 1.0
+        },
+        "stuck": {
+          "markers": [
+            "spawn",
+            "goal"
+          ]
+        },
+        "budget": {
+          "tris": 2500000,
+          "meshes": 5000,
+          "lights": 16,
+          "shadow_lights": 2
+        }
+      },
+      "_todo": "scene: a level. agent and bodies.player: the player's radius and height (gv-unity measure, 'bodies'). Mark spawns, doors and goals with empty GameObjects named Spawn_*, Door_* (blue axis through the door), Goal_*."
+    },
+    "physics": {
+      "scenes": [
+        {
+          "scene": "Assets/REPLACE/Level.unity",
+          "seconds": 5,
+          "settle": 1,
+          "kill_y": -50,
+          "max_speed": 5
+        }
+      ],
+      "tunnel": {
+        "speed": 40,
+        "radius": 0.05,
+        "max": 20
+      },
+      "_todo": "scenes: the levels with physics props. tunnel.speed: the fastest projectile or body in the game (m/s)."
+    },
+    "ui": {
+      "scenes": [
+        "Assets/REPLACE/Menu.unity"
+      ],
+      "sizes": [
+        [
+          1920,
+          1080
+        ],
+        [
+          1280,
+          720
+        ],
+        [
+          2560,
+          1440
+        ],
+        [
+          3440,
+          1440
+        ]
+      ],
+      "min_font_px": 14,
+      "contrast": 4.5,
+      "gamepad": true,
+      "_todo": "scenes: every scene with menus or a HUD (gv-unity measure, 'screens'). Drop gamepad if the game has none."
+    },
+    "anim": {
+      "controllers": [],
+      "models": [],
+      "snap_m": 0.02,
+      "snap_deg": 5,
+      "_todo": "Empty lists check every controller and every prefab with an Animator; list them to narrow it."
+    },
+    "save": {
+      "runs": [
+        {
+          "name": "midgame",
+          "scene": "Assets/REPLACE/Level.unity",
+          "save": "REPLACE:SaveSystem.Save",
+          "load": "REPLACE:SaveSystem.Load",
+          "change": {
+            "REPLACE_Player:position": [
+              3,
+              0,
+              2
+            ]
+          },
+          "track": []
+        }
+      ],
+      "_todo": "save/load: the game's own methods (Object:Component.Method). change: values a save must keep (gold, health, position, opened doors)."
+    },
+    "shots": {
+      "shots": [
+        {
+          "name": "menu",
+          "scene": "Assets/REPLACE/Menu.unity",
+          "size": [
+            1280,
+            720
+          ]
+        },
+        {
+          "name": "level",
+          "scene": "Assets/REPLACE/Level.unity",
+          "size": [
+            1280,
+            720
+          ]
+        }
+      ],
+      "baselines": "verify/baselines",
+      "pixel_tolerance": 0.1,
+      "max_changed": 0.0005,
+      "shift": 1,
+      "_todo": "One shot per screen or view that matters. hide: objects that move on their own (clocks, particles)."
+    },
+    "assets": {
+      "models": [
+        "Assets/REPLACE/**/*.fbx"
+      ],
+      "textures": [
+        "Assets/REPLACE/**/*.png"
+      ],
+      "audio": [],
+      "types": {
+        "character": {
+          "match": [
+            "*character*",
+            "*hero*",
+            "*enemy*"
+          ],
+          "size_min": [
+            0.3,
+            1.2,
+            0.2
+          ],
+          "size_max": [
+            2,
+            2.5,
+            2
+          ],
+          "pivot": "base",
+          "tris": 60000,
+          "materials": 6,
+          "collision": "optional"
+        },
+        "prop": {
+          "match": [
+            "*"
+          ],
+          "size_min": [
+            0.05,
+            0.05,
+            0.05
+          ],
+          "size_max": [
+            20,
+            20,
+            20
+          ],
+          "pivot": "base",
+          "tris": 20000,
+          "materials": 4,
+          "collision": "optional"
+        }
+      },
+      "texture_rules": {
+        "max_size": 2048,
+        "power_of_two": true,
+        "mipmaps": [
+          "Assets/REPLACE/**"
+        ]
+      },
+      "credits": {
+        "file": "CREDITS.md",
+        "file_column": "File",
+        "ai_column": "AI tool"
+      },
+      "_todo": "models and textures: the art folders (gv-unity measure, 'art'). Sizes per type in metres."
+    },
+    "audio": {
+      "files": [
+        "Assets/REPLACE/**/*.wav",
+        "Assets/REPLACE/**/*.ogg"
+      ],
+      "scenes": [],
+      "categories": {
+        "ui": {
+          "match": [
+            "*ui*",
+            "*click*"
+          ],
+          "lufs": [
+            -26,
+            -16
+          ],
+          "peak_db": -1.0
+        },
+        "music": {
+          "match": [
+            "*music*"
+          ],
+          "lufs": [
+            -24,
+            -14
+          ],
+          "peak_db": -1.0
+        },
+        "sfx": {
+          "match": [
+            "*"
+          ],
+          "lufs": [
+            -30,
+            -12
+          ],
+          "peak_db": -1.0
+        }
+      },
+      "bus_for": {},
+      "range_3d": [
+        5,
+        120
+      ],
+      "audible_db": -40,
+      "max_seconds": 30,
+      "_todo": "files: the sound folders (gv-unity measure, 'audio'). bus_for: mixer group per kind of sound, e.g. {\"*ui*\": \"UI\"}."
+    },
+    "monkey": {
+      "scene": "Assets/REPLACE/Level.unity",
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "frames": 1800,
+      "kill_y": -50,
+      "track": [
+        "REPLACE_Player"
+      ],
+      "skip": [
+        "*Keyboard*escape",
+        "*Gamepad*start",
+        "*Mouse*position",
+        "*Mouse*delta"
+      ],
+      "_todo": "scene: where play starts. track: the player. skip: controls that pause or quit."
+    },
+    "bot": {
+      "scene": "Assets/REPLACE/Level.unity",
+      "body": "REPLACE_Player",
+      "goals": [
+        "Goal_"
+      ],
+      "reach": 1.0,
+      "move": "<Gamepad>/leftStick",
+      "jump": "",
+      "camera_relative": false,
+      "stuck_seconds": 4,
+      "timeout_seconds": 120,
+      "agent": {
+        "radius": 0.35,
+        "height": 1.8,
+        "climb": 0.35,
+        "slope": 45
+      },
+      "_todo": "body: the player object. move and jump: the gamepad controls the game binds. camera_relative: does the stick move relative to the camera?"
+    },
+    "replay": {
+      "replays": [
+        "verify/replays/*.json"
+      ],
+      "tolerance": 0.05,
+      "_todo": "Record replays in the editor: Tools > Game-Dev-Verify > Record a replay, then play the important routes."
+    }
+  }
+}
