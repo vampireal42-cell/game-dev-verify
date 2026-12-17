@@ -29,3 +29,18 @@ func test_contexts_and_remapping_quiet_it() -> void:
 	assert_false(f.has("input_shared"), "different contexts may share Space")
 	assert_false(f.has("input_no_gamepad"))
 	assert_false(f.has("input_no_remap"))
+
+
+func test_player_copies_share_keys_quietly() -> void:
+	var space := InputEventKey.new()
+	space.physical_keycode = KEY_SPACE
+	var w := InputEventKey.new()
+	w.physical_keycode = KEY_W
+	var actions: Dictionary = {"jump": [space, w], "jump_p1": [space, w], "use": [space]}
+	var levels: Dictionary = {}
+	for f: GVFinding in InputCheck.check(actions, {}, {"gamepad": false, "remap": false}):
+		if f.check == "input_shared":
+			levels["%s/%s" % [f.text.get_slice("'", 1), f.text.get_slice("'", 3)]] = f.level
+	assert_eq(levels.get("jump/jump_p1", ""), GVFinding.NOTE, "split-screen copy: %s" % levels)
+	assert_eq(levels.get("jump/use", ""), GVFinding.WARN)
+	assert_eq(levels.size(), 3, "one finding per pair, not per key: %s" % levels)

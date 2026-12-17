@@ -60,11 +60,13 @@ static func event_text(e: InputEvent) -> String:
 		return "key " + OS.get_keycode_string(code)
 	if e is InputEventMouseButton:
 		return "mouse button %d" % (e as InputEventMouseButton).button_index
+	# A pad bound to one device (player 2's pad) doesn't clash with the same button on another.
+	var pad: String = "gamepad" if e.device < 0 else "gamepad %d" % e.device
 	if e is InputEventJoypadButton:
-		return "gamepad button %d" % (e as InputEventJoypadButton).button_index
+		return "%s button %d" % [pad, (e as InputEventJoypadButton).button_index]
 	if e is InputEventJoypadMotion:
 		var m := e as InputEventJoypadMotion
-		return "gamepad axis %d%s" % [m.axis, "+" if m.axis_value > 0 else "-"]
+		return "%s axis %d%s" % [pad, m.axis, "+" if m.axis_value > 0 else "-"]
 	return e.get_class()
 
 
@@ -98,6 +100,7 @@ static func check(actions: Dictionary, texts: Dictionary, cfg: Dictionary) -> Ar
 		if not actions.has(name) and not name.begins_with("ui_") and not GVAnimCheck._any_match(name, ignore):
 			out.append(GVFinding.new("input_missing", GVFinding.FAIL, "code", "%s asks for the action '%s', which the input map doesn't have: it never fires" % [used[a], name]).on(str(used[a]).get_slice(":", 0)))
 	var owner: Dictionary = {}
+	var shared: Dictionary = {}  # "a|b" -> [inputs on both]
 	for a: Variant in actions:
 		var name: String = str(a)
 		if GVAnimCheck._any_match(name, ignore):
@@ -119,7 +122,8 @@ static func check(actions: Dictionary, texts: Dictionary, cfg: Dictionary) -> Ar
 				var ca: int = _context(name, contexts)
 				var cb: int = _context(o, contexts)
 				if not pair_ok and (ca < 0 or cb < 0 or ca == cb):
-					out.append(GVFinding.new("input_shared", GVFinding.WARN, "code", "%s is on both '%s' and '%s': one press does both (say they're in different contexts, or allow_shared, if that's meant)" % [what, o, name]).on(name))
+					var pair_key: String = "%s|%s" % [o, name]
+					shared[pair_key] = (shared.get(pair_key, []) as Array) + [what]
 			owner[what] = (owner.get(what, []) as Array) + [name]
 		if events.is_empty():
 			out.append(GVFinding.new("input_unbound", GVFinding.FAIL, "code", "'%s' has no key, button or axis: the player can't do it" % name).on(name))
@@ -128,8 +132,26 @@ static func check(actions: Dictionary, texts: Dictionary, cfg: Dictionary) -> Ar
 			out.append(GVFinding.new("input_no_gamepad", GVFinding.WARN, "code", "'%s' has nothing on a gamepad" % name).on(name))
 		if pad and not keys and bool(cfg.get("keyboard", true)):
 			out.append(GVFinding.new("input_no_keys", GVFinding.WARN, "code", "'%s' has nothing on the keyboard or mouse" % name).on(name))
-		if not used.has(name) and not _mentioned(name, texts):
+		# "jump_p1" is often built in code ("jump" + suffix): a player copy of a used action counts as used.
+		var copy: RegExMatch = RegEx.create_from_string("^(.*?)(?:_p[0-9]+|_player[0-9]+|_[0-9])$").search(name)
+		var base_used: bool = copy != null and (used.has(copy.get_string(1)) or _mentioned(copy.get_string(1), texts))
+		if not used.has(name) and not base_used and not _mentioned(name, texts):
 			out.append(GVFinding.new("input_unused", GVFinding.NOTE, "code", "'%s' isn't mentioned in any script or scene" % name).on(name))
+	# One finding per pair of actions. "jump" and "jump_p1" (a player's own copy, for split screen) are
+	# meant to share keys and never live together: a note, not a warning.
+	var player := RegEx.create_from_string("^(.*?)(?:_p[0-9]+|_player[0-9]+|_[0-9])$")
+	for pair_key: Variant in shared:
+		var a: String = str(pair_key).get_slice("|", 0)
+		var b: String = str(pair_key).get_slice("|", 1)
+		var inputs: String = ", ".join(PackedStringArray(shared[pair_key] as Array))
+		var ma: RegExMatch = player.search(a)
+		var mb: RegExMatch = player.search(b)
+		var base_a: String = ma.get_string(1) if ma != null else a
+		var base_b: String = mb.get_string(1) if mb != null else b
+		if base_a == base_b:
+			out.append(GVFinding.new("input_shared", GVFinding.NOTE, "code", "'%s' and '%s' share %s: a player's own copy of the action (split screen), taken as a different context" % [a, b, inputs]).on(b))
+		else:
+			out.append(GVFinding.new("input_shared", GVFinding.WARN, "code", "'%s' and '%s' share %s: one press does both (say they're in different contexts, or allow_shared, if that's meant)" % [a, b, inputs]).on(b))
 	if bool(cfg.get("remap", true)) and not remaps and not actions.is_empty():
 		out.append(GVFinding.new("input_no_remap", GVFinding.WARN, "code", "nothing changes the input map at run time (InputMap.action_erase_events / action_add_event): players can't rebind keys, which many players need"))
 	return out
