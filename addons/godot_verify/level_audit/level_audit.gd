@@ -44,6 +44,7 @@ func _run() -> void:
 		print("%d known finding(s) shown as notes; only new ones count" % GVReport.apply_known("level_audit", every))
 		for result: Dictionary in results:
 			result["grade"] = GVReport.grade(result["findings"] as Array[GVFinding], config.get("grading", {}) as Dictionary)
+	GVReport.record_trend("level_audit", results.size(), every)
 	var fail_grade: String = str(config.get("fail_grade", "C"))
 	var failed: bool = false
 	var rows: Array[Dictionary] = []

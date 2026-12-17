@@ -90,6 +90,7 @@ func finish(result: Dictionary) -> int:
 	data["findings"] = GVReport.findings_to_array(findings)
 	data["count"] = count
 	GVReport.write_json(out.get_basename() + ".json", data)
+	GVReport.record_trend(out.get_file().get_basename(), count, findings)
 	print("%s: -> %s" % [tool_name(), ProjectSettings.globalize_path(out)])
 	if count == 0:
 		print("%s NOT RUN: nothing checked" % tool_name().to_upper())

@@ -100,6 +100,37 @@ def image_src(path, folder):
     return "file:///" + quote(absolute.replace(os.sep, "/").lstrip("/"), safe="/:")
 
 
+def read_trend(folder, keep=30):
+    """report name -> last runs [{"fails", "warns", "time"}], from trend.jsonl (written by every check)."""
+    out = {}
+    path = os.path.join(folder, "trend.jsonl")
+    if os.path.exists(path):
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                try:
+                    run = json.loads(line)
+                except ValueError:
+                    continue
+                out.setdefault(run.get("report", "?"), []).append(run)
+    return {k: v[-keep:] for k, v in out.items()}
+
+
+def sparkline(runs, width=150, height=28):
+    """Fails (red) and warnings (amber) per run, as a small inline SVG; '' for fewer than two runs."""
+    if len(runs) < 2:
+        return ""
+    top = max(max(r.get("fails", 0) + r.get("warns", 0) for r in runs), 1)
+    step = width / (len(runs) - 1)
+    def line(key, colour, add=None):
+        pts = " ".join("%.1f,%.1f" % (i * step, height - 2 - (height - 4) * (r.get(key, 0) + (r.get(add, 0) if add else 0)) / top)
+                       for i, r in enumerate(runs))
+        return '<polyline fill="none" stroke="%s" stroke-width="2" points="%s"/>' % (colour, pts)
+    last = runs[-1]
+    return ('<svg class=spark width="%d" height="%d" viewBox="-2 0 %d %d" role="img" aria-label="%d runs; now %d fails, %d warnings">%s%s</svg>'
+            % (width + 4, height, width + 4, height, len(runs), last.get("fails", 0), last.get("warns", 0),
+               line("warns", "var(--warn)", "fails"), line("fails", "var(--fail)")))
+
+
 def read_history(folder, keep=30):
     runs = {}
     path = os.path.join(folder, "history.jsonl")
@@ -118,7 +149,8 @@ STATUS_TEXT = {"pass": "passed", "warn": "warnings", "fail": "failed", "notrun":
 EXIT_STATUS = {0: "pass", 1: "fail", 2: "notrun"}
 
 
-def render(folder, reports, images, history, project):
+def render(folder, reports, images, history, project, trend=None):
+    trend = trend or {}
     e = html.escape
     counts = {s: sum(1 for r in reports if r["status"] == s) for s in STATUS_TEXT}
     parts = []
@@ -132,9 +164,9 @@ def render(folder, reports, images, history, project):
     for r in sorted(reports, key=lambda r: ["fail", "warn", "notrun", "pass"].index(r["status"])):
         fails = sum(1 for f in r["findings"] if f.get("level") == "fail")
         warns = sum(1 for f in r["findings"] if f.get("level") == "warn")
-        parts.append('<a class="card %s" href="#r-%s"><b>%s</b><span>%s</span><small>%d fail &middot; %d warn &middot; %s</small></a>' % (
+        parts.append('<a class="card %s" href="#r-%s"><b>%s</b><span>%s</span><small>%d fail &middot; %d warn &middot; %s</small>%s</a>' % (
             r["status"], e(r["name"]), e(r["name"]), STATUS_TEXT[r["status"]], fails, warns,
-            time.strftime("%m-%d %H:%M", time.localtime(r["time"]))))
+            time.strftime("%m-%d %H:%M", time.localtime(r["time"])), sparkline(trend.get(r["name"], []))))
     parts.append("</section>")
     # History
     if history:
@@ -192,7 +224,7 @@ header,section{max-width:1200px;margin:0 auto;padding:16px 20px}h1{margin:0;font
 .pass{--c:var(--pass)}.warn{--c:var(--warn)}.fail{--c:var(--fail)}.notrun{--c:var(--notrun)}.pill{background:var(--c)}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
 .card{display:flex;flex-direction:column;gap:2px;padding:12px;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--c);border-radius:8px;color:inherit;text-decoration:none}
-.card span{color:var(--c);font-weight:600}
+.card span{color:var(--c);font-weight:600}.spark{margin-top:6px}
 table{border-collapse:collapse;width:100%;background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden}
 td,th{padding:6px 10px;border-top:1px solid var(--line);vertical-align:top;text-align:left}
 .findings tr td:first-child{font-weight:600;width:56px}.findings tr.fail td:first-child{color:var(--fail)}.findings tr.warn td:first-child{color:var(--warn)}.findings tr.note td:first-child{color:var(--mut)}
@@ -214,10 +246,11 @@ def build(folder, project=None):
     reports = read_reports(folder)
     images = find_images(folder, reports)
     history = read_history(folder)
+    trend = read_trend(folder)
     project = project or os.path.basename(os.path.dirname(os.path.dirname(os.path.abspath(folder)))) or "project"
     out = os.path.join(folder, "index.html")
     with open(out, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(render(folder, reports, images, history, project))
+        fh.write(render(folder, reports, images, history, project, trend))
     return out, reports
 
 

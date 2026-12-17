@@ -50,6 +50,16 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("jump_gap: 0.3 m short", page)
         self.assertIn('src="sheets/brief_view.png"', page)
 
+    def test_trend_lines(self):
+        self.write("level", {"count": 3, "findings": []})
+        with open(os.path.join(self.dir, "trend.jsonl"), "w") as fh:
+            for fails in (4, 2, 0):
+                fh.write(json.dumps({"time": "t", "report": "level", "count": 3, "fails": fails, "warns": 1}) + "\n")
+        out, _ = dashboard.build(self.dir, "demo")
+        page = open(out, encoding="utf-8").read()
+        self.assertIn('aria-label="3 runs; now 0 fails, 1 warnings"', page)
+        self.assertEqual(dashboard.sparkline([{"fails": 1}]), "", "one run draws no line")
+
     def test_empty_folder(self):
         out, reports = dashboard.build(self.dir, "demo")
         self.assertEqual(reports, [])
