@@ -37,7 +37,9 @@ def gv_commands():
     """The commands gv accepts: the tool table and the other commands bin/gv.py handles."""
     text = read(os.path.join(ROOT, "bin", "gv.py"))
     table = text[text.index("TOOLS = {"):text.index("}", text.index("TOOLS = {"))]
-    return set(re.findall(r'^    "([a-z0-9-]+)": \(', table, re.M)) | set(re.findall(r'command == "([a-z0-9-]+)"', text))
+    core = text[text.index("CORE_TOOLS = {"):text.index("}", text.index("CORE_TOOLS = {"))]
+    return (set(re.findall(r'^    "([a-z0-9-]+)": \(', table, re.M)) | set(re.findall(r'command == "([a-z0-9-]+)"', text))
+            | set(re.findall(r'"([a-z0-9]+)": "(?:required|optional)"', core)))
 
 
 def addon_source():

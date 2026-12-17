@@ -1,0 +1,7 @@
+{
+  "translations": ["res://examples/l10n/strings.csv"],
+  "source": "en",
+  "scan": ["res://examples/l10n"],
+  "max_growth": 1.6,
+  "ignore_text": []
+}

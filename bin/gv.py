@@ -32,10 +32,13 @@ Usage: gv [--project DIR] <command> [args...]
   save CONFIG            save, reload, compare: values and nodes the game's save loses
   input [CONFIG]         actions the code asks for but don't exist, unbound, shared keys, no gamepad, no rebinding
   export [CONFIG]        presets, templates, files the export drops; --build PRESET does a real export
+  l10n [CONFIG]          translations: untranslated keys, unknown keys, placeholders, long text, hard-coded text
   a11y CONFIG            colours colour-blind players can't tell apart, subtitle timing, colour-blind views
   measure                find player bodies, rigs, levels, screens and settings, for setup
   shots CONFIG           screenshot regression against baselines (windowed; --accept NAME|all)
   replay CONFIG          replay recorded input; fail if the route changed (--record NAME, --update)
+  handheld [CONFIG]      a 1280x800 handheld: UI scaling, black bars, every action on a gamepad, screens at that size
+  startup [CONFIG]       load time, memory and texture memory per scene, loaded cold; the biggest files
   monkey CONFIG          random presses of the game's own actions from a seed: errors, NaN, leaving the world
   determinism CONFIG     the same seed and input twice: where the runs split
   bot CONFIG             a bot plays with the real controls toward each goal: reached, stuck, timed out
@@ -107,15 +110,19 @@ TOOLS = {
     "measure": ("measure/measure.tscn", None, False),
     "shots": ("shots/shots.tscn", "required", True),
     "replay": ("replay/replay.tscn", "required", False),
+    "handheld": ("handheld/handheld_check.tscn", "optional", False),
+    "startup": ("startup/startup_check.tscn", "optional", False),
     "monkey": ("play/monkey.tscn", "required", False),
     "determinism": ("play/determinism.tscn", "required", False),
     "bot": ("play/bot.tscn", "required", False),
 }
+# Checks in the engine-neutral core (core/NAME.py), and whether they need a config.
+CORE_TOOLS = {"a11y": "required", "l10n": "optional"}
 # Play checks step physics as fast as the machine can: a minute of play in seconds.
 FIXED_FPS = {"perf", "monkey", "determinism", "bot"}
 # Checks built on GVTool: "gv all" runs them in one Godot process.
 BATCHABLE = {"anim", "fit", "anim2d", "assets", "audio", "data", "health", "level2d", "rpc", "replay", "tiles", "ui",
-             "physics", "save", "input", "export"}
+             "physics", "save", "input", "export", "startup", "handheld"}
 REPORT_NAMES = {"level": "level_audit", "pieces": "piece_check", "coop": "coop_smoke"}
 # Commands that aren't checks: no known findings or trend line after them.
 NOT_CHECKS = {"", "import", "load", "changed", "test", "check", "scenarios", "flaky", "dashboard", "again", "demo", "all",
@@ -126,6 +133,8 @@ DEMO = ["load --skip res://addons", "level res://examples/level/level.json", "an
         "tiles res://examples/tileset/tiles.json", "physics res://examples/physics/physics.json",
         "save res://examples/save/save.json", "input res://examples/input/input.json",
         "export res://examples/export/export.json", "a11y res://examples/a11y/a11y.json",
+        "l10n res://examples/l10n/l10n.json", "startup res://examples/startup/startup.json",
+        "handheld res://examples/handheld/handheld.json", "ui res://examples/ui/touch.json",
         "replay res://examples/replay/replay.json", "monkey res://examples/play/monkey.json",
         "determinism res://examples/play/determinism.json", "bot res://examples/play/bot.json",
         "brief res://examples/brief/brief.md"]
@@ -422,7 +431,7 @@ def cmd_all(runner, project, args):
     extra = [a for a in ("--new", "--accept-known") if a in args]
     verify = os.path.join(project, "verify")
     configs = sorted(f[:-5] for f in os.listdir(verify) if f.endswith(".json")) if os.path.isdir(verify) else []
-    wanted = [c for c in configs if (c in TOOLS or c == "a11y") and c not in skip and (not only or c in only)]
+    wanted = [c for c in configs if (c in TOOLS or c in CORE_TOOLS) and c not in skip and (not only or c in only)]
     if not wanted:
         print("no configs in verify/ for any check (gv init PRESET writes them)", file=sys.stderr)
         return 2
@@ -524,12 +533,12 @@ def dispatch(project, command, args):
         return cmd_check(runner, project, args)
     if command == "all":
         return cmd_all(runner, project, args)
-    if command == "a11y":
-        if not args:
-            print("usage: gv a11y CONFIG", file=sys.stderr)
+    if command in CORE_TOOLS:
+        if CORE_TOOLS[command] == "required" and not args:
+            print("usage: gv %s CONFIG" % command, file=sys.stderr)
             return 2
-        import a11y  # core/a11y.py
-        return a11y.main([project] + args)
+        module = __import__(command)  # core/a11y.py, core/l10n.py
+        return module.main([project] + args)
     if command == "changed":
         ref = args[0] if args else "HEAD"
         return runner.godot([ADDON + "/load_check/load_all.tscn", "--", "--changed", ref] + args[1:])

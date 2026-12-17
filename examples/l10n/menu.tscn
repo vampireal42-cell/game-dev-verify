@@ -1,0 +1,37 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://examples/l10n/menu.gd" id="1_menu"]
+
+[node name="Menu" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("1_menu")
+
+[node name="Play" type="Button" parent="."]
+layout_mode = 0
+text = "MENU_PLAY"
+
+[node name="Quit" type="Button" parent="."]
+layout_mode = 0
+text = "MENU_QUIT"
+
+[node name="Options" type="Button" parent="."]
+layout_mode = 0
+text = "MENU_OPTIONS"
+
+[node name="Credits" type="Button" parent="."]
+layout_mode = 0
+
+[node name="Coins" type="Label" parent="."]
+layout_mode = 0
+
+[node name="Welcome" type="Label" parent="."]
+layout_mode = 0
+
+[node name="Tip" type="Label" parent="."]
+layout_mode = 0
+text = "TIP_SAVE"
+
+[node name="Version" type="Label" parent="."]
+layout_mode = 0
+text = "Early access build"

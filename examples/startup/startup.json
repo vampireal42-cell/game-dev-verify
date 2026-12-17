@@ -1,0 +1,7 @@
+{
+  "scenes": ["res://examples/physics/yard.tscn", "res://examples/anim2d/walker.tscn", "res://examples/startup/slow_level.tscn"],
+  "budget_ms": 150,
+  "memory_mb": 32,
+  "texture_mb": 64,
+  "biggest": 3
+}

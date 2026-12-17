@@ -29,7 +29,8 @@ const TOOLS: Dictionary = {
 	"replay": ["replay/replay.tscn", true], "monkey": ["play/monkey.tscn", true],
 	"determinism": ["play/determinism.tscn", true], "bot": ["play/bot.tscn", true], "shots": ["shots/shots.tscn", true],
 	"physics": ["physics/physics_check.tscn", true], "save": ["saveload/save_check.tscn", true],
-	"input": ["input/input_check.tscn", true], "export": ["export/export_check.tscn", true], "a11y": ["core:a11y.py", true],
+	"input": ["input/input_check.tscn", true], "export": ["export/export_check.tscn", true], "a11y": ["core:a11y.py", true], "l10n": ["core:l10n.py", true],
+	"startup": ["startup/startup_check.tscn", true], "handheld": ["handheld/handheld_check.tscn", true],
 }
 
 ## Parsed lines: {"line": int, "text": String, "tool": String, "args": PackedStringArray, "filters": Dictionary}

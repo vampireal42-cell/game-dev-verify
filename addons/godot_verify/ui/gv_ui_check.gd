@@ -7,6 +7,9 @@ extends RefCounted
 ##   "screens": [{"scene": "res://ui/menu.tscn", "focus_start": "Box/Play"}]
 ##   "sizes": [[1920, 1080], [1280, 800], [2560, 1080], [1280, 720]]
 ##   "min_font_px": 16, "min_contrast": 4.5, "overlap_share": 0.1, "pseudo_stretch": 1.4
+##   "gamepad": true                 false for touch-only screens: no gamepad and keyboard focus checks
+##   "touch": {"dpi": 400, "min_dp": 48, "gap_dp": 8}   for touch screens: every button, field and slider
+##       at least min_dp (48 dp is about 9 mm; Apple asks 44 pt), and gap_dp apart, at the screen's dpi
 
 const CONTENT: PackedStringArray = ["BaseButton", "Label", "RichTextLabel", "LineEdit", "TextEdit", "TextureRect", "Range", "ItemList"]
 const SIDES: Array[Vector2] = [Vector2.LEFT, Vector2.UP, Vector2.RIGHT, Vector2.DOWN]
@@ -101,7 +104,9 @@ func check_screen(scene: PackedScene, path: String, size: Vector2, spec: Diction
 	if not pseudo:
 		_check_fonts(content, float(c["scale"]), tag, path, size)
 		_check_contrast(content, path)
-	if focus:
+		if config.has("touch"):
+			_check_touch(controls, float(c["scale"]), path, size)
+	if focus and bool(config.get("gamepad", true)):
 		_check_focus(controls, root, vp, spec, path)
 	lines.append("%-40s %3d controls, %d finding(s)" % [tag, controls.size(), findings.size() - before])
 	vp.queue_free()
@@ -220,6 +225,46 @@ func _check_fonts(content: Array[Control], scale: float, tag: String, path: Stri
 		var px: float = font_size * scale * ctl.get_global_transform().get_scale().y
 		if px < minimum:
 			_add("font_size", GVFinding.FAIL, "%s: %s's text is %.0f px tall at %dx%d (minimum %.0f px)" % [path.get_file(), _short_path(ctl), px, int(size.x), int(size.y), minimum], "font:%s:%s" % [path, _short_path(ctl)], ctl)
+
+
+## Touch: each control a finger presses must be big enough, and not crowded against the next one.
+func _check_touch(controls: Array[Control], scale: float, path: String, size: Vector2) -> void:
+	var touch: Dictionary = config.get("touch", {}) as Dictionary
+	var dpi: float = float(touch.get("dpi", 400))
+	var px_per_dp: float = dpi / 160.0
+	var min_px: float = float(touch.get("min_dp", 48)) * px_per_dp
+	var gap_px: float = float(touch.get("gap_dp", 8)) * px_per_dp
+	var targets: Array[Control] = controls.filter(func(ctl: Control) -> bool: return is_touch_target(ctl))
+	var rects: Array[Rect2] = []
+	for ctl: Control in targets:
+		var r: Rect2 = ctl.get_global_rect()
+		var screen := Rect2(r.position * scale, r.size * scale)
+		rects.append(screen)
+		if screen.size.x < min_px - 0.5 or screen.size.y < min_px - 0.5:
+			_add("touch_small", GVFinding.FAIL, "%s: %s is %.0fx%.0f px on a %dx%d screen at %.0f dpi (%.1fx%.1f mm); a finger needs %.0f dp = %.0f px (%.1f mm)" % [
+				path.get_file(), _short_path(ctl), screen.size.x, screen.size.y, int(size.x), int(size.y), dpi,
+				screen.size.x / dpi * 25.4, screen.size.y / dpi * 25.4, float(touch.get("min_dp", 48)), min_px, min_px / dpi * 25.4], "touch:%s:%s" % [path, _short_path(ctl)], ctl)
+	for i: int in targets.size():
+		for j: int in range(i + 1, targets.size()):
+			if targets[i].is_ancestor_of(targets[j]) or targets[j].is_ancestor_of(targets[i]):
+				continue
+			var gap: float = rect_gap(rects[i], rects[j])
+			if gap < gap_px:
+				_add("touch_crowded", GVFinding.WARN, "%s: %s and %s are %.0f px apart at %dx%d (%.0f dp: fingers hit the wrong one under %.0f dp)" % [
+					path.get_file(), _short_path(targets[i]), _short_path(targets[j]), gap, int(size.x), int(size.y), gap / px_per_dp, float(touch.get("gap_dp", 8))],
+					"crowd:%s:%s:%s" % [path, _short_path(targets[i]), _short_path(targets[j])], targets[j])
+
+
+static func is_touch_target(ctl: Control) -> bool:
+	return (ctl is BaseButton or ctl is LineEdit or ctl is TextEdit or ctl is Slider or ctl is SpinBox or ctl is ItemList or ctl is TabBar) \
+		and ctl.mouse_filter != Control.MOUSE_FILTER_IGNORE
+
+
+## The empty space between two rectangles (0 when they touch or overlap).
+static func rect_gap(a: Rect2, b: Rect2) -> float:
+	var dx: float = maxf(0.0, maxf(a.position.x - b.end.x, b.position.x - a.end.x))
+	var dy: float = maxf(0.0, maxf(a.position.y - b.end.y, b.position.y - a.end.y))
+	return sqrt(dx * dx + dy * dy)
 
 
 func _check_contrast(content: Array[Control], path: String) -> void:

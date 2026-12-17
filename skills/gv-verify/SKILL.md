@@ -25,6 +25,9 @@ Checks pick themselves by what changed. Running everything after every small edi
    | renamed or moved nodes, methods, signals; data resources | `/gv-health` (`health`, `data`; refresh `map`) |
    | RPCs | `tools/gv.sh rpc` (see `/gv-coop-smoke`) |
    | physics, save/load, input actions, export, colours or subtitles; or a player reports one of those | `/gv-systems` |
+   | load times, memory, texture sizes | `tools/gv.sh startup verify/startup.json` (`/gv-perf`) |
+   | translations, new text in scenes or code | `tools/gv.sh l10n` |
+   | touch screens; Steam Deck or handhelds | `/gv-ui` (touch, `tools/gv.sh handheld`) |
    | player controls or movement; "playtest it"; a bug after button mashing; replays or netcode drift apart | `/gv-playtest` |
    | physics bodies, colliders, projectiles | `tools/gv.sh physics verify/physics.json` |
    | the save system, or anything it saves (new fields, new persist nodes) | `tools/gv.sh save verify/save.json` |

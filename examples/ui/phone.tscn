@@ -1,0 +1,31 @@
+[gd_scene format=3]
+
+[node name="Phone" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 1080.0
+offset_bottom = 2340.0
+
+[node name="Play" type="Button" parent="."]
+layout_mode = 0
+offset_left = 240.0
+offset_top = 900.0
+offset_right = 840.0
+offset_bottom = 1060.0
+text = "Play"
+
+[node name="Share" type="Button" parent="."]
+layout_mode = 0
+offset_left = 300.0
+offset_top = 1200.0
+offset_right = 360.0
+offset_bottom = 1260.0
+text = "S"
+
+[node name="Like" type="Button" parent="."]
+layout_mode = 0
+offset_left = 364.0
+offset_top = 1200.0
+offset_right = 424.0
+offset_bottom = 1260.0
+text = "L"

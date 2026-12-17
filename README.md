@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Godot 4.7+](https://img.shields.io/badge/Godot-4.7%2B-478cbf.svg)](https://godotengine.org)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757.svg)](#install)
-[![Checks](https://img.shields.io/badge/checks-36-blue.svg)](#the-checks)
+[![Checks](https://img.shields.io/badge/checks-39-blue.svg)](#the-checks)
 [![Skills](https://img.shields.io/badge/skills-19-blue.svg)](#skills-for-agents)
 
 An agent can add a door, retarget a rifle animation or restyle a menu in seconds, and then tell you it
@@ -13,7 +13,7 @@ works. It doesn't know that the player no longer fits through the door, that the
 the character's face, or that the Quit button falls off the screen at 1280x800. Neither do you, until
 you play it.
 
-Game-Dev-Verify is **checks, not hands**: 36 checks that look inside the running engine and answer with
+Game-Dev-Verify is **checks, not hands**: 39 checks that look inside the running engine and answer with
 numbers, and 19 skills that tell an agent which checks to run, how to read them, and what it must never
 do to make them pass. Godot 4 today, built so Unity and Unreal can follow ([docs/engines.md](docs/engines.md)).
 
@@ -38,7 +38,7 @@ LEVEL AUDIT FAILED (an area graded C or worse)
 | "It compiles", but a scene it didn't open no longer loads | `load`, `changed`: every file loads and instances with no engine errors |
 | The player can't reach the goal, fit through the door, or get out of a room | `level`, `level2d`: navmesh and jump reach, clearance per body |
 | Guns through the body, a hand off the foregrip, feet sliding, arms through the torso | `anim`, `fit`: every frame, measured against the character's skin and bones |
-| A menu that breaks at another resolution or in a longer language | `ui`: every screen at several sizes, and with every string 40% longer |
+| A menu that breaks at another resolution or in a longer language | `ui`, `l10n`, `handheld`: every screen at several sizes and on a handheld, longer strings, the translation tables |
 | A model imported 100x too big or lying on its side | `assets`: real size, pivot, up axis, mirrored scale |
 | Something that used to look or play right and now doesn't | `shots`, `replay`: screenshot baselines and recorded play-throughs |
 | "Co-op works", tested with one player | `coop`: a real host and clients, late joiners, lag and loss, and whether they agree |
@@ -134,7 +134,9 @@ changed.
 
 | Check | Run | Answers |
 |---|---|---|
-| UI | `gv.sh ui CONFIG` | Every screen at several sizes: off-screen controls, cut text, overlaps, font size, contrast, gamepad focus, 40% longer strings. |
+| UI | `gv.sh ui CONFIG` | Every screen at several sizes: off-screen controls, cut text, overlaps, font size, contrast, gamepad focus, 40% longer strings; touch targets too small or crowded at a phone's dpi. |
+| Handheld | `gv.sh handheld [CONFIG]` | A 1280x800 handheld: UI scaling, black bars, every action on a gamepad, text fields needing the on-screen keyboard, every screen at that size. |
+| Translations | `gv.sh l10n [CONFIG]` | Untranslated keys, keys the game uses that no table has, placeholders that differ between languages, text that grew too long, hard-coded text. |
 | Screenshots | `gv.sh shots CONFIG` | Scenes against accepted baselines, tolerant of GPU noise; a compare sheet with the change in red. |
 | Audio | `gv.sh audio CONFIG` | Loudness (LUFS) and peaks per category, missing and unused sounds, wrong buses, sounds that must play on cue. |
 | Assets | `gv.sh assets CONFIG` | Real size, pivot, up axis, mirrored scale, triangles, collision, textures; credits and an AI-use disclosure. |
@@ -153,6 +155,7 @@ changed.
 | Co-op smoke | `gv.sh coop CONFIG` | A real host and clients on this machine, stepped in sync, with lag, loss, leavers and late joiners; `same` keys catch desync. |
 | Save/load | `gv.sh save CONFIG` | The game's own save, a fresh load, and every value and persist node compared. |
 | Export | `gv.sh export [CONFIG]` | Presets, templates, files the export drops (excluded, or data the code opens that isn't shipped); `--build` exports for real. |
+| Load time | `gv.sh startup [CONFIG]` | Each scene loaded cold: load and ready time, memory, estimated texture memory, the biggest files it pulls in. |
 | Perf probe | `gv.sh perf CONFIG` | Average and worst frame, what switching each thing off saves, the costliest scripts, hitches along a camera tour. |
 | Soak | `gv.sh soak CONFIG` | Minutes of one scene: orphan nodes, objects, memory and late hitches. |
 | Eyes | MCP `eyes_*` | The running game for an agent: scene tree, state, input, screenshots. Localhost only, token protected. |

@@ -1,0 +1,7 @@
+{
+  "screens": [{"scene": "res://examples/ui/phone.tscn"}],
+  "sizes": [[1080, 2340]],
+  "min_font_px": 14,
+  "gamepad": false,
+  "touch": {"dpi": 400, "min_dp": 48, "gap_dp": 8}
+}

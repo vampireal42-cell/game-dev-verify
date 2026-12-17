@@ -1,0 +1,8 @@
+keys,en,de,fr
+MENU_PLAY,Play,Spielen,Jouer
+MENU_QUIT,Quit,Beenden,Quitter
+MENU_OPTIONS,Options,,Options
+HUD_COINS,Coins: %d,Münzen: %d,Pièces : %s
+HUD_WELCOME,"Welcome, {name}!","Willkommen, {name}!","Bienvenue, {name} !"
+TIP_SAVE,Save often,Speichern Sie regelmäßig Ihren Spielstand im Hauptmenü,Sauvegardez souvent
+OLD_TITLE,Old title,Alter Titel,Ancien titre

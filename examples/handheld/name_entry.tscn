@@ -1,0 +1,23 @@
+[gd_scene format=3]
+
+[node name="NameEntry" type="VBoxContainer"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -200.0
+offset_top = -60.0
+offset_right = 200.0
+offset_bottom = 60.0
+
+[node name="Prompt" type="Label" parent="."]
+layout_mode = 2
+text = "Name your save"
+
+[node name="Name" type="LineEdit" parent="."]
+layout_mode = 2
+
+[node name="Ok" type="Button" parent="."]
+layout_mode = 2
+text = "OK"

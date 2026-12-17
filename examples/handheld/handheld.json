@@ -1,0 +1,6 @@
+{
+  "screens": [{"scene": "res://examples/ui/menu.tscn"}, {"scene": "res://examples/handheld/name_entry.tscn"}],
+  "size": [1280, 800],
+  "input_from": "res://examples/input/input_map.godot",
+  "min_font_px": 12
+}

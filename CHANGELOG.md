@@ -11,6 +11,11 @@
   problem saved as a replay), `bot` (heads for each goal with the real controls: reached, stuck, timed
   out; its route saved as a replay) and `determinism` (the same seed and input twice: where they split).
   Skill: `gv-playtest`. Play checks and replays step physics as fast as the machine can.
+- New checks for shipping: `l10n` (translations: untranslated and unknown keys, placeholders, long and
+  hard-coded text; in the engine-neutral core), `startup` (each scene loaded cold: load and ready time,
+  memory, texture memory, the biggest files), `handheld` (1280x800: UI scaling, black bars, gamepad for
+  every action, the on-screen keyboard, every screen at that size), and touch targets in `ui`
+  (`"touch"`: too small or too close at the screen's dpi; `"gamepad": false` for touch-only screens).
 - `gv all`: every check with a config in `verify/`, most of them in one Godot launch, then a table.
 - `gv-systems` skill for save, physics, input, export and accessibility; routing evals for them.
 - `tools_dev/mutate.py`: plants 14 bugs in the examples and counts what the checks catch (14 of 14).

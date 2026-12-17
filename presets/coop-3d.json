@@ -474,6 +474,35 @@
         }
       ],
       "_todo": "Goals in the order a player meets them. Action names from the input map (gv.sh measure lists them). 3D games that move relative to the camera keep camera_relative."
+    },
+    "startup": {
+      "scenes": [
+        "res://REPLACE/main_menu.tscn",
+        "res://REPLACE/level.tscn"
+      ],
+      "budget_ms": 3000,
+      "memory_mb": 1024,
+      "texture_mb": 512,
+      "_todo": "The main menu and the biggest levels. Budgets are for the slowest machine the owner supports: ask, and leave headroom (times here come from this machine)."
+    },
+    "handheld": {
+      "screens": [
+        {
+          "scene": "res://REPLACE/main_menu.tscn"
+        }
+      ],
+      "size": [
+        1280,
+        800
+      ],
+      "min_font_px": 12,
+      "_todo": "Only if the game targets Steam Deck or other handhelds: ask the owner. List every menu and the HUD scene; ask for the smallest font they accept at 1280x800."
+    },
+    "l10n": {
+      "source": "en",
+      "max_growth": 1.6,
+      "ignore_text": [],
+      "_todo": "Translations come from project.godot. Ask which locale is the source, and which texts stay the same in every language (the game's title, OK)."
     }
   }
 }
