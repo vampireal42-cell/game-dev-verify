@@ -45,8 +45,17 @@ func _main() -> void:
 	elif needs_config():
 		errors.append("--config is required")
 	var result: Dictionary = {}
+	var typos: PackedStringArray = GVConfig.typos(config) if errors.is_empty() else PackedStringArray()
+	for t: String in typos:
+		printerr("  config ", t)
 	if errors.is_empty():
 		result = await run_tool()
+		# A misspelt setting silently falls back to its default: say so in the report too.
+		if not result.has("error"):
+			var found: Array = result.get("findings", []) as Array
+			for t: String in typos:
+				found.append(GVFinding.new("config_typo", GVFinding.WARN, "code", "%s: %s" % [config_path.get_file(), t]))
+			result["findings"] = found
 		if result.has("error"):
 			errors.append(str(result["error"]))
 	if not errors.is_empty():

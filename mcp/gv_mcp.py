@@ -146,7 +146,7 @@ def find_bash():
 
 
 def wrapper():
-    for rel in ("tools/gv.sh", "bin/gv.sh"):
+    for rel in ("tools/gv.py", "bin/gv.py", "tools/gv.sh", "bin/gv.sh"):
         path = os.path.join(PROJECT, rel)
         if os.path.exists(path):
             return path
@@ -158,10 +158,12 @@ def run_gv(command, args):
         return "unknown command %s" % command, True
     script = wrapper()
     if script is None:
-        return "no tools/gv.sh or bin/gv.sh in %s (run gv.sh install first)" % PROJECT, True
+        return "no tools/gv.py or tools/gv.sh in %s (run gv install first)" % PROJECT, True
     env = dict(os.environ, GODOT=GODOT)
     try:
-        done = subprocess.run([find_bash(), script.replace("\\", "/"), command] + list(args or []), cwd=PROJECT, env=env, capture_output=True,
+        # gv.py needs only Python (this one); an older install has just gv.sh, which needs bash.
+        launch = [sys.executable, "-I", script] if script.endswith(".py") else [find_bash(), script.replace("\\", "/")]
+        done = subprocess.run(launch + [command] + list(args or []), cwd=PROJECT, env=env, capture_output=True,
                               text=True, errors="replace", timeout=TIMEOUT + 30)
     except subprocess.TimeoutExpired:
         return "stopped after %d s" % (TIMEOUT + 30), True

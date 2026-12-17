@@ -34,10 +34,10 @@ def frontmatter(text):
 
 
 def gv_commands():
-    """The commands gv.sh accepts: the labels of its case statement."""
-    text = read(os.path.join(ROOT, "bin", "gv.sh"))
-    return set(re.findall(r"^\t([a-z0-9-]+)\)", text, re.M)) | set(re.findall(r"^\t([a-z0-9-]+)\|", text, re.M)) \
-        | set(re.findall(r'^if \[ "\$\{1:-\}" = "([a-z0-9-]+)" \]', text, re.M))
+    """The commands gv accepts: the tool table and the other commands bin/gv.py handles."""
+    text = read(os.path.join(ROOT, "bin", "gv.py"))
+    table = text[text.index("TOOLS = {"):text.index("}", text.index("TOOLS = {"))]
+    return set(re.findall(r'^    "([a-z0-9-]+)": \(', table, re.M)) | set(re.findall(r'command == "([a-z0-9-]+)"', text))
 
 
 def addon_source():

@@ -82,6 +82,9 @@ tools/gv.sh load --skip res://addons                       # does everything loa
 tools/gv.sh init action-3d                                 # starting configs in verify/
 ```
 
+On Windows without Git Bash, `tools\gv.cmd` takes the same commands in PowerShell or cmd
+(`tools\gv.cmd load --skip res://addons`).
+
 Then ask your agent for `/gv-setup`: it measures your game's real sizes and asks you the rest (player
 height, jump distance, budgets). After that, `/gv-verify` after any change runs the checks that fit what
 changed.
@@ -219,13 +222,14 @@ points at.
 - **Claude Code plugin** (skills, the after-edit hook, the MCP server, `gv.sh` on the PATH):
   `/plugin marketplace add vampireal42-cell/game-dev-verify`, then `/plugin install game-dev-verify`.
   In your game: `gv.sh install .` for the Godot addon and `tools/gv.sh`.
-- **Without the plugin:** `bin/gv.sh install /path/to/game` copies the addon to `addons/godot_verify/`, the
-  wrapper, presets and dashboard to `tools/`, and the skills to `.claude/skills/`.
+- **Without the plugin:** `bin/gv.sh install /path/to/game` (or `bin\gv.cmd install ...`) copies the addon to
+  `addons/godot_verify/`, the command (`gv.py`, with `gv.sh` for bash and `gv.cmd` for PowerShell and cmd),
+  the core, presets and dashboard to `tools/`, and the skills to `.claude/skills/`.
 - **MCP only:** `claude mcp add game-dev-verify -- python3 /path/to/game-dev-verify/mcp/gv_mcp.py`. Any MCP
   client works.
 
-Godot 4.7 or newer (tested on 4.7.2 and 4.8), statically typed GDScript, and Python 3 (standard library)
-for the helpers. `GODOT` sets the console executable, `GV_TIMEOUT` the time limit per run (default 600 s).
+Godot 4.7 or newer (tested on 4.7.2 and 4.8), statically typed GDScript, and Python 3.8 or newer (standard
+library only) for the command and the helpers. A run whose own tool script can't load stops at once (exit 2). `GODOT` sets the console executable, `GV_TIMEOUT` the time limit per run (default 600 s).
 Reports go to `reports/gv/`; keep `reports/` out of version control.
 
 ## Engines

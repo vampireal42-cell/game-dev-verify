@@ -71,3 +71,89 @@ static func arg_list(args: PackedStringArray, flag: String) -> PackedStringArray
 
 static func _num(items: Array, index: int) -> float:
 	return float(items[index]) if index < items.size() else 0.0
+
+
+static var _vocabulary: Dictionary = {}
+
+## Settings whose keys are names the user picks (bones, body sizes, owners, file patterns, categories):
+## their keys aren't checked. Under the deep ones (node paths, then property names) nothing is.
+const NAME_MAPS: PackedStringArray = ["radii", "bodies", "owners", "rules", "types", "categories", "bus_for",
+	"budgets", "per_clip", "loudness", "targets", "aliases", "groups_by", "areas_by", "do", "fields"]
+const NAME_MAPS_DEEP: PackedStringArray = ["change", "track", "values", "expect_values"]
+
+
+## Every quoted snake_case string in the addon's scripts and in core/*.py, comments left out: the keys
+## a config can use.
+static func vocabulary() -> Dictionary:
+	if not _vocabulary.is_empty():
+		return _vocabulary
+	var quoted := RegEx.create_from_string("\"([a-z][a-z0-9_]*)\"")
+	var paths: PackedStringArray = GVTool.files(PackedStringArray(["res://addons/godot_verify"]), PackedStringArray(["*.gd"]))
+	for dir: String in ["res://core", "res://tools/core"]:
+		if DirAccess.dir_exists_absolute(dir):
+			paths.append_array(GVTool.files(PackedStringArray([dir]), PackedStringArray(["*.py"])))
+	for path: String in paths:
+		for line: String in FileAccess.get_file_as_string(path).split("\n"):
+			var code: String = line.strip_edges()
+			if code.begins_with("#"):
+				continue
+			for m: RegExMatch in quoted.search_all(code):
+				_vocabulary[m.get_string(1)] = true
+	return _vocabulary
+
+
+## Keys in `config` that no script reads but that are a letter or two from one that does: almost surely
+## typos. Names the user picks are left alone (NAME_MAPS, and anything far from every key).
+## Returns "where: 'key' isn't a setting (did you mean 'other'?)" lines.
+static func typos(config: Variant, where: String = "", vocab: Dictionary = {}) -> PackedStringArray:
+	if vocab.is_empty():
+		vocab = vocabulary()
+	var out: PackedStringArray = []
+	if config is Dictionary:
+		for k: Variant in config as Dictionary:
+			var key: String = str(k)
+			var at: String = key if where.is_empty() else where + "." + key
+			if not key.begins_with("_") and not vocab.has(key) and key == key.to_lower() and key.length() >= 4:
+				var best: String = ""
+				var best_d: int = 3
+				for word: Variant in vocab:
+					var w: String = str(word)
+					if absi(w.length() - key.length()) < best_d:
+						var d: int = edit_distance(key, w)
+						if d < best_d:
+							best_d = d
+							best = w
+				if not best.is_empty() and best_d <= (1 if key.length() < 8 else 2):
+					out.append("%s: '%s' isn't a setting (did you mean '%s'?)" % [at if not where.is_empty() else "config", key, best])
+			var value: Variant = (config as Dictionary)[k]
+			if NAME_MAPS_DEEP.has(key):
+				continue
+			if NAME_MAPS.has(key) and value is Dictionary:
+				for name: Variant in value as Dictionary:
+					out.append_array(typos((value as Dictionary)[name], "%s.%s" % [at, name], vocab))
+				continue
+			out.append_array(typos(value, at, vocab))
+	elif config is Array:
+		for i: int in (config as Array).size():
+			out.append_array(typos((config as Array)[i], "%s[%d]" % [where, i], vocab))
+	return out
+
+
+## Edit distance with a swap of two neighbours counting as one edit ("max_gpa" -> "max_gap" is 1).
+static func edit_distance(a: String, b: String) -> int:
+	var rows: Array[PackedInt32Array] = []
+	for i: int in a.length() + 1:
+		var row := PackedInt32Array()
+		row.resize(b.length() + 1)
+		row[0] = i
+		rows.append(row)
+	for j: int in b.length() + 1:
+		rows[0][j] = j
+	for i: int in range(1, a.length() + 1):
+		for j: int in range(1, b.length() + 1):
+			var cost: int = 0 if a[i - 1] == b[j - 1] else 1
+			var best: int = mini(mini(rows[i - 1][j] + 1, rows[i][j - 1] + 1), rows[i - 1][j - 1] + cost)
+			if i > 1 and j > 1 and a[i - 1] == b[j - 2] and a[i - 2] == b[j - 1]:
+				best = mini(best, rows[i - 2][j - 2] + 1)
+			rows[i][j] = best
+	return rows[a.length()][b.length()]

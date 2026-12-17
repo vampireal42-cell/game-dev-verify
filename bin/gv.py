@@ -1,0 +1,493 @@
+#!/usr/bin/env python3
+"""Game-Dev-Verify for Godot: one entry point for every check. Python 3.8+, standard library only, so it
+runs the same in PowerShell, cmd, bash and zsh. Each Godot run is headless and time-boxed.
+
+Usage: gv [--project DIR] <command> [args...]
+  import                 import assets (refreshes the class cache); run once after pulling
+  load                   load every script, scene and resource          (+ load_all options)
+  changed [REF]          only files changed since REF (default HEAD) and what uses them
+  test                   run test_*.gd under res://tests                (+ --dir, --only)
+  pieces CONFIG          kit piece check                                (+ --only, --out)
+  level CONFIG           level audit                                    (+ --scene, --out)
+  coop CONFIG            co-op smoke: real host + clients on this PC    (+ --clients, --out)
+  perf CONFIG            frame cost, toggles, per-script cost, hitches (+ --scene, --out)
+  scenarios              run scenario scenes with retry, record history (+ --dir, --repeat, --jobs)
+  flaky                  flakiness report from the scenario history     (+ --history, --only)
+  soak CONFIG            long run: leaks, orphans, late hitches         (+ --seconds, --out)
+  anim CONFIG            animation check: held items, feet, loops, pops, tree, rig (+ --only)
+                         (GV_WINDOWED=1 and --sheets: render sheets of each bad clip's worst frame)
+  sheet CONFIG           render sheets: front/side/top with bounds and points (opens a window)
+  map                    project map for agents -> PROJECT_MAP.md        (+ --root, --skip, --out)
+  health [CONFIG]        broken connections and node paths, unused files (+ --changed REF --owner NAME)
+  data CONFIG            data resources: ranges, required, unique, balance table
+  assets CONFIG          models and textures: size, pivot, axis, budgets, collision, credits + AI use
+  ui CONFIG              UI at several sizes: off-screen, cut text, overlap, font px, contrast, focus
+  audio CONFIG           loudness, peaks, missing/unused sounds, buses, 3D range, sounds on cue
+  rpc [CONFIG]           RPC trust audit: any_peer RPCs that never check the sender, object decoding
+  level2d CONFIG         2D level: reach (navmesh or jumps), doors, stuck spawns, budget (+ --scene)
+  tiles CONFIG           TileSets: collision vs what's drawn, invisible walls, bounds, grid
+  anim2d CONFIG          2D animation: sprite frames (sizes, jitter), Skeleton2D clips
+  fit CONFIG             where each held item should sit in the hand (anim config); --write, --sheets
+  physics CONFIG         bodies falling out of the world, exploding, jittering; thin walls fast things pass
+  save CONFIG            save, reload, compare: values and nodes the game's save loses
+  input [CONFIG]         actions the code asks for but don't exist, unbound, shared keys, no gamepad, no rebinding
+  export [CONFIG]        presets, templates, files the export drops; --build PRESET does a real export
+  a11y CONFIG            colours colour-blind players can't tell apart, subtitle timing, colour-blind views
+  measure                find player bodies, rigs, levels, screens and settings, for setup
+  shots CONFIG           screenshot regression against baselines (windowed; --accept NAME|all)
+  replay CONFIG          replay recorded input; fail if the route changed (--record NAME, --update)
+  brief FILE             grade a design brief's tagged lines: built / broken / missing / unchecked
+  again [COMMAND]        run the last check (or COMMAND's last run) again, as it ran: fix, then again
+  dashboard              build reports/gv/index.html from every check's last report and the run history
+  demo                   (this repository) run every example check, one line each, then the dashboard
+  check                  import + load + test: the full self-check
+  init PRESET            write starting configs into verify/ from presets/PRESET.json (never overwrites)
+  install-hook           add a git pre-commit hook that runs the changed-only check
+  install PROJECT_DIR    copy the addon, this command (tools/gv.py, gv.sh, gv.cmd), core, presets and
+                         skills (.claude/skills/gv-*) into a Godot project
+
+Every check also takes --accept-known (today's findings are known) and --new (only new ones fail).
+
+Environment:
+  GODOT       Godot console executable (default: Godot on the PATH, else C:/Tools/Godot/...4.7.2 console)
+  GV_TIMEOUT  seconds before a run is stopped (default 600)
+  GV_WINDOWED set to 1 to run with a window (needed for images: sheets, screenshots)
+Exit codes: 0 passed, 1 failed, 2 not run (never a pass).
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+
+ADDON = "res://addons/godot_verify"
+HERE = os.path.dirname(os.path.abspath(__file__))
+# This repository (bin/gv.py) or an installed project (tools/gv.py, with core/ and presets/ beside it).
+REPO = os.path.dirname(HERE)
+CORE = os.path.join(REPO, "core") if os.path.isdir(os.path.join(REPO, "core")) else os.path.join(HERE, "core")
+PRESETS = os.path.join(REPO, "presets") if os.path.isdir(os.path.join(REPO, "presets")) else os.path.join(HERE, "presets")
+sys.path.insert(0, CORE)
+
+# command: (scene, config: "required" | "optional" | None, windowed)
+TOOLS = {
+    "load": ("load_check/load_all.tscn", None, False),
+    "test": ("load_check/run_tests.tscn", None, False),
+    "pieces": ("piece_check/piece_check.tscn", "required", False),
+    "level": ("level_audit/level_audit.tscn", "required", False),
+    "coop": ("coop_smoke/coop_smoke.tscn", "required", False),
+    "perf": ("perf/perf_probe.tscn", "required", False),
+    "scenarios": ("scenarios/scenarios.tscn", None, False),
+    "flaky": ("scenarios/flaky.tscn", None, False),
+    "soak": ("soak/soak_probe.tscn", "required", False),
+    "anim": ("anim/anim_check.tscn", "required", False),
+    "sheet": ("sheet/sheet.tscn", "required", True),
+    "map": ("health/map.tscn", None, False),
+    "health": ("health/health.tscn", "optional", False),
+    "data": ("health/data_check.tscn", "required", False),
+    "assets": ("assets/asset_audit.tscn", "required", False),
+    "ui": ("ui/ui_check.tscn", "required", False),
+    "audio": ("audio/audio_audit.tscn", "required", False),
+    "rpc": ("net/rpc_audit.tscn", "optional", False),
+    "level2d": ("level2d/level_audit_2d.tscn", "required", False),
+    "tiles": ("tileset/tileset_check.tscn", "required", False),
+    "anim2d": ("anim2d/anim_check_2d.tscn", "required", False),
+    "fit": ("anim/grip_fit.tscn", "required", False),
+    "physics": ("physics/physics_check.tscn", "required", False),
+    "save": ("saveload/save_check.tscn", "required", False),
+    "input": ("input/input_check.tscn", "optional", False),
+    "export": ("export/export_check.tscn", "optional", False),
+    "measure": ("measure/measure.tscn", None, False),
+    "shots": ("shots/shots.tscn", "required", True),
+    "replay": ("replay/replay.tscn", "required", False),
+}
+# Commands that aren't checks: no known findings or trend line after them.
+NOT_CHECKS = {"", "import", "load", "changed", "test", "check", "scenarios", "flaky", "dashboard", "again", "demo",
+              "help", "-h", "--help", "init", "install", "install-hook"}
+DEMO = ["load --skip res://addons", "level res://examples/level/level.json", "anim res://examples/anim/anim.json",
+        "fit res://examples/fit/fit.json", "ui res://examples/ui/ui.json", "assets res://examples/assets/assets.json",
+        "audio res://examples/audio/audio.json", "level2d res://examples/level2d/platformer.json",
+        "tiles res://examples/tileset/tiles.json", "physics res://examples/physics/physics.json",
+        "save res://examples/save/save.json", "input res://examples/input/input.json",
+        "export res://examples/export/export.json", "a11y res://examples/a11y/a11y.json",
+        "replay res://examples/replay/replay.json", "brief res://examples/brief/brief.md"]
+# A tool scene whose own script can't load never quits: stop as soon as Godot says so.
+ERROR_LINE = re.compile(r"SCRIPT ERROR: (Parse|Compile) Error|Failed to load script \"res://addons/godot_verify/")
+
+
+def godot_exe():
+    exe = os.environ.get("GODOT")
+    if exe:
+        return exe
+    for name in ("godot", "godot4", "Godot"):
+        found = shutil.which(name)
+        if found:
+            return found
+    return "C:/Tools/Godot/Godot_v4.7.2-stable_win64_console.exe"
+
+
+def stop_tree(proc):
+    """Stops a run and everything it started (the Windows console build starts the real Godot as a child)."""
+    try:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else:
+            import signal
+            os.killpg(proc.pid, signal.SIGKILL)
+    except OSError:
+        pass
+    try:
+        proc.kill()
+    except OSError:
+        pass
+
+
+class Runner:
+    def __init__(self, project):
+        self.project = project
+        self.exe = godot_exe()
+        self.timeout = float(os.environ.get("GV_TIMEOUT", "600"))
+
+    def check_exe(self):
+        if not (os.path.isfile(self.exe) or shutil.which(self.exe)):
+            print("Godot not found: %s (set GODOT to the console executable)" % self.exe, file=sys.stderr)
+            sys.exit(2)
+
+    def godot(self, args, windowed=False, quiet=False):
+        """Runs Godot with a timeout, streaming its output (without the banner). Returns the exit code;
+        124 when stopped by the timeout, 2 when the tool's own script failed to load."""
+        self.check_exe()
+        mode = [] if windowed or os.environ.get("GV_WINDOWED") else ["--headless"]
+        cmd = [self.exe] + mode + ["--path", self.project] + args
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                start_new_session=(os.name != "nt"))
+        state = {"broken": None, "lines": []}
+
+        def pump():
+            # Keep draining whatever happens: a full pipe would block Godot forever.
+            recent = []
+            for raw in proc.stdout:
+                line = raw.decode("utf-8", "replace").rstrip("\r\n")
+                if line.startswith("Godot Engine v"):
+                    continue
+                state["lines"].append(line)
+                if not quiet:
+                    try:
+                        print(line, flush=True)
+                    except (OSError, ValueError):
+                        pass
+                recent = (recent + [line])[-3:]
+                # A parse error in the addon itself (the error line, then "at: ... res://addons/godot_verify/...").
+                if state["broken"] is None and "res://addons/godot_verify/" in line and any(ERROR_LINE.search(r) or "Parse Error" in r for r in recent):
+                    state["broken"] = time.time()
+
+        reader = threading.Thread(target=pump, daemon=True)
+        reader.start()
+        start = time.time()
+        while proc.poll() is None:
+            time.sleep(0.1)
+            if state["broken"] is not None and time.time() - state["broken"] > 2.0:
+                stop_tree(proc)
+                reader.join(2)
+                print("STOPPED: a Game-Dev-Verify script failed to load (see the error above); nothing was checked", file=sys.stderr)
+                return 2
+            if time.time() - start > self.timeout:
+                stop_tree(proc)
+                reader.join(2)
+                print("STOPPED: no result after %.0fs (GV_TIMEOUT)" % self.timeout, file=sys.stderr)
+                return 124
+        reader.join(5)
+        self.last_output = state["lines"]
+        return proc.returncode
+
+    def do_import(self):
+        print("== Import ==", flush=True)
+        self.check_exe()
+        try:
+            res = subprocess.run([self.exe, "--headless", "--path", self.project, "--import"], stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, timeout=self.timeout)
+        except subprocess.TimeoutExpired:
+            print("STOPPED: import ran past %.0fs (GV_TIMEOUT)" % self.timeout, file=sys.stderr)
+            return 1
+        log = res.stdout.decode("utf-8", "replace")
+        if res.returncode != 0 or re.search(r"(^|[^_])ERROR:|SCRIPT ERROR|Parse Error", log):
+            print(log)
+            print("IMPORT FAILED (exit %d)" % res.returncode, file=sys.stderr)
+            return 1
+        print("ok")
+        return 0
+
+
+def find_project(argv):
+    if argv[:1] == ["--project"]:
+        return os.path.abspath(argv[1]), argv[2:]
+    if os.path.isfile(os.path.join(os.getcwd(), "project.godot")):
+        return os.getcwd(), argv
+    up = os.path.dirname(HERE)
+    return up, argv
+
+
+def python_cmd():
+    return [sys.executable, "-I"]
+
+
+def record_history(project, command, args, rc):
+    if command in ("", "dashboard", "import", "again", "demo", "help", "-h", "--help", "init", "install", "install-hook"):
+        return
+    folder = os.path.join(project, "reports", "gv")
+    try:
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "history.jsonl"), "a", encoding="utf-8", newline="\n") as fh:
+            fh.write(json.dumps({"time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "command": command,
+                                 "args": " ".join(args), "exit": rc}) + "\n")
+    except OSError:
+        pass
+
+
+def postrun(project, command, rc, args):
+    marker = os.path.join(project, "reports", "gv", ".last")
+    if command in NOT_CHECKS:
+        if os.path.exists(marker):
+            os.remove(marker)
+        return rc
+    if not os.path.exists(marker):
+        return rc
+    import postrun as post  # core/postrun.py
+    return post.main([project, str(rc)] + list(args))
+
+
+def usage():
+    print(__doc__.split("\n", 2)[2].strip())
+    return 2
+
+
+def cmd_install(target):
+    if not target or not os.path.isfile(os.path.join(target, "project.godot")):
+        print("usage: gv install PROJECT_DIR   (a folder with a project.godot)", file=sys.stderr)
+        return 2
+    target = os.path.abspath(target)
+    addon = os.path.join(target, "addons", "godot_verify")
+    if os.path.isdir(addon):
+        print("replacing addons/godot_verify (was there)")
+        shutil.rmtree(addon)
+    os.makedirs(os.path.join(target, "tools"), exist_ok=True)
+    shutil.copytree(os.path.join(REPO, "addons", "godot_verify"), addon)
+    print("copied addons/godot_verify")
+    for name in ("gv.py", "gv.sh", "gv.cmd"):
+        src, dst = os.path.join(HERE, name), os.path.join(target, "tools", name)
+        if not os.path.exists(src):
+            continue
+        if os.path.exists(dst) and open(src, "rb").read() != open(dst, "rb").read() and name != "gv.py":
+            shutil.copy(src, dst + ".new")
+            print("tools/%s exists and differs: wrote tools/%s.new instead (compare and replace by hand)" % (name, name))
+        else:
+            shutil.copy(src, dst)
+            print("copied tools/%s" % name)
+    for name, what in (("core", "dashboard, known findings, accessibility"), ("presets", "for gv init")):
+        dst = os.path.join(target, "tools", name)
+        if os.path.isdir(dst):
+            shutil.rmtree(dst)
+        shutil.copytree(os.path.join(REPO, name), dst, ignore=shutil.ignore_patterns("__pycache__"))
+        print("copied tools/%s (%s)" % (name, what))
+    skills = os.path.join(REPO, "skills")
+    for skill in sorted(os.listdir(skills)):
+        if skill.startswith("gv-"):
+            dst = os.path.join(target, ".claude", "skills", skill)
+            if os.path.isdir(dst):
+                shutil.rmtree(dst)
+            shutil.copytree(os.path.join(skills, skill), dst)
+            print("copied .claude/skills/%s" % skill)
+    print("next: tools/gv import, then tools/gv load --skip res://addons (see the gv-setup skill)")
+    return 0
+
+
+def cmd_init(project, preset):
+    path = os.path.join(PRESETS, "%s.json" % preset)
+    if not preset or not os.path.isfile(path):
+        names = " ".join(sorted(f[:-5] for f in os.listdir(PRESETS) if f.endswith(".json"))) if os.path.isdir(PRESETS) else ""
+        print("usage: gv init PRESET   (presets: %s)" % names, file=sys.stderr)
+        return 2
+    out_dir = os.path.join(project, "verify")
+    os.makedirs(out_dir, exist_ok=True)
+    for name, config in json.load(open(path, encoding="utf-8"))["configs"].items():
+        out = os.path.join(out_dir, name + ".json")
+        if os.path.exists(out):
+            print("kept verify/%s.json (exists)" % name)
+            continue
+        with open(out, "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(config, fh, indent=2)
+        print("wrote verify/%s.json" % name)
+    print("next: fill in each file's _todo (the gv-setup skill asks and measures), then run the checks")
+    return 0
+
+
+def cmd_install_hook(project):
+    try:
+        root = subprocess.run(["git", "-C", project, "rev-parse", "--show-toplevel"], stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL, check=True).stdout.decode().strip()
+    except (subprocess.CalledProcessError, OSError):
+        print("not a git repository: %s" % project, file=sys.stderr)
+        return 2
+    hook = os.path.join(root, ".git", "hooks", "pre-commit")
+    src = os.path.join(REPO, "hooks", "pre-commit")
+    if os.path.exists(hook) and open(hook, "rb").read() != open(src, "rb").read():
+        shutil.copy(src, hook + ".game-dev-verify")
+        print("a pre-commit hook exists: wrote %s.game-dev-verify instead (merge by hand)" % hook)
+    else:
+        shutil.copy(src, hook)
+        os.chmod(hook, 0o755)
+        print("installed %s (GV_SKIP=1 git commit ... skips it once)" % hook)
+    return 0
+
+
+def cmd_again(project, args):
+    want = args[0] if args else ""
+    found = None
+    try:
+        with open(os.path.join(project, "reports", "gv", "history.jsonl"), encoding="utf-8") as fh:
+            for line in fh:
+                try:
+                    run = json.loads(line)
+                except ValueError:
+                    continue
+                if not want or run.get("command") == want:
+                    found = run
+    except OSError:
+        pass
+    if not found:
+        print("nothing to run again%s (no run in reports/gv/history.jsonl)" % (" for " + want if want else ""), file=sys.stderr)
+        return 2
+    again = [found["command"]] + found.get("args", "").split() + args[1:]
+    print("again: gv %s" % " ".join(again), flush=True)
+    return main(["--project", project] + again)
+
+
+def cmd_demo(project):
+    if not os.path.isdir(os.path.join(project, "examples")):
+        print("demo runs in the game-dev-verify repository (it uses examples/)", file=sys.stderr)
+        return 2
+    for spec in DEMO:
+        parts = spec.split()
+        res = subprocess.run(python_cmd() + [os.path.abspath(__file__), "--project", project] + parts,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        out = res.stdout.decode("utf-8", "replace")
+        first = next((re.sub(r"^ +", "", l)[:110] for l in out.splitlines() if re.match(r"^ *(\[fail\]|fail |BROKEN)", l)), "")
+        verdict = {0: "pass", 1: "FAIL"}.get(res.returncode, "not run")
+        print("%-8s %-8s %s" % (parts[0], verdict, first), flush=True)
+    return cmd_dashboard(project)
+
+
+def cmd_dashboard(project):
+    import dashboard  # core/dashboard.py
+    folder = os.path.join(project, "reports", "gv")
+    if not os.path.isdir(folder):
+        print("no reports at %s: run a check first" % folder, file=sys.stderr)
+        return 2
+    out, reports = dashboard.build(folder)
+    print("dashboard: %d report(s) -> %s" % (len(reports), os.path.abspath(out)))
+    return 0
+
+
+def cmd_check(runner, project, args):
+    if runner.do_import():
+        return 1
+    print("== Load everything ==", flush=True)
+    if runner.godot([ADDON + "/load_check/load_all.tscn", "--"] + args):
+        return 1
+    print("== Tests ==", flush=True)
+    if runner.godot([ADDON + "/load_check/run_tests.tscn"]):
+        return 1
+    suites = []
+    core_tests = os.path.join(project, "tests", "core")
+    if os.path.isdir(core_tests):
+        suites += [("Core: " + f[:-3], os.path.join(core_tests, f)) for f in sorted(os.listdir(core_tests)) if f.startswith("test_") and f.endswith(".py")]
+    for name, rel in (("Skills", ("tests", "skills", "test_skills.py")), ("MCP server", ("tests", "mcp", "test_mcp.py"))):
+        if os.path.isfile(os.path.join(project, *rel)):
+            suites.append((name, os.path.join(project, *rel)))
+    for name, path in suites:
+        print("== %s ==" % name, flush=True)
+        env = dict(os.environ, GV_PROJECT=project, GODOT=runner.exe)
+        res = subprocess.run(python_cmd() + [path], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
+        print("\n".join(res.stdout.decode("utf-8", "replace").rstrip().splitlines()[-3:]), flush=True)
+        if res.returncode:
+            return 1
+    return 0
+
+
+def dispatch(project, command, args):
+    runner = Runner(project)
+    if command in ("", "help", "-h", "--help"):
+        return usage()
+    if command == "install":
+        return cmd_install(args[0] if args else "")
+    if command == "init":
+        return cmd_init(project, args[0] if args else "")
+    if command == "install-hook":
+        return cmd_install_hook(project)
+    if command == "import":
+        return runner.do_import()
+    if command == "again":
+        return cmd_again(project, args)
+    if command == "demo":
+        return cmd_demo(project)
+    if command == "dashboard":
+        return cmd_dashboard(project)
+    if command == "check":
+        return cmd_check(runner, project, args)
+    if command == "a11y":
+        if not args:
+            print("usage: gv a11y CONFIG", file=sys.stderr)
+            return 2
+        import a11y  # core/a11y.py
+        return a11y.main([project] + args)
+    if command == "changed":
+        ref = args[0] if args else "HEAD"
+        return runner.godot([ADDON + "/load_check/load_all.tscn", "--", "--changed", ref] + args[1:])
+    if command == "brief":
+        if not args:
+            print("usage: gv brief res://docs/brief.md", file=sys.stderr)
+            return 2
+        return runner.godot([ADDON + "/brief/brief.tscn", "--", "--brief", args[0]] + args[1:])
+    if command not in TOOLS:
+        usage()
+        return 2
+    scene, config, windowed = TOOLS[command]
+    rest = list(args)
+    if config == "required":
+        if not rest or rest[0].startswith("-"):
+            print("usage: gv %s CONFIG [options]" % command, file=sys.stderr)
+            return 2
+        rest = ["--config", rest[0]] + rest[1:]
+    elif config == "optional" and rest and not rest[0].startswith("-"):
+        rest = ["--config", rest[0]] + rest[1:]
+    pre = ["--fixed-fps", "60"] if command == "perf" else []  # every frame steps physics once
+    windowed = windowed or (command == "replay" and "--record" in rest)  # recording needs a person
+    return runner.godot(pre + [ADDON + "/" + scene, "--"] + rest, windowed=windowed)
+
+
+def main(argv):
+    # Godot prints any Unicode (pseudo-localised UI text); a cp1252 console must not stop on it.
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
+    project, argv = find_project(argv)
+    command = argv[0] if argv else ""
+    args = argv[1:]
+    marker = os.path.join(project, "reports", "gv", ".last")
+    if command not in NOT_CHECKS and os.path.exists(marker):
+        os.remove(marker)
+    try:
+        rc = dispatch(project, command, args)
+    except KeyboardInterrupt:
+        rc = 130
+    rc = postrun(project, command, rc, args)
+    record_history(project, command, args, rc)
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

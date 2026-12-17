@@ -1,0 +1,123 @@
+"""bin/gv.py: commands become the right Godot calls; a broken tool script or a hang stops the run."""
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+sys.path.insert(0, os.path.join(ROOT, "bin"))
+import gv  # noqa: E402
+
+
+class Calls(unittest.TestCase):
+    def setUp(self):
+        self.calls = []
+        self.orig = gv.Runner.godot
+        gv.Runner.godot = lambda runner, args, windowed=False, quiet=False: self.calls.append((args, windowed)) or 0
+        self.project = tempfile.mkdtemp()
+
+    def tearDown(self):
+        gv.Runner.godot = self.orig
+        shutil.rmtree(self.project)
+
+    def run_gv(self, *argv):
+        return gv.main(["--project", self.project] + list(argv))
+
+    def test_config_required_optional_and_none(self):
+        self.assertEqual(self.run_gv("level", "res://verify/level.json", "--scene", "res://x.tscn"), 0)
+        self.assertEqual(self.calls[-1][0], ["res://addons/godot_verify/level_audit/level_audit.tscn", "--", "--config",
+                                             "res://verify/level.json", "--scene", "res://x.tscn"])
+        self.assertEqual(self.run_gv("level"), 2, "a missing config is not run")
+        self.run_gv("input", "--new")
+        self.assertEqual(self.calls[-1][0][-1], "--new", "an optional config can be left out")
+        self.run_gv("input", "res://i.json")
+        self.assertEqual(self.calls[-1][0][-2:], ["--config", "res://i.json"])
+        self.run_gv("changed")
+        self.assertEqual(self.calls[-1][0][-2:], ["--changed", "HEAD"])
+
+    def test_windowed_and_perf(self):
+        self.run_gv("shots", "c.json")
+        self.assertTrue(self.calls[-1][1])
+        self.run_gv("replay", "c.json", "--record", "walk")
+        self.assertTrue(self.calls[-1][1], "recording needs a window")
+        self.run_gv("replay", "c.json")
+        self.assertFalse(self.calls[-1][1])
+        self.run_gv("perf", "c.json")
+        self.assertEqual(self.calls[-1][0][:2], ["--fixed-fps", "60"])
+
+    def test_history_and_again(self):
+        self.run_gv("tiles", "res://t.json")
+        self.run_gv("level", "res://l.json")
+        self.run_gv("again", "tiles", "--new")
+        self.assertEqual(self.calls[-1][0][-3:], ["--config", "res://t.json", "--new"])
+        runs = [json.loads(l) for l in open(os.path.join(self.project, "reports", "gv", "history.jsonl"))]
+        self.assertEqual([r["command"] for r in runs], ["tiles", "level", "tiles"])
+        self.assertEqual(self.run_gv("again", "nosuch"), 2)
+
+    def test_unknown_command(self):
+        self.assertEqual(self.run_gv("nosuch"), 2)
+
+
+FAKE = r'''
+import sys, time
+mode = sys.argv[sys.argv.index("--path") + 2]
+if mode == "broken":
+    print("SCRIPT ERROR: Parse Error: Expected parameter name.", flush=True)
+    print("   at: GDScript::reload (res://addons/godot_verify/physics/physics_check.gd:300)", flush=True)
+elif mode == "unicode":
+    print("éè中文 " * 20000, flush=True)
+    sys.exit(1)
+time.sleep(60)
+'''
+
+
+class Runs(unittest.TestCase):
+    """A fake Godot (a Python script) behind the real Runner."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        fake = os.path.join(self.dir, "fake_godot.py")
+        with open(fake, "w", encoding="utf-8") as fh:
+            fh.write(FAKE)
+        self.runner = gv.Runner(self.dir)
+        self.runner.exe = sys.executable
+        self.fake = fake
+
+    def tearDown(self):
+        shutil.rmtree(self.dir)
+
+    def go(self, mode, timeout=30):
+        self.runner.timeout = timeout
+        orig = self.runner.check_exe
+        self.runner.check_exe = lambda: None
+        # The Runner puts --headless --path PROJECT first; the fake reads its mode after the path.
+        self.runner.exe = sys.executable
+        args = [mode]
+        real_popen = gv.subprocess.Popen
+        def popen(cmd, **kw):
+            return real_popen([sys.executable, self.fake] + cmd[1:], **kw)
+        gv.subprocess.Popen = popen
+        try:
+            return self.runner.godot(args, quiet=True)
+        finally:
+            gv.subprocess.Popen = real_popen
+            self.runner.check_exe = orig
+
+    def test_broken_tool_script_stops_fast(self):
+        import time
+        start = time.time()
+        self.assertEqual(self.go("broken"), 2)
+        self.assertLess(time.time() - start, 10)
+
+    def test_timeout(self):
+        self.assertEqual(self.go("sleep", timeout=2), 124)
+
+    def test_lots_of_unicode_output(self):
+        self.assertEqual(self.go("unicode"), 1, "a big non-ASCII output is drained, not a hang")
+
+
+if __name__ == "__main__":
+    unittest.main()

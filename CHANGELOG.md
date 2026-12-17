@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- `gv` is Python now (`bin/gv.py`); `gv.sh` (bash, zsh) and `gv.cmd` (PowerShell, cmd) run it, so Windows
+  needs no Git Bash. A run whose own tool script fails to load stops in seconds instead of at the timeout;
+  a stopped run takes the Godot it started with it; Godot output in any language can't stall a run.
+- Known findings, trends and the accessibility check run in the engine-neutral core (`core/`).
+
 ## 0.5.0
 
 - New checks: `physics` (falls, explosions, jitter, tunneling), `save` (save/load round trip), `input`

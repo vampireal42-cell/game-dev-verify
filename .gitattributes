@@ -12,3 +12,4 @@
 /examples export-ignore
 /.github export-ignore
 /docs/images export-ignore
+*.cmd text eol=crlf

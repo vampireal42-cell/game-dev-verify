@@ -20,6 +20,8 @@ func _run() -> void:
 	if config_path.is_empty():
 		errors.append("--config is required")
 	var scene_path: String = GVConfig.arg(args, "--scene", str(config.get("scene", "")))
+	for t: String in GVConfig.typos(config):
+		printerr("  config ", t)
 	var scene: PackedScene = load(scene_path) as PackedScene if ResourceLoader.exists(scene_path) else null
 	if errors.is_empty() and scene == null:
 		errors.append("level scene not found or not a scene: '%s' (--scene or the config's \"scene\")" % scene_path)
