@@ -1,0 +1,16 @@
+{
+  "shots": [
+    {
+      "name": "menu",
+      "scene": "res://examples/ui/menu.tscn",
+      "size": [
+        640,
+        360
+      ],
+      "frames": 5
+    }
+  ],
+  "baselines": "res://examples/shots/baselines",
+  "pixel_tolerance": 0.1,
+  "max_changed": 0.0005
+}

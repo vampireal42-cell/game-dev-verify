@@ -13,7 +13,7 @@ const CHECKS: Dictionary = {
 	"load": ["load_check/load_all.tscn", false], "test": ["load_check/run_tests.tscn", false],
 	"map": ["health/map.tscn", false], "health": ["health/health.tscn", false], "rpc": ["net/rpc_audit.tscn", false],
 	"pieces": ["piece_check/piece_check.tscn", true], "level": ["level_audit/level_audit.tscn", true],
-	"anim": ["anim/anim_check.tscn", true], "fit": ["anim/grip_fit.tscn", true], "ui": ["ui/ui_check.tscn", true], "audio": ["audio/audio_audit.tscn", true],
+	"anim": ["anim/anim_check.tscn", true], "fit": ["anim/grip_fit.tscn", true], "replay": ["replay/replay.tscn", true], "ui": ["ui/ui_check.tscn", true], "audio": ["audio/audio_audit.tscn", true],
 	"assets": ["assets/asset_audit.tscn", true], "data": ["health/data_check.tscn", true], "perf": ["perf/perf_probe.tscn", true],
 	"coop": ["coop_smoke/coop_smoke.tscn", true], "level2d": ["level2d/level_audit_2d.tscn", true],
 	"tiles": ["tileset/tileset_check.tscn", true], "anim2d": ["anim2d/anim_check_2d.tscn", true],

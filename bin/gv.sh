@@ -28,6 +28,7 @@
 #   anim2d CONFIG          2D animation: sprite frames (sizes, jitter), Skeleton2D clips (feet, pops, loops, held items)
 #   fit CONFIG             where each held item should sit in the hand (anim config); --write, --sheets
 #   dashboard              build reports/gv/index.html from every check's last report and the run history
+#   shots CONFIG           screenshot regression against baselines (windowed; --accept NAME|all)
 #   replay CONFIG          replay recorded input; fail if the route changed (--record NAME, --update)
 #   brief FILE             grade a design brief's tagged lines: built / broken / missing / unchecked
 #   check                  import + load + test: the full self-check
@@ -252,6 +253,7 @@ case "$command" in
 		core="$HERE/core"
 		[ -d "$core" ] || core="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/core"
 		python3 -I "$core/dashboard.py" "$PROJECT/reports/gv" 2>/dev/null || python -I "$core/dashboard.py" "$PROJECT/reports/gv" ;;
+	shots) need_config shots "$@"; config="$1"; shift; GV_WINDOWED=1 godot "$ADDON/shots/shots.tscn" -- --config "$config" "$@" ;;
 	replay) need_config replay "$@"; config="$1"; shift
 		# Recording needs a window and a person playing.
 		case " $* " in *" --record "*) GV_WINDOWED=1 ;; esac

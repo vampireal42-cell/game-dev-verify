@@ -17,6 +17,16 @@ const DEFAULT_B_MAX_FAILS: int = 3
 const DIR: String = "res://reports/gv"
 
 
+## Puts a .gdignore in reports/gv so Godot doesn't import the report images into the project.
+static func hide_from_import() -> void:
+	var marker: String = DIR + "/.gdignore"
+	if not FileAccess.file_exists(marker):
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
+		var f := FileAccess.open(marker, FileAccess.WRITE)
+		if f != null:
+			f.close()
+
+
 static func default_out(name: String) -> String:
 	return "%s/%s.md" % [DIR, name]
 
@@ -63,6 +73,7 @@ static func write_text(path: String, text: String) -> bool:
 	var folder: String = path.get_base_dir()
 	if not folder.is_empty() and not DirAccess.dir_exists_absolute(folder):
 		DirAccess.make_dir_recursive_absolute(folder)
+	hide_from_import()
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
 		printerr("could not write %s (%s)" % [path, error_string(FileAccess.get_open_error())])
