@@ -65,7 +65,11 @@ func test_exists() -> void:
 
 func test_every_tool_scene_exists() -> void:
 	for tool: String in GVBrief.TOOLS:
-		var scene: String = GVBrief.ADDON + str((GVBrief.TOOLS[tool] as Array)[0])
+		var target: String = str((GVBrief.TOOLS[tool] as Array)[0])
+		if target.begins_with("core:"):
+			assert_true(FileAccess.file_exists("res://core/" + target.trim_prefix("core:")), "%s -> core/%s" % [tool, target])
+			continue
+		var scene: String = GVBrief.ADDON + target
 		assert_true(ResourceLoader.exists(scene), "%s -> %s" % [tool, scene])
 
 

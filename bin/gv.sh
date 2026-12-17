@@ -87,7 +87,7 @@ if [ "${1:-}" = "install" ]; then
 	fi
 	rm -rf "$target/tools/core"
 	cp -r "$src/core" "$target/tools/core"
-	echo "copied tools/core (dashboard)"
+	echo "copied tools/core (dashboard, known findings, accessibility)"
 	rm -rf "$target/tools/presets"
 	cp -r "$src/presets" "$target/tools/presets"
 	echo "copied tools/presets (for gv.sh init)"
@@ -295,7 +295,7 @@ case "$command" in
 	save) need_config save "$@"; config="$1"; shift; godot "$ADDON/saveload/save_check.tscn" -- --config "$config" "$@" ;;
 	input) if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then c="$1"; shift; set -- --config "$c" "$@"; fi; godot "$ADDON/input/input_check.tscn" -- "$@" ;;
 	export) if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then c="$1"; shift; set -- --config "$c" "$@"; fi; godot "$ADDON/export/export_check.tscn" -- "$@" ;;
-	a11y) need_config a11y "$@"; config="$1"; shift; godot "$ADDON/a11y/a11y_check.tscn" -- --config "$config" "$@" ;;
+	a11y) need_config a11y "$@"; config="$1"; shift; "$PY" -I "$CORE/a11y.py" "$PROJECT" "$config" "$@" ;;
 	measure) godot "$ADDON/measure/measure.tscn" -- "$@" ;;
 	again)
 		# Re-run a check exactly as it last ran (from reports/gv/history.jsonl), plus any extra args:

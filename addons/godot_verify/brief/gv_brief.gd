@@ -28,7 +28,7 @@ const TOOLS: Dictionary = {
 	"level2d": ["level2d/level_audit_2d.tscn", true], "tiles": ["tileset/tileset_check.tscn", true], "anim2d": ["anim2d/anim_check_2d.tscn", true],
 	"replay": ["replay/replay.tscn", true], "shots": ["shots/shots.tscn", true],
 	"physics": ["physics/physics_check.tscn", true], "save": ["saveload/save_check.tscn", true],
-	"input": ["input/input_check.tscn", true], "export": ["export/export_check.tscn", true], "a11y": ["a11y/a11y_check.tscn", true],
+	"input": ["input/input_check.tscn", true], "export": ["export/export_check.tscn", true], "a11y": ["core:a11y.py", true],
 }
 
 ## Parsed lines: {"line": int, "text": String, "tool": String, "args": PackedStringArray, "filters": Dictionary}
@@ -104,20 +104,35 @@ func run_one(tool: String, args: PackedStringArray, out_md: String, seconds: int
 		return {"code": 2, "findings": [], "count": 0, "error": "no check called '%s' (one of: exists, %s)" % [tool, ", ".join(TOOLS.keys())]}
 	var spec: Array = TOOLS[tool]
 	var cmd: PackedStringArray = ["--headless", "--path", ProjectSettings.globalize_path("res://"), ADDON + str(spec[0]), "--"]
+	var exe: String = OS.get_executable_path()
 	var rest: PackedStringArray = args.duplicate()
-	if bool(spec[1]):
+	# Engine-neutral checks are Python in core/ (this repo) or tools/core/ (an installed project).
+	if str(spec[0]).begins_with("core:"):
+		var script: String = ""
+		for dir: String in ["res://core", "res://tools/core"]:
+			if FileAccess.file_exists(dir.path_join(str(spec[0]).trim_prefix("core:"))):
+				script = ProjectSettings.globalize_path(dir.path_join(str(spec[0]).trim_prefix("core:")))
+		exe = "python3" if OS.get_name() != "Windows" else "python"
+		if script.is_empty() or rest.is_empty():
+			return {"code": 2, "findings": [], "count": 0, "error": "%s needs Python 3, core/%s and a config" % [tool, str(spec[0]).trim_prefix("core:")]}
+		cmd = PackedStringArray(["-I", script, ProjectSettings.globalize_path("res://"), rest[0]])
+		cmd.append_array(rest.slice(1))
+		cmd.append_array(["--out", ProjectSettings.globalize_path(out_md)])
+		rest = PackedStringArray()
+	elif bool(spec[1]):
 		if rest.is_empty():
 			return {"code": 2, "findings": [], "count": 0, "error": "%s needs a config" % tool}
 		cmd.append_array(["--config", rest[0]])
 		rest = rest.slice(1)
-	cmd.append_array(rest)
-	cmd.append_array(["--out", out_md])
+	if not str(spec[0]).begins_with("core:"):
+		cmd.append_array(rest)
+		cmd.append_array(["--out", out_md])
 	var json_path: String = out_md.get_basename() + ".json"
 	if FileAccess.file_exists(json_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(json_path))
-	var pid: int = OS.create_process(OS.get_executable_path(), cmd)
+	var pid: int = OS.create_process(exe, cmd)
 	if pid <= 0:
-		return {"code": 2, "findings": [], "count": 0, "error": "could not start Godot"}
+		return {"code": 2, "findings": [], "count": 0, "error": "could not start %s" % exe}
 	var started: int = Time.get_ticks_msec()
 	while OS.is_process_running(pid):
 		if Time.get_ticks_msec() - started > seconds * 1000:

@@ -37,5 +37,10 @@ what was checked (`Looked at 12 area(s).`), so "nothing was checked" can't hide.
 Images (render sheets, screenshot diffs) go anywhere under `reports/gv/`, named starting with the check's
 name, or are named by absolute path in the `.md`.
 
+`reports/gv/.last`: the absolute path of the `.json` report this run wrote. The wrapper's post-run step
+(`core/postrun.py`) reads it to apply known findings (`verify/known/NAME.json`; `"known_handled": true`
+in a report that did this itself) and append `reports/gv/trend.jsonl`
+(`{"time", "report", "count", "fails", "warns"}`). Optional `"fail_on": "warn"` makes warnings fail.
+
 `reports/gv/history.jsonl`: one line per run, appended by the wrapper:
 `{"time": "2026-12-17T05:53:46Z", "command": "replay", "args": "res://verify/replay.json", "exit": 0}`.
