@@ -5,3 +5,4 @@ tmp/
 /reports/
 evals/results/
 __pycache__/
+*.translation
