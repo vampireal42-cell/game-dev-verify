@@ -42,6 +42,7 @@
 - Unreal play checks: `monkey`, `determinism`, `replay` and `bot`, played in the editor with Enhanced
   Input actions injected one fixed frame at a time, and the `gvx-playtest` skill. `unreal/Example` gets
   L_Play with a hero, a leaf that drifts at random and a sealed pen, made in Blueprints.
+- docs/with-ccgs.md: using game-dev-verify in a Claude-Code-Game-Studios project.
 - `gv-flaky` and `gv-soak` rewritten in our own words.
 - docs/STUDIO.md: the design for the studio built on game-dev-verify (draft).
 - Unreal setup: `gv-unreal measure` (the player's capsule and speeds, markers and cameras per map, rigs,

@@ -352,6 +352,13 @@ claude plugin eval . --tag integrity --runs 1      # the skills with real agents
 The rest are in [examples/](examples/). [docs/LESSONS.md](docs/LESSONS.md) says why each check exists, from
 the bugs that made it necessary.
 
+## Using it with an agent studio
+
+game-dev-verify works inside projects run by agent-studio setups. For
+[Claude-Code-Game-Studios](https://github.com/Donchitos/Claude-Code-Game-Studios), see
+[docs/with-ccgs.md](docs/with-ccgs.md): where it installs, and how its checks back a story's evidence and
+a phase gate.
+
 ## Credits
 
 MIT licensed ([LICENSE](LICENSE)).
