@@ -1,6 +1,6 @@
 ---
 name: gv-verify
-description: Pick and run the right game-dev-verify checks for what just changed (load check, tests, pieces, levels, animation, UI, audio, assets, data, network, perf), and report exactly what was looked at. Use after any change to a Godot project, before saying work is done.
+description: Pick and run the right game-dev-verify checks for what just changed (load check, tests, pieces, levels, animation, UI, audio, assets, data, save/load, physics, input map, export, accessibility, network, perf), and report exactly what was looked at. Use after any change to a Godot project, before saying work is done, and when someone asks how to find or check a problem across the game.
 ---
 
 Checks pick themselves by what changed. Running everything after every small edit wastes minutes; running nothing ships broken files. `tools/gv.sh` is the wrapper (`bin/gv.sh` inside the game-dev-verify repo itself).
@@ -24,6 +24,7 @@ Checks pick themselves by what changed. Running everything after every small edi
    | imported models, textures or sounds | `/gv-assets` |
    | renamed or moved nodes, methods, signals; data resources | `/gv-health` (`health`, `data`; refresh `map`) |
    | RPCs | `tools/gv.sh rpc` (see `/gv-coop-smoke`) |
+   | physics, save/load, input actions, export, colours or subtitles; or a player reports one of those | `/gv-systems` |
    | physics bodies, colliders, projectiles | `tools/gv.sh physics verify/physics.json` |
    | the save system, or anything it saves (new fields, new persist nodes) | `tools/gv.sh save verify/save.json` |
    | input actions, or code that reads them | `tools/gv.sh input` |

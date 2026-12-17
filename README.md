@@ -6,15 +6,15 @@
 [![Godot 4.7+](https://img.shields.io/badge/Godot-4.7%2B-478cbf.svg)](https://godotengine.org)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757.svg)](#install)
 [![Checks](https://img.shields.io/badge/checks-33-blue.svg)](#the-checks)
-[![Skills](https://img.shields.io/badge/skills-17-blue.svg)](#skills-for-agents)
+[![Skills](https://img.shields.io/badge/skills-18-blue.svg)](#skills-for-agents)
 
 An agent can add a door, retarget a rifle animation or restyle a menu in seconds, and then tell you it
 works. It doesn't know that the player no longer fits through the door, that the stock now goes through
 the character's face, or that the Quit button falls off the screen at 1280x800. Neither do you, until
 you play it.
 
-Game-Dev-Verify is **checks, not hands**: 28 tools that look inside the running engine and answer with
-numbers, and 17 skills that tell an agent which checks to run, how to read them, and what it must never
+Game-Dev-Verify is **checks, not hands**: 33 checks that look inside the running engine and answer with
+numbers, and 18 skills that tell an agent which checks to run, how to read them, and what it must never
 do to make them pass. Godot 4 today, built so Unity and Unreal can follow ([docs/engines.md](docs/engines.md)).
 
 ![gv demo: sixteen example checks in about a minute, each catching the bug its example hides](docs/images/demo.svg)
@@ -163,7 +163,9 @@ changed.
 
 **Every check** also takes `--accept-known` (today's findings are known; they're saved in `verify/known/`)
 and `--new` (known findings become notes, so only new problems fail): useful in a big game with old
-problems. `gv.sh again [CHECK]` re-runs a check exactly as it last ran, for fix-and-recheck loops.
+problems. `gv.sh again [CHECK]` re-runs a check exactly as it last ran, for fix-and-recheck loops, and
+`gv.sh all` runs every check that has a config in `verify/` (most in a single Godot launch) and ends with
+a table.
 
 Your game's rules (body sizes, jump lengths, budgets, limits) live in one JSON config per check, usually
 in `verify/`. Each folder in [examples/](examples/) is a working config with a small neutral scene that is
@@ -187,6 +189,7 @@ Claude Code skills, in [skills/](skills/):
 | `gv-audio` | After adding sounds or changing buses. |
 | `gv-assets` | After importing models, textures or sounds. |
 | `gv-regression` | After visual, level or movement changes: screenshots, input replay, the dashboard. |
+| `gv-systems` | Save/load, physics, input map, export and accessibility: when a player reports a lost save, a bullet through a wall, a dead key or colours they can't tell apart; before a release. |
 | `gv-coop-smoke` | After changing networking. |
 | `gv-perf` | After adding per-frame work, or when it's slow. |
 | `gv-soak` | Before long-session builds. |
