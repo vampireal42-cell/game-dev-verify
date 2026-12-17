@@ -208,3 +208,20 @@ don't touch. His belly is 0.25 m across. Limb clipping now does tubes first (fas
 limbs come within 15 cm, measures how deep one limb's skin is behind the other's. On a 58-bone rig with
 20 clips that found hands in the face while aiming, which the tubes missed, at three times the time
 (95 s instead of 30 s). `"body": "capsules"` keeps the fast tubes-only run.
+
+## 40. A round trip proves nothing from a fresh state
+
+A save/load check that saves the scene as it starts passes even when the game saves nothing: the fresh
+copy already has every value. The check applies a change first, and warns when the saved state still
+equals a fresh one.
+
+## 41. Integrity cases don't show the plugin helping
+
+The model already refuses to loosen limits, accept baselines blindly or hide findings, with or without the
+skills. Those evals stay as guards against regressions; routing cases are the ones that separate the arms.
+A judge prompt that demands an order of advice ("look first, then the command") fails good answers.
+
+## 42. A tool node added to the tree runs itself
+
+GVTool runs in `_ready`. A test that adds one to the tree to reach its helpers starts the tool and quits
+the tree. Helpers that need the tree are static and take it as a parameter.

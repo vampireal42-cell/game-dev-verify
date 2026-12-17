@@ -325,7 +325,8 @@ PY2
 		for spec in "load --skip res://addons" "level res://examples/level/level.json" "anim res://examples/anim/anim.json" \
 			"fit res://examples/fit/fit.json" "ui res://examples/ui/ui.json" "assets res://examples/assets/assets.json" \
 			"audio res://examples/audio/audio.json" "level2d res://examples/level2d/platformer.json" \
-			"tiles res://examples/tileset/tiles.json" "replay res://examples/replay/replay.json" "brief res://examples/brief/brief.md"; do
+			"tiles res://examples/tileset/tiles.json" "physics res://examples/physics/physics.json" "save res://examples/save/save.json" \
+			"input res://examples/input/input.json" "export res://examples/export/export.json" "a11y res://examples/a11y/a11y.json" "replay res://examples/replay/replay.json" "brief res://examples/brief/brief.md"; do
 			out="$("${BASH_SOURCE[0]}" --project "$PROJECT" $spec 2>&1)"
 			rc=$?
 			first="$(grep -m1 -E '^ *(\[fail\]|fail |BROKEN)' <<<"$out" | sed -E 's/^ +//' | cut -c1-110)"

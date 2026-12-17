@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.0
+
+- New checks: `physics` (falls, explosions, jitter, tunneling), `save` (save/load round trip), `input`
+  (input map against the code), `export` (presets, templates, dropped files, `--build`), `a11y`
+  (colour-blind colour pairs and views, subtitle timing); co-op smoke `same` keys catch desync.
+- Every check: `--accept-known` and `--new` (only new findings fail); `gv.sh again` re-runs a check as it last ran.
+- `gv.sh measure` reads bodies, rigs, levels and settings for setup; the dashboard draws trend lines.
+- Screenshots: one-pixel shift tolerance, ignore rectangles and nodes, a fixed random seed (replays too).
+- Animation: limb clipping measured on the skin; the IK target aimed at the palm; a verdict when no clip
+  suits the rig; the grip fit for items placed by code.
+- Three integrity evals.
+
 ## 0.4.0: Game-Dev-Verify
 
 - Renamed from godot-verify; Godot first, with an engine-neutral core: the report format, the dashboard,

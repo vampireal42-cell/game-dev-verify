@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Godot 4.7+](https://img.shields.io/badge/Godot-4.7%2B-478cbf.svg)](https://godotengine.org)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757.svg)](#install)
-[![Checks](https://img.shields.io/badge/checks-28-blue.svg)](#the-checks)
+[![Checks](https://img.shields.io/badge/checks-33-blue.svg)](#the-checks)
 [![Skills](https://img.shields.io/badge/skills-17-blue.svg)](#skills-for-agents)
 
 An agent can add a door, retarget a rifle animation or restyle a menu in seconds, and then tell you it
@@ -41,7 +41,11 @@ LEVEL AUDIT FAILED (an area graded C or worse)
 | A menu that breaks at another resolution or in a longer language | `ui`: every screen at several sizes, and with every string 40% longer |
 | A model imported 100x too big or lying on its side | `assets`: real size, pivot, up axis, mirrored scale |
 | Something that used to look or play right and now doesn't | `shots`, `replay`: screenshot baselines and recorded play-throughs |
-| "Co-op works", tested with one player | `coop`: a real host and clients, late joiners, lag and loss |
+| "Co-op works", tested with one player | `coop`: a real host and clients, late joiners, lag and loss, and whether they agree |
+| Crates through the floor, a bullet through a thin wall | `physics`: falls, explosions, jitter, tunneling |
+| "Saving works", but the gold isn't in the file | `save`: save, reload, compare |
+| An action the code reads but no key presses; a build that leaves its data behind | `input`, `export` |
+| Red and green teams; subtitles gone before anyone can read them | `a11y`: colour-blind views, subtitle timing |
 | "It's done", with half the design brief unproven | `brief`: each line graded built, broken, missing or unchecked |
 
 Every check exits 0 (passed), 1 (failed) or 2 (**not run, which is never a pass**), prints what it looked
@@ -105,13 +109,14 @@ changed.
 | Kit pieces | `gv.sh pieces CONFIG` | Modular pieces before you build with them: collision vs mesh, z-fighting, who fits through, walkable tops. |
 | 2D level | `gv.sh level2d CONFIG` | Platformer jump chains to every goal; top-down paths for the body's size; doors; spawns inside walls. |
 | TileSet | `gv.sh tiles CONFIG` | Collision against drawn pixels: invisible walls, missing collision, shapes sticking out of the tile. |
+| Physics | `gv.sh physics CONFIG` | Bodies falling out of the world, exploding apart, never settling; walls a fast ball passes through. |
 
 **Characters and animation**
 
 | Check | Run | Answers |
 |---|---|---|
 | Animation | `gv.sh anim CONFIG` | Every clip, frame by frame: held items (in the hand, out of the skinned body, second hand on the foregrip, aimed, upright), limbs through the body, feet sinking, floating or sliding, loops, snaps, AnimationTree states, the rig. IK and other skeleton modifiers included. |
-| Grip fit | `gv.sh fit CONFIG` | Where a held item belongs: searches position and rotation over every hold frame; adds support-hand IK; says when the clips disagree or the arm can't reach. |
+| Grip fit | `gv.sh fit CONFIG` | Where a held item belongs: searches position and rotation over every hold frame; adds support-hand IK and aims it at the palm; says when the clips disagree, the arm can't reach, or no clip suits the rig. Also for items the game places in code (`runtime`). |
 | 2D animation | `gv.sh anim2d CONFIG` | Sprite frames whose feet jump, Skeleton2D clips off the floor, pops, loops, drifting held items. |
 | Render sheets | `gv.sh sheet CONFIG` | Front, side and top views with bounds, bones and marked points, in one picture. |
 
@@ -124,13 +129,17 @@ changed.
 | Audio | `gv.sh audio CONFIG` | Loudness (LUFS) and peaks per category, missing and unused sounds, wrong buses, sounds that must play on cue. |
 | Assets | `gv.sh assets CONFIG` | Real size, pivot, up axis, mirrored scale, triangles, collision, textures; credits and an AI-use disclosure. |
 | Data | `gv.sh data CONFIG` | Resource files: required fields, ranges, unique ids, and a balance table. |
+| Accessibility | `gv.sh a11y CONFIG` | Colours colour-blind players can't tell apart, colour-blind views of your screenshots, subtitle reading speed, length and overlap. |
+| Input map | `gv.sh input [CONFIG]` | Actions the code reads that don't exist, unbound actions, one key on two actions, no gamepad, no rebinding. |
 
 **Play, multiplayer and performance**
 
 | Check | Run | Answers |
 |---|---|---|
 | Input replay | `gv.sh replay CONFIG` | A recorded play-through fed back frame by frame: fails when the player leaves the route or gets stuck. |
-| Co-op smoke | `gv.sh coop CONFIG` | A real host and clients on this machine, stepped in sync, with lag, loss, leavers and late joiners. |
+| Co-op smoke | `gv.sh coop CONFIG` | A real host and clients on this machine, stepped in sync, with lag, loss, leavers and late joiners; `same` keys catch desync. |
+| Save/load | `gv.sh save CONFIG` | The game's own save, a fresh load, and every value and persist node compared. |
+| Export | `gv.sh export [CONFIG]` | Presets, templates, files the export drops (excluded, or data the code opens that isn't shipped); `--build` exports for real. |
 | Perf probe | `gv.sh perf CONFIG` | Average and worst frame, what switching each thing off saves, the costliest scripts, hitches along a camera tour. |
 | Soak | `gv.sh soak CONFIG` | Minutes of one scene: orphan nodes, objects, memory and late hitches. |
 | Eyes | MCP `eyes_*` | The running game for an agent: scene tree, state, input, screenshots. Localhost only, token protected. |
@@ -140,7 +149,8 @@ changed.
 | Check | Run | Answers |
 |---|---|---|
 | Design brief | `gv.sh brief FILE.md` | Each line of the brief graded built, broken (quoting the finding), missing or unchecked, from a tag naming the check that proves it. |
-| Dashboard | `gv.sh dashboard` | `reports/gv/index.html`: every check's last result, the runs over time, the brief, every finding and picture. |
+| Dashboard | `gv.sh dashboard` | `reports/gv/index.html`: every check's last result with its trend line, the runs over time, the brief, every finding and picture. |
+| Measure | `gv.sh measure` | Player bodies, rigs, levels, screens, gravity and input actions read from the project, for setup. |
 
 **Every check** also takes `--accept-known` (today's findings are known; they're saved in `verify/known/`)
 and `--new` (known findings become notes, so only new problems fail): useful in a big game with old

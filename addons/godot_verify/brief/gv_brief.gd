@@ -27,6 +27,8 @@ const TOOLS: Dictionary = {
 	"perf": ["perf/perf_probe.tscn", true], "coop": ["coop_smoke/coop_smoke.tscn", true], "soak": ["soak/soak_probe.tscn", true],
 	"level2d": ["level2d/level_audit_2d.tscn", true], "tiles": ["tileset/tileset_check.tscn", true], "anim2d": ["anim2d/anim_check_2d.tscn", true],
 	"replay": ["replay/replay.tscn", true], "shots": ["shots/shots.tscn", true],
+	"physics": ["physics/physics_check.tscn", true], "save": ["saveload/save_check.tscn", true],
+	"input": ["input/input_check.tscn", true], "export": ["export/export_check.tscn", true], "a11y": ["a11y/a11y_check.tscn", true],
 }
 
 ## Parsed lines: {"line": int, "text": String, "tool": String, "args": PackedStringArray, "filters": Dictionary}

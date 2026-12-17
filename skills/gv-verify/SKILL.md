@@ -24,6 +24,11 @@ Checks pick themselves by what changed. Running everything after every small edi
    | imported models, textures or sounds | `/gv-assets` |
    | renamed or moved nodes, methods, signals; data resources | `/gv-health` (`health`, `data`; refresh `map`) |
    | RPCs | `tools/gv.sh rpc` (see `/gv-coop-smoke`) |
+   | physics bodies, colliders, projectiles | `tools/gv.sh physics verify/physics.json` |
+   | the save system, or anything it saves (new fields, new persist nodes) | `tools/gv.sh save verify/save.json` |
+   | input actions, or code that reads them | `tools/gv.sh input` |
+   | export presets, data files the game opens, before a build | `tools/gv.sh export` (`--build PRESET` before a release) |
+   | colours that mean something (teams, rarity), subtitles | `tools/gv.sh a11y verify/a11y.json` |
    | anything a player sees or does, when the numbers aren't enough | `/gv-eyes`: run it and look |
    | spawning or loading over time, before a long-session build | `/gv-soak` |
    | the design brief or feature list, or "how far along is it?" | `/gv-brief` |
