@@ -278,7 +278,8 @@ tools/gv-unity.sh test        # the project's Unity Test Framework tests (--play
 |---|---|
 | `gvu-setup` | First time in a Unity project: installs, picks a preset, measures the real sizes, asks the rest. |
 | `gvu-playtest` | Unity: random input, a bot that walks to each goal, recorded replays and determinism, in real play mode. |
-| `gvu-verify` | After any change to a Unity project: load everything, level reach and doors, physics, UI, input, animation, save and load, screenshots, assets, audio, the tests. |
+| `gvu-verify` | After any change to a Unity project: load everything, level reach and doors, physics, UI, input, animation, save and load, screenshots, assets, audio, colours, translations, the tests. |
+| `gvu-perf` | Unity: frame time and hitches in play, scene load time and memory, a long soak for objects that pile up. |
 
 Each run starts Unity in batch mode (about 10 to 30 s); `bin/gv-unity.sh demo` runs them all on the example. [unity/Example](unity/Example) is a small Unity
 project with a bug of each kind planted ([docs/engines.md](docs/engines.md)).
@@ -310,7 +311,8 @@ tools/gv-unreal.sh measure    # the player's size and speeds, markers, cameras, 
 
 | Skill | When |
 |---|---|
-| `gvx-verify` | After any change to an Unreal project: load everything, input, assets, level reach and doors, audio, physics, screenshots, animation, UI, save and load, the automation tests. |
+| `gvx-verify` | After any change to an Unreal project: load everything, input, assets, level reach and doors, audio, physics, screenshots, animation, UI, save and load, colours, translations, the automation tests. |
+| `gvx-perf` | Unreal: frame time and hitches in play, map load time and memory, a long soak for actors that pile up. |
 | `gvx-setup` | Installs into an Unreal project and sets up the checks: a preset, then real numbers from `gv-unreal measure` (the player's capsule and speeds, markers, cameras, rigs, widgets, input, save events), then a short interview. |
 | `gvx-playtest` | Plays an Unreal game by itself: random input, a bot that walks to each goal, replays, determinism. |
 

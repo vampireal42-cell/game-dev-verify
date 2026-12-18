@@ -51,6 +51,12 @@ def addon_source():
     for f in os.listdir(os.path.join(ROOT, "mcp")):
         if f.endswith(".py"):
             parts.append(read(os.path.join(ROOT, "mcp", f)))
+    # The Unity and Unreal skills' keys are read by their own code and the shared core.
+    for folder, ext in (("unity/Packages", ".cs"), ("unreal/Plugins", ".py"), ("core", ".py")):
+        for base, _, files in os.walk(os.path.join(ROOT, folder)):
+            for f in files:
+                if f.endswith(ext):
+                    parts.append(read(os.path.join(base, f)))
     return "\n".join(parts)
 
 
