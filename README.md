@@ -4,9 +4,11 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Godot 4.7+](https://img.shields.io/badge/Godot-4.7%2B-478cbf.svg)](https://godotengine.org)
+[![Unity 6 (early)](https://img.shields.io/badge/Unity-6%20(early)-222c37.svg)](#unity-early)
+[![Unreal 5.9 (early)](https://img.shields.io/badge/Unreal-5.9%20(early)-313131.svg)](#unreal-early)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757.svg)](#install)
 [![Checks](https://img.shields.io/badge/checks-39-blue.svg)](#the-checks)
-[![Skills](https://img.shields.io/badge/skills-19-blue.svg)](#skills-for-agents)
+[![Skills](https://img.shields.io/badge/skills-27-blue.svg)](#skills-for-agents)
 
 An agent can add a door, retarget a rifle animation or restyle a menu in seconds, and then tell you it
 works. It doesn't know that the player no longer fits through the door, that the stock now goes through
@@ -14,8 +16,16 @@ the character's face, or that the Quit button falls off the screen at 1280x800. 
 you play it.
 
 Game-Dev-Verify is **checks, not hands**: 39 checks that look inside the running engine and answer with
-numbers, and 19 skills that tell an agent which checks to run, how to read them, and what it must never
-do to make them pass. Godot 4 today, built so Unity and Unreal can follow ([docs/engines.md](docs/engines.md)).
+numbers, and 27 skills that tell an agent which checks to run, how to read them, and what it must never
+do to make them pass.
+
+| Engine | State |
+|---|---|
+| Godot 4.7+ | All 39 checks, in daily use and tried on six real open-source games ([docs/real-games.md](docs/real-games.md)) |
+| Unity 6 | Early: load, level, physics, input, UI, animation, save, screenshots, assets, audio, random play, bot, replays, determinism, perf, soak, startup, colours, translations. Run in the editor in batch mode, not on a build |
+| Unreal 5.9 | Early: the same set, Blueprint and C++ projects (C++ is built first). Run in the editor, not on a cooked build |
+
+Reports, the dashboard, known findings and the rules are the same on all three ([docs/engines.md](docs/engines.md)).
 
 ![gv demo: 23 example checks in about a minute, each catching the bug its example hides](docs/images/demo.svg)
 
@@ -233,6 +243,10 @@ points at.
 - Fix art. The grip fit can say that a rig's arms are too short for a rifle's foregrip, or that two clips
   hold it 30° apart, but the fix is a new clip or a different model.
 - Know your game's rules without you. Sizes and limits come from you, once, in the configs.
+- On Unity and Unreal, measure a shipped build: perf, startup and soak run in the editor (Unity's batch mode
+  doesn't render, so the GPU isn't measured), good for comparing scenes and catching regressions.
+- Promise there are no false alarms on your game. Real games found about a dozen in game-dev-verify, now
+  fixed ([docs/real-games.md](docs/real-games.md)); if a finding is wrong, it's a bug: please report it.
 
 ## Install
 
