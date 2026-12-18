@@ -265,11 +265,29 @@ namespace GameDevVerify
                     r.Findings.Add(new Finding("replay_error", Finding.Fail, "code", $"{name}: {Play.Error(e)}").On(e["where"] as string));
                 if (!replays[i].doc.TryGetValue("end", out var endObj) || !(endObj is Dictionary<string, object> want))
                 {
-                    // A hand-written or new replay: where it ends now becomes what later runs are compared with.
-                    var doc = new Dictionary<string, object>(replays[i].doc) { ["end"] = run["end"] };
+                    // A hand-written or new replay: where it ends now, and the route there, become what later
+                    // runs are compared with.
+                    var doc = new Dictionary<string, object>(replays[i].doc) { ["end"] = run["end"], ["route"] = run["snapshots"] };
                     if (!string.IsNullOrEmpty(name)) File.WriteAllText(Path.Combine(Gv.Project, name), Json.Write(doc));
-                    r.Findings.Add(new Finding("replay_new_end", Finding.Warn, "", $"{name}: no recorded end yet, so this run's end was saved into it: later runs are compared with it"));
+                    r.Findings.Add(new Finding("replay_new_end", Finding.Warn, "", $"{name}: no recorded end yet, so this run's end and route were saved into it: later runs are compared with them"));
                     continue;
+                }
+                // The route on the way: a change can leave the end where it was and still change what happens
+                // (a jump that no longer goes as high lands in the same place). The first frame that's off says it.
+                if (replays[i].doc.TryGetValue("route", out var routeObj) && routeObj is Dictionary<string, object> route
+                    && run["snapshots"] is Dictionary<string, object> now)
+                {
+                    foreach (var frame in route.Keys.OrderBy(k => int.TryParse(k, out var n) ? n : 0))
+                    {
+                        if (!(route[frame] is Dictionary<string, object> was) || !now.TryGetValue(frame, out var nowObj) || !(nowObj is Dictionary<string, object> at))
+                            continue;
+                        var off = was.Where(kv => at.ContainsKey(kv.Key)).Select(kv => (kv.Key, d: Vector3.Distance(Play.V(kv.Value), Play.V(at[kv.Key])), was: kv.Value, now: at[kv.Key]))
+                            .Where(x => x.d > tol).OrderByDescending(x => x.d).FirstOrDefault();
+                        if (off.Key == null) continue;
+                        r.Findings.Add(new Finding("replay_diverged", Finding.Fail, "code",
+                            $"{name}: {off.Key} left the recorded route at frame {frame}: {Fmt(off.now)}, was {Fmt(off.was)} ({off.d:0.##} m off): the same inputs no longer do the same thing").On(off.Key));
+                        break;
+                    }
                 }
                 var got = (Dictionary<string, object>)run["end"];
                 foreach (var kv in want)

@@ -7,7 +7,7 @@ injected as if a player pressed them, one game frame at a time (1/60 s each).
   bot CONFIG           heads for each goal along the navigation mesh with the move action, jumping when blocked
 gv-unreal starts the editor with -UseFixedTimeStep -FPS=60 for these, so a run repeats exactly.
 Replays (verify/replays/*.json, reports/gv/monkey/*.json): {"scene": "/Game/Maps/L_Play", "seed": 1, "frames": 300,
-  "events": [{"frame": 5, "action": "/Game/Input/IA_Move", "value": [1, 0]}, ...], "end": {"Player": [x, y, z]}}
+  "events": [{"frame": 5, "action": "/Game/Input/IA_Move", "value": [1, 0]}, ...], "end": {"Player": [x, y, z]}, "route": {"10": {"Player": [x, y, z]}, ...}}  (end and route saved by the first run)
 An event holds its value from that frame on; 0 or [0, 0] lets go. Positions are metres, Z up. "Player" is the
 player's pawn; other names are actor labels (the names in the Outliner)."""
 import glob
@@ -396,11 +396,25 @@ def replay(argv):
                 continue
             found += errors_to_findings("replay_error", r, rel)
             end = r.recorded.get("end")
-            if not end:
+            if not end:  # a new or hand-written replay: this run's end and route are what later runs must match
                 r.recorded["end"] = r.end
+                r.recorded["route"] = {str(f): v for f, v in r.snapshots.items()}
                 save_json(r.file, r.recorded)
-                lines.append("%-40s had no end: saved this run's (look at it once)" % rel)
+                lines.append("%-40s had no end: saved this run's end and route (look at it once)" % rel)
                 continue
+            # The route on the way: a change can leave the end where it was and still change what happens (a
+            # jump that no longer goes as high lands in the same place). The first frame that's off says it.
+            now = {str(f): v for f, v in r.snapshots.items()}
+            for frame in sorted(r.recorded.get("route", {}), key=int):
+                was, at = r.recorded["route"][frame], now.get(frame)
+                if not at:
+                    continue
+                off = sorted(((math.dist(w, at[k]), k, w, at[k]) for k, w in was.items() if at.get(k)), reverse=True)
+                if off and off[0][0] > tol:
+                    d, label, w, h = off[0]
+                    found.append(common.finding("replay_diverged", "fail", "code", "%s: %s left the recorded route at frame %s: %s, was %s (%.2f m off): the game plays the same inputs differently" % (
+                        rel, label, frame, h, w, d), label))
+                    break
             worst = None
             for label, want in end.items():
                 have = r.end.get(label)
