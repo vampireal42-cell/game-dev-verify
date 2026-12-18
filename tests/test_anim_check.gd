@@ -43,6 +43,16 @@ func test_walk_needs_its_speed() -> void:
 	assert_any_contains(_texts(checker, "foot_slide"), "while planted (clip speed 0.00 m/s", "an in-place walk without its speed looks like sliding")
 
 
+func test_a_moving_clip_must_plant_its_feet() -> void:
+	var checker: GVAnimCheck = await _run({"clips": ["hover"], "speeds": {"hover": 1.0}})
+	assert_any_contains(_texts(checker, "foot_no_stance"), "LeftFoot is on the floor for 0% of the clip", "a walk that never plants can't be measured for sliding")
+
+
+func test_a_foot_the_skeleton_lacks_is_reported() -> void:
+	var checker: GVAnimCheck = await _run({"clips": ["idle"], "feet": [{"bone": "NoSuchFoot", "sole": 0.05}]})
+	assert_any_contains(_texts(checker, "setup"), "feet: no bone 'NoSuchFoot' in the skeleton")
+
+
 func test_pops_and_loops() -> void:
 	var checker: GVAnimCheck = await _run({"clips": ["pop"]})
 	assert_any_contains(_texts(checker, "pop"), "Head turns")

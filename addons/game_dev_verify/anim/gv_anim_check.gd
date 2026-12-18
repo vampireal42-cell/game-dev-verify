@@ -37,11 +37,11 @@ extends RefCounted
 ##   bone names in ignore_bones, skip_pairs and limb_clip.bones may use * and ? (mixamorig_*Hand*)
 ##   "rig": {"bones": ["Hips", ...], "height": [1.4, 2.0], "left": "LeftFoot", "right": "RightFoot"}
 ##   "runtime": {"seconds": 3}                       also sample the scene running on its own (code animation)
-##   "limits": {"contact": 0.02, "sink": 0.02, "float": 0.05, "slide": 0.05, "loop_m": 0.02,
+##   "limits": {"stance": 0.25 (share of a moving clip each foot is planted), "contact": 0.02, "sink": 0.02, "float": 0.05, "slide": 0.05, "loop_m": 0.02,
 ##              "loop_deg": 5, "pop_deg": 45, "event_window": 0.1, "body_depth": 0.01, "floor_item": 0.0,
 ##              "limb_depth": 0.02}
 
-const DEFAULT_LIMITS: Dictionary = {"contact": 0.02, "sink": 0.02, "float": 0.05, "slide": 0.05, "loop_m": 0.02,
+const DEFAULT_LIMITS: Dictionary = {"stance": 0.25, "contact": 0.02, "sink": 0.02, "float": 0.05, "slide": 0.05, "loop_m": 0.02,
 	"loop_deg": 5.0, "pop_deg": 45.0, "event_window": 0.1, "body_depth": 0.01, "floor_item": 0.0, "limb_depth": 0.02}
 
 var config: Dictionary
@@ -114,6 +114,10 @@ func check(root: Node3D) -> Array[GVFinding]:
 		findings.append(GVFinding.new("setup", GVFinding.FAIL, "", "no Skeleton3D found"))
 		return findings
 	radii = radii_for(config, _skeleton)
+	for foot: Variant in config.get("feet", []) as Array:  # a foot the skeleton lacks would never be measured
+		var foot_bone: String = str((foot as Dictionary).get("bone", ""))
+		if _skeleton.find_bone(foot_bone) < 0:
+			findings.append(GVFinding.new("setup", GVFinding.FAIL, "", "feet: no bone '%s' in the skeleton: its feet aren't checked" % foot_bone))
 	if str(config.get("body", "mesh")) != "capsules":
 		var held_list: Array = config.get("held", []) as Array
 		for h: int in held_list.size():
@@ -535,6 +539,7 @@ func _check_feet(clip: String, samples: Array[Dictionary], times: PackedFloat32A
 		var span_start: int = -1
 		var worst_slide: float = 0.0
 		var slide_t: float = 0.0
+		var planted_frames: int = 0
 		for i: int in samples.size():
 			var sole: Vector3 = (samples[i]["soles"] as Array[Vector3])[f]
 			lowest_all = minf(lowest_all, sole.y)
@@ -542,6 +547,7 @@ func _check_feet(clip: String, samples: Array[Dictionary], times: PackedFloat32A
 				worst_sink = floor_y - sole.y
 				sink_t = times[i]
 			var planted: bool = sole.y <= contact
+			planted_frames += 1 if planted else 0
 			var was: bool = i > 0 and (samples[i - 1]["soles"] as Array[Vector3])[f].y <= contact
 			if planted and not was and i > 0:
 				touchdowns.append(times[i])
@@ -561,6 +567,12 @@ func _check_feet(clip: String, samples: Array[Dictionary], times: PackedFloat32A
 				span_start = -1
 		if worst_sink > _lim("sink"):
 			_add("foot_sink", GVFinding.FAIL, "%s goes %.2f m into the floor" % [foot_name, worst_sink], clip, sink_t, worst_sink)
+		# A moving clip (walk, run) needs each foot on the floor for part of its cycle to push the character on;
+		# one that only brushes the floor (the hips held still while the legs swing) can't be checked for
+		# sliding either: it never stays planted.
+		var share: float = float(planted_frames) / maxf(1.0, float(samples.size()))
+		if speed > 0.0 and not airborne and share < _lim("stance"):
+			_add("foot_no_stance", GVFinding.FAIL, "%s is on the floor for %d%% of the clip (a walk or run plants each foot for about a third to two thirds): lower the hips as the legs spread" % [foot_name, roundi(share * 100.0)], clip, -1.0, share)
 		if worst_slide > _lim("slide") and not airborne:
 			_add("foot_slide", GVFinding.FAIL, "%s slides %.2f m while planted (clip speed %.2f m/s; set \"speeds\" if it moves)" % [foot_name, worst_slide, speed], clip, slide_t, worst_slide)
 		if loops and samples.size() > 1:
