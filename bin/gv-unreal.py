@@ -26,6 +26,11 @@ usage: gv-unreal [--project DIR] COMMAND [args]
   replay CONFIG|FILE     recorded inputs played again: errors, and actors that end somewhere else
   bot CONFIG             walks to each goal along the navigation mesh with the move action: reached, stuck
   test [--filter NAME]   the project's automation tests (default filter: Project.)
+  perf CONFIG            play in the editor: time per frame (offscreen rendering included) with random inputs,
+                         the slowest 5% against a budget, hitches
+  soak CONFIG [--seconds N]
+                         a long play: actors that keep climbing (fail), memory and frame time growing late
+                         (warn); shorter than min_seconds is never a pass
   a11y CONFIG            colours colour-blind players can't tell apart, subtitle timing, colour-blind views of
                          screenshots (the shared core's check, as on Godot)
   l10n [CONFIG]          translations: missing, unknown keys, placeholders, text too long to fit (default: Content/Localization/**/*.po)
@@ -50,13 +55,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gv  # noqa: E402  (bin/gv.py: history, post-run, dashboard, stopping a process tree; it adds core/ to the path)
 
-COMMANDS = {"load", "test", "input", "assets", "level", "audio", "shots", "physics", "anim", "ui", "save", "measure", "monkey", "determinism", "replay", "bot"}
+COMMANDS = {"load", "test", "input", "assets", "level", "audio", "shots", "physics", "anim", "ui", "save", "measure", "monkey", "determinism", "replay", "bot", "perf", "soak"}
 # Checks that need the editor running (navigation builds over ticks, physics): started with -ExecCmds "py ..."
 # instead of as a commandlet, and stopped when they log GV|done.
-EDITOR_CHECKS = {"level", "shots", "physics", "ui", "save", "monkey", "determinism", "replay", "bot"}
+EDITOR_CHECKS = {"level", "shots", "physics", "ui", "save", "monkey", "determinism", "replay", "bot", "perf", "soak"}
 GRAPHICS_CHECKS = {"shots"}
 # Played one fixed 1/60 s frame at a time, as fast as the machine goes, so runs repeat exactly.
-PLAY_CHECKS = {"monkey", "determinism", "replay", "bot"}  # these render: a GPU, offscreen
+PLAY_CHECKS = {"monkey", "determinism", "replay", "bot", "perf", "soak"}  # these render: a GPU, offscreen
 # Also on fixed 1/60 s frames: physics, whose probe balls would pass a thick wall on one slow frame.
 FIXED_STEP_CHECKS = PLAY_CHECKS | {"physics"}
 

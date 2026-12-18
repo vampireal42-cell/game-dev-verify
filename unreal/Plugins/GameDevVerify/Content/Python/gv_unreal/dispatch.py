@@ -7,11 +7,12 @@ from gv_unreal import common
 
 CHECKS = ("input", "assets", "level", "audio", "shots", "physics", "anim", "ui", "save", "measure")
 # Checks that need the editor running (ticks, physics, navigation): they call common.done() themselves.
-EDITOR = ("level", "shots", "physics", "ui", "save", "monkey", "determinism", "replay", "bot")
+EDITOR = ("level", "shots", "physics", "ui", "save", "monkey", "determinism", "replay", "bot", "perf", "soak")
 PLAY = ("monkey", "determinism", "replay", "bot")
 # Played on fixed 1/60 s frames: the play checks, and physics (a probe ball passes a thick wall on one slow frame).
-FIXED_STEP = PLAY + ("physics",)
-ALL = ("load",) + CHECKS + PLAY
+FIXED_STEP = PLAY + ("physics", "perf", "soak")
+MEASURED = ("perf", "soak")  # played like PLAY, measured as they go
+ALL = ("load",) + CHECKS + PLAY + MEASURED
 
 
 def run(check, argv):
@@ -21,6 +22,9 @@ def run(check, argv):
             from gv_unreal import load
             load.run(argv)
             common.done()
+        elif check in MEASURED:
+            from gv_unreal import perf
+            perf.run(argv, check)
         elif check in PLAY:
             from gv_unreal import play
             play.run(argv, check)

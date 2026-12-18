@@ -123,7 +123,7 @@ namespace GameDevVerify
     /// gv-unity soak CONFIG: plays the scene for a long time (in game time: 60 frames a second, as fast as the
     /// machine goes) and samples memory, live GameObjects and frame times, to find leaks and slowdowns that
     /// only come late. Config: {"scene": ..., "seconds": 600, "min_seconds": 600, "sample_every": 10,
-    /// "warmup": 30, "warn_share": 0.2, "hitch_ms": 50, "max_hitches": 0, "seed": 1, "inputs": "monkey"}.
+    /// "warmup": 30, "warn_share": 0.2, "min_ms_growth": 1, "min_mb_growth": 50, "hitch_ms": 50, "max_hitches": 0, "seed": 1, "inputs": "monkey"}.
     /// GameObjects climbing steadily is a FAIL (something spawns and never goes); memory or frame time
     /// climbing steadily, or growing more than warn_share, are concerns (warn). A run shorter than
     /// min_seconds is never a pass (not run).
@@ -216,7 +216,8 @@ namespace GameDevVerify
                 double growth = (xs.Last() - xs.First()) / Math.Max(xs.First(), 1e-6);
                 if (key == "objects" && steady && xs.Last() > xs.First())
                     r.Findings.Add(new Finding("soak_objects", Finding.Fail, "code", $"{scene}: GameObjects climb steadily, {xs.First():0} to {xs.Last():0} over {ran:0} s: something is made and never destroyed"));
-                else if (key != "objects" && (steady || growth > share) && growth > 0.05)
+                else if (key != "objects" && xs.Last() - xs.First() >= (key == "ms" ? Gv.Number(c, "min_ms_growth", 1.0) : Gv.Number(c, "min_mb_growth", 50))
+                         && (steady || growth > share) && growth > 0.05)  // a smaller rise is noise
                     r.Findings.Add(new Finding("soak_" + (key == "ms" ? "slowdown" : "memory"), Finding.Warn, "code",
                         $"{scene}: {key} grows {growth * 100:0}% after the warmup ({xs.First():0.##} to {xs.Last():0.##}){(steady ? ", steadily" : "")}: a leak or a slowdown that only shows late"));
             }
