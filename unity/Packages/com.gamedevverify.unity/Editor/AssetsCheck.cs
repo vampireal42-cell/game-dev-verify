@@ -46,6 +46,22 @@ namespace GameDevVerify
             return r;
         }
 
+        /// <summary>A renderer's box in its rest pose. A skinned mesh's own bounds are Unity's loose box round
+        /// every bone through every clip (taller, deeper and lower than the model): the size and pivot of a
+        /// character are those of its mesh as modelled, placed where the renderer is.</summary>
+        static Bounds RestBounds(Renderer rd)
+        {
+            if (!(rd is SkinnedMeshRenderer smr) || smr.sharedMesh == null)
+                return rd.bounds;
+            var local = smr.sharedMesh.bounds;
+            var m = smr.transform.localToWorldMatrix;
+            var b = new Bounds(m.MultiplyPoint3x4(local.min), Vector3.zero);
+            for (int i = 0; i < 8; i++)
+                b.Encapsulate(m.MultiplyPoint3x4(new Vector3((i & 1) == 0 ? local.min.x : local.max.x,
+                    (i & 2) == 0 ? local.min.y : local.max.y, (i & 4) == 0 ? local.min.z : local.max.z)));
+            return b;
+        }
+
         static void Model(string path, string typeName, Dictionary<string, object> type, Result r)
         {
             string file = Path.GetFileName(path);
@@ -60,8 +76,8 @@ namespace GameDevVerify
             {
                 go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
                 var renderers = go.GetComponentsInChildren<Renderer>(true);
-                var b = renderers.Length > 0 ? renderers[0].bounds : new Bounds();
-                foreach (var rd in renderers) b.Encapsulate(rd.bounds);
+                var b = renderers.Length > 0 ? RestBounds(renderers[0]) : new Bounds();
+                foreach (var rd in renderers) b.Encapsulate(RestBounds(rd));
                 long tris = go.GetComponentsInChildren<MeshFilter>(true).Where(m => m.sharedMesh != null).Select(m => m.sharedMesh)
                     .Concat(go.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(s => s.sharedMesh != null).Select(s => s.sharedMesh))
                     .Sum(m => Enumerable.Range(0, m.subMeshCount).Sum(i => (long)m.GetIndexCount(i)) / 3);

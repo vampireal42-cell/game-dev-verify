@@ -156,6 +156,10 @@ def explain(rc, text):
         return "the project's scripts don't compile (the errors are above): fix them first"
     if "executeMethod class 'GameDevVerify.Gv' could not be found" in text:
         return "the Game-Dev-Verify package isn't in the project: gv-unity install PROJECT"
+    said = [l.split("GV|", 1)[1].strip() for l in text.splitlines() if "GV|" in l]
+    said = [l for l in said if l and not re.match(r"^[A-Z0-9 _-]+(PASSED|FAILED|NOT RUN)$", l)]
+    if said:  # the check itself said why it stopped (a config it can't read, a scene it can't open)
+        return said[-1]
     return None
 
 

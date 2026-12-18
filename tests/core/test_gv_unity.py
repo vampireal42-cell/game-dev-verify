@@ -48,6 +48,8 @@ class GvUnity(unittest.TestCase):
         self.assertIn("don't compile", gvu.explain(1, log))
         self.assertIn("close it", gvu.explain(1, "It looks like another Unity instance is running with this project open."))
         self.assertIsNone(gvu.explain(0, "all fine"))
+        self.assertEqual(gvu.explain(2, "GV|   can't read verify/level.json: Could not find file\nGV| LEVEL NOT RUN\n"),
+                         "can't read verify/level.json: Could not find file", "the check's own reason, not \"Unity stopped\"")
 
     def test_project_and_editor_version(self):
         os.makedirs(os.path.join(self.dir, "ProjectSettings"))
