@@ -22,6 +22,7 @@ func run_tool() -> Dictionary:
 	var findings: Array[GVFinding] = []
 	var lines: PackedStringArray = []
 	var count: int = 0
+	var probed: int = 0
 	for spec_v: Variant in config.get("scenes", []) as Array:
 		var spec: Dictionary = spec_v as Dictionary
 		var packed := load(str(spec.get("scene", ""))) as PackedScene
@@ -44,13 +45,15 @@ func run_tool() -> Dictionary:
 			var probe: Dictionary = await tunnels(root as Node3D, tunnel, get_tree())
 			var t: Array[GVFinding] = probe["findings"]
 			findings.append_array(t)
+			probed += int(probe["probed"])
 			if int(probe["probed"]) == 0:
 				findings.append(GVFinding.new("physics_tunnel_none", GVFinding.NOTE, "level", "%s: no static colliders (StaticBody3D or GridMap with shapes) to probe for tunneling" % str(spec.get("scene", "")).get_file()))
 			lines.append("%-28s tunnel probes: %d of %d collider(s) let a ball through (%.0f m/s into walls, %.0f m/s into floors)" % [
 				"", t.size(), probe["probed"], float(tunnel.get("speed", 40)), float(tunnel.get("fall_speed", 20))])
 		root.queue_free()
 		await get_tree().process_frame
-	return {"count": count, "findings": findings, "lines": lines, "looked_at": "Looked at %d body(ies)." % count}
+	return {"count": count + probed, "findings": findings, "lines": lines,
+		"looked_at": "Looked at %d body(ies)%s." % [count, " and %d collider(s) probed for tunneling" % probed if probed > 0 else ""]}
 
 
 static func _pos(b: Node) -> Vector3:
@@ -150,10 +153,23 @@ static func tunnels(root: Node3D, tunnel: Dictionary, tree: SceneTree) -> Dictio
 		if past > box.size[thin] / 2.0 and not reported.has(str(t["kind"])):
 			reported[t["kind"]] = true
 			var name: String = str(t["name"])
-			out.append(GVFinding.new("physics_tunnel", GVFinding.WARN, "level", "%s (%.2f thick) lets a %.2f-wide ball at %.0f m/s pass through: fast objects (bullets, thrown props, falling bodies) need a thicker collider or continuous collision detection" % [
-				name, box.size[thin], radius * 2.0, speed]).on(str(t["node"])))
+			var hollow: bool = _is_mesh_collider(root.get_node_or_null(NodePath(str(t["node"]))))
+			out.append(GVFinding.new("physics_tunnel", GVFinding.WARN, "level", "%s (%.2f thick%s) lets a %.2f-wide ball at %.0f m/s pass through: fast objects (bullets, thrown props, falling bodies) need %s or continuous collision detection" % [
+				name, box.size[thin], ", a mesh collider: only its surface collides, it has no inside" if hollow else "", radius * 2.0, speed,
+				"a box or convex collider" if hollow else "a thicker collider"]).on(str(t["node"])))
 		ball.queue_free()
 	return {"findings": out, "probed": targets.size()}
+
+
+## A trimesh (concave) collision shape on the node or under it: a surface with no inside.
+static func _is_mesh_collider(node: Node) -> bool:
+	if node == null:
+		return false
+	for found: Node in [node] + node.find_children("*", "CollisionShape3D", true, false):
+		var shape_node := found as CollisionShape3D
+		if shape_node != null and shape_node.shape is ConcavePolygonShape3D:
+			return true
+	return false
 
 
 static func _thin_axis(box: AABB) -> int:

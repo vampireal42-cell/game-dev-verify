@@ -39,10 +39,8 @@
         "cover": "Cover_",
         "hide": "Hide_"
       },
-      "_todo": "Player capsule [radius, height] from the player scene (bodies.player and agent); mark doors and goals with Door_/Goal_ Marker3D nodes or 'points'; add 'areas' with kind open/tight for sightlines.",
+      "_todo": "Player capsule [radius, height] from the player scene (bodies.player: the navmesh is baked for the first must_fit body); mark doors and goals with Door_/Goal_ Marker3D nodes or 'points'; add 'areas' with kind open/tight for sightlines.",
       "agent": {
-        "radius": 0.4,
-        "height": 1.6,
         "climb": 0.3,
         "slope": 45
       }

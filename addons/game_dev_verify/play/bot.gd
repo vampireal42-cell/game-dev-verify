@@ -88,6 +88,7 @@ func _run(packed: PackedScene, spec: Dictionary, name: String) -> Dictionary:
 		var best: float = INF
 		var best_frame: int = drv.frame
 		var reached: bool = false
+		var collected: bool = false
 		var escape: int = 0  # frames left of an escape move
 		var escape_dir: int = 1
 		var jump_left: int = 0
@@ -97,6 +98,11 @@ func _run(packed: PackedScene, spec: Dictionary, name: String) -> Dictionary:
 		while drv.frame - started < per_goal:
 			player = GVPlay.node(tree, player_path)
 			if player == null:
+				break
+			if not is_instance_valid(goal) or not goal.is_inside_tree():
+				# The goal went away: picked up (a coin, a key) the moment the player touched it.
+				reached = true
+				collected = true
 				break
 			var pos: Variant = GVPlay.position_of(player)
 			var target: Variant = GVPlay.position_of(goal)
@@ -139,9 +145,9 @@ func _run(packed: PackedScene, spec: Dictionary, name: String) -> Dictionary:
 		drv.release_everything()
 		var seconds: float = (drv.frame - started) / float(fps)
 		var at: Variant = GVPlay.position_of(player) if player != null else null
-		goals_out.append({"goal": goal_path, "reached": reached, "seconds": snappedf(seconds, 0.01), "closest": snappedf(best, 0.01)})
+		goals_out.append({"goal": goal_path, "reached": reached, "collected": collected, "seconds": snappedf(seconds, 0.01), "closest": snappedf(best, 0.01)})
 		if reached:
-			parts.append("%s %.1f s" % [goal_path.get_file(), seconds])
+			parts.append("%s %.1f s%s" % [goal_path.get_file(), seconds, " (gone when touched: picked up, or the level moved on)" if collected else ""])
 			continue
 		parts.append("%s NOT reached" % goal_path.get_file())
 		var unit: String = "m" if mode == "3d" else "px"

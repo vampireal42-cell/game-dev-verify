@@ -19,7 +19,8 @@ extends RefCounted
 ##   "ground": {"rect": [x0, z0, x1, z1], "top": 0.0}   a temporary ground slab, for a level whose
 ##                                           floor is laid by something else (a map loader)
 ##   "checks": {
-##     "reach":          {"from": "door", "to": ["goal"]},
+##     "reach":          {"from": "door", "to": ["goal"]},   (with a top-level "jump": {"height", "distance",
+##                       "fall"} in m, floors that don't join by walking are linked where the player can jump)
 ##     "door_clearance": {"markers": "door", "depth": 1.0},
 ##     "cover_gap":      {"from": "door", "to": ["goal"], "max_run": 12, "height": 1.0, "reach": 2.0,
 ##                        "step": 0.5, "cover_markers": ["cover", "hide"], "marker_radius": 0.45},
@@ -46,6 +47,8 @@ var mask: int
 var fixers: Dictionary
 
 
+var _all_markers: Dictionary[String, Array] = {}
+
 func _init(audit_config: Dictionary, host_node: Node3D) -> void:
 	config = audit_config
 	host = host_node
@@ -60,6 +63,7 @@ func audit(level: Node3D) -> Array[Dictionary]:
 	await host.get_tree().physics_frame
 	await host.get_tree().physics_frame
 	var markers: Dictionary[String, Array] = find_markers(level)
+	_all_markers = markers
 	var results: Array[Dictionary] = []
 	for area: Dictionary in areas(level):
 		results.append(await audit_area(level, area, markers))
@@ -188,16 +192,30 @@ func audit_area(level: Node3D, area: Dictionary, markers: Dictionary[String, Arr
 
 # ------------------------------------------------------------------ navmesh
 
+## The walker the navmesh is baked for: the first must_fit body's [radius, height], then whatever
+## "agent" sets (climb, slope, cell; a radius or height there wins). One size, in one place.
+func agent_spec() -> Dictionary:
+	var out: Dictionary = {}
+	var fit: Array = config.get("must_fit", []) as Array
+	var bodies: Dictionary = config.get("bodies", {}) as Dictionary
+	if not fit.is_empty() and bodies.get(str(fit[0])) is Array and (bodies[str(fit[0])] as Array).size() >= 2:
+		var body: Array = bodies[str(fit[0])] as Array
+		out = {"radius": float(body[0]), "height": float(body[1])}
+	out.merge(config.get("agent", {}) as Dictionary, true)
+	return out
+
+
 func nav_mesh(rect: Rect2) -> NavigationMesh:
-	var agent: Dictionary = config.get("agent", {}) as Dictionary
+	var agent: Dictionary = agent_spec()
 	var nav := NavigationMesh.new()
 	nav.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	nav.geometry_collision_mask = mask
 	nav.cell_size = float(agent.get("cell", 0.15))
 	nav.cell_height = float(agent.get("cell_height", 0.25))
 	nav.agent_radius = float(agent.get("radius", 0.3))
-	nav.agent_height = float(agent.get("height", 2.0))
-	nav.agent_max_climb = float(agent.get("climb", 0.25))
+	# Whole cells, as the bake would round them anyway (it warns when it has to).
+	nav.agent_height = ceilf(float(agent.get("height", 2.0)) / nav.cell_height - 0.001) * nav.cell_height
+	nav.agent_max_climb = floorf(float(agent.get("climb", 0.25)) / nav.cell_height + 0.001) * nav.cell_height
 	nav.agent_max_slope = float(agent.get("slope", 45.0))
 	var grown: Rect2 = rect.grow(AREA_MARGIN)
 	nav.filter_baking_aabb = AABB(Vector3(grown.position.x, -5.0, grown.position.y), Vector3(grown.size.x, 30.0, grown.size.y))
@@ -205,7 +223,7 @@ func nav_mesh(rect: Rect2) -> NavigationMesh:
 
 
 func nav_map(nav: NavigationMesh) -> RID:
-	var agent: Dictionary = config.get("agent", {}) as Dictionary
+	var agent: Dictionary = agent_spec()
 	var map: RID = NavigationServer3D.map_create()
 	NavigationServer3D.map_set_cell_size(map, float(agent.get("cell", 0.15)))
 	NavigationServer3D.map_set_cell_height(map, float(agent.get("cell_height", 0.25)))
@@ -213,6 +231,8 @@ func nav_map(nav: NavigationMesh) -> RID:
 	NavigationServer3D.region_set_use_async_iterations(region, false)
 	NavigationServer3D.region_set_navigation_mesh(region, nav)
 	NavigationServer3D.region_set_map(region, map)
+	if config.has("jump"):
+		add_jump_links(map, nav, config["jump"] as Dictionary)
 	NavigationServer3D.map_set_active(map, true)
 	# The first sync (iteration 1) already holds the region; wait for it, up to 2 s.
 	var waited: int = 0
@@ -222,17 +242,96 @@ func nav_map(nav: NavigationMesh) -> RID:
 	return map
 
 
+## Jumps, for a level whose floors don't all join by walking (a platformer): the edges of floors that
+## aren't joined get one-way links to the nearest edge point of each other floor within the jump: up to
+## "height" m higher and "distance" m away flat, or any drop down to "fall" m. Returns the links made.
+static func add_jump_links(map: RID, nav: NavigationMesh, jump: Dictionary) -> int:
+	var up: float = float(jump.get("height", 1.0))
+	var reach: float = float(jump.get("distance", 3.0))
+	var fall: float = float(jump.get("fall", 20.0))
+	var verts: PackedVector3Array = nav.get_vertices()
+	var count: int = nav.get_polygon_count()
+	# Floors: polygons joined by a shared edge (union-find); an edge used once is a floor's border.
+	var parent: PackedInt32Array = []
+	parent.resize(count)
+	for i: int in count:
+		parent[i] = i
+	var edge_owner: Dictionary[String, int] = {}
+	var edge_uses: Dictionary[String, int] = {}
+	for i: int in count:
+		var poly: PackedInt32Array = nav.get_polygon(i)
+		for k: int in poly.size():
+			var a: int = poly[k]
+			var b: int = poly[(k + 1) % poly.size()]
+			var key: String = "%d_%d" % [mini(a, b), maxi(a, b)]
+			edge_uses[key] = edge_uses.get(key, 0) + 1
+			if edge_owner.has(key):
+				_union(parent, i, edge_owner[key])
+			else:
+				edge_owner[key] = i
+	var points: Array[Vector3] = []
+	var floor_of: PackedInt32Array = []
+	for key: String in edge_uses:
+		if edge_uses[key] != 1:
+			continue
+		var ends: PackedStringArray = key.split("_")
+		var p: Vector3 = verts[int(ends[0])]
+		var q: Vector3 = verts[int(ends[1])]
+		var steps: int = maxi(1, ceili(p.distance_to(q) / 0.5))
+		for t: int in steps + 1:
+			points.append(p.lerp(q, float(t) / steps))
+			floor_of.append(_find(parent, edge_owner[key]))
+	var made: int = 0
+	for i: int in points.size():
+		var best: Dictionary[int, int] = {}  # floor -> nearest point on it
+		for j: int in points.size():
+			if floor_of[i] == floor_of[j]:
+				continue
+			var flat: float = Vector2(points[i].x, points[i].z).distance_to(Vector2(points[j].x, points[j].z))
+			var rise: float = points[j].y - points[i].y
+			if flat > reach or rise > up or rise < -fall:
+				continue
+			var old: int = best.get(floor_of[j], -1)
+			if old < 0 or flat < Vector2(points[i].x, points[i].z).distance_to(Vector2(points[old].x, points[old].z)):
+				best[floor_of[j]] = j
+		for j: int in best.values():
+			var link: RID = NavigationServer3D.link_create()
+			NavigationServer3D.link_set_map(link, map)
+			NavigationServer3D.link_set_bidirectional(link, false)
+			NavigationServer3D.link_set_start_position(link, points[i])
+			NavigationServer3D.link_set_end_position(link, points[j])
+			made += 1
+	return made
+
+
+static func _find(parent: PackedInt32Array, i: int) -> int:
+	while parent[i] != i:
+		parent[i] = parent[parent[i]]
+		i = parent[i]
+	return i
+
+
+static func _union(parent: PackedInt32Array, a: int, b: int) -> void:
+	parent[_find(parent, a)] = _find(parent, b)
+
+
 static func free_map(map: RID) -> void:
+	for link: RID in NavigationServer3D.map_get_links(map):
+		NavigationServer3D.free_rid(link)
 	for region: RID in NavigationServer3D.map_get_regions(map):
 		NavigationServer3D.free_rid(region)
 	NavigationServer3D.free_rid(map)
 
 
 ## A walkable path between two floor points, or [] if either is off the navmesh or they don't join.
-static func path(map: RID, from: Vector3, to: Vector3) -> PackedVector3Array:
+## A walk from `from` to `to`, or empty. `up`: how far above the floor the end may be and still be
+## touched (the body's height, plus its jump); below 0, height isn't checked.
+static func path(map: RID, from: Vector3, to: Vector3, up: float = -1.0) -> PackedVector3Array:
 	var a: Vector3 = NavigationServer3D.map_get_closest_point(map, from)
 	var b: Vector3 = NavigationServer3D.map_get_closest_point(map, to)
 	if _flat(a).distance_to(_flat(from)) > REACH_SLACK or _flat(b).distance_to(_flat(to)) > REACH_SLACK:
+		return PackedVector3Array()
+	if up >= 0.0 and to.y - b.y > up:
 		return PackedVector3Array()
 	var found: PackedVector3Array = NavigationServer3D.map_get_path(map, a, b, true)
 	# a path that ends on the floor under a ledge has not reached the ledge
@@ -268,14 +367,23 @@ static func samples(points: PackedVector3Array, step: float) -> PackedVector3Arr
 func _reach(map: RID, spec: Dictionary, mine: Dictionary[String, Array], findings: Array[GVFinding]) -> void:
 	var starts: Array = mine.get(str(spec.get("from", "door")), [])
 	if starts.is_empty():
-		findings.append(GVFinding.new("reach", GVFinding.NOTE, _fixer("reach"), "no %s marker in this area to walk from" % spec.get("from", "door")))
+		var kind: String = str(spec.get("from", "door"))
+		if (_all_markers.get(kind, []) as Array).is_empty():
+			# None anywhere: reach checked nothing, which mustn't look like a pass.
+			var prefixes: Dictionary = config.get("markers", {"door": "Door_", "goal": "Goal_"}) as Dictionary
+			findings.append(GVFinding.new("reach", GVFinding.WARN, _fixer("reach"), "reach checked nothing: no %s marker in the level (%s)" % [
+				kind, "nodes named %s..." % prefixes[kind] if prefixes.has(kind) else "add \"%s\" to \"markers\" with the name its nodes start with" % kind]))
+		else:
+			findings.append(GVFinding.new("reach", GVFinding.NOTE, _fixer("reach"), "no %s marker in this area to walk from" % kind))
 		return
 	var start: Node3D = starts[0]
+	# A goal is touched from the floor below it: up to the body's height, plus a jump if there is one.
+	var up: float = float(agent_spec().get("height", 1.8)) + float((config.get("jump", {}) as Dictionary).get("height", 0.0))
 	for kind: Variant in spec.get("to", ["goal"]) as Array:
 		for node: Node3D in mine.get(str(kind), []):
-			if path(map, start.global_position, node.global_position).is_empty():
+			if path(map, start.global_position, node.global_position, up).is_empty():
 				findings.append(GVFinding.new("reach", GVFinding.FAIL, _fixer("reach"),
-					"%s can't be walked to from %s" % [node.name, start.name]).at(node.global_position))
+					"%s can't be %s from %s" % [node.name, "reached (walking and jumping)" if config.has("jump") else "walked to", start.name]).at(node.global_position))
 
 
 ## door_clearance: which bodies get through each door (along the marker's local Z); a must_fit body

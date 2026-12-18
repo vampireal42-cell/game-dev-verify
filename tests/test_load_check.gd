@@ -67,3 +67,13 @@ func test_deleted_file_still_finds_its_users() -> void:
 	all_files.erase(CHANGED + "/leaf.tscn")
 	var picked: PackedStringArray = GVLoadCheck.with_dependents([CHANGED + "/leaf.tscn"], all_files)
 	assert_true(picked.has(CHANGED + "/mid.tscn"), "a deleted file's users must be checked")
+
+
+func test_headless_renderer_errors_are_not_the_games() -> void:
+	var c := GVErrorCollector.new()
+	var none: Array[ScriptBacktrace] = []
+	c._log_error("material_get_instance_shader_parameters", "servers/rendering/dummy/storage/material_storage.cpp", 264,
+		"", "Parameter \"material\" is null.", false, Logger.ERROR_TYPE_ERROR, none)
+	assert_eq(c.take().size(), 0, "the headless renderer's stand-in has no materials: not the game's error")
+	c._log_error("load", "res://player.gd", 3, "", "Invalid call.", false, Logger.ERROR_TYPE_SCRIPT, none)
+	assert_eq(c.take().size(), 1, "the game's own errors are still collected")

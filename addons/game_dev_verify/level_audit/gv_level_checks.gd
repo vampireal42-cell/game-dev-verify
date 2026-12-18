@@ -7,7 +7,9 @@ extends RefCounted
 ## the pieces inside a placed scene are part of it. The level root itself is not a piece.
 ##
 ## Config keys under "checks" (all optional; a check runs only when its key is present):
-##   "floating":  {"ground_y": 0.0, "touch": 0.05, "skip": ["*lamp*"]}
+##   "floating":  {"ground_y": 0.0, "touch": 0.05, "skip": ["*lamp*"], "allow_platforms": false}
+##                pickups (an Area3D and no physics body: coins, keys) float by design and are skipped;
+##                "allow_platforms" lets solid pieces float too (a platformer's floating platforms)
 ##   "doubled":   {"slack": 0.05}
 ##   "grid":      {"step": 2.0, "slack": 0.02, "quarter_turns": true, "skip": ["*leaf*"]}
 ##   "budget":    {"tris": 250000, "meshes": 450, "lights": 6, "shadow_lights": 2, "shapes": 450}
@@ -81,10 +83,16 @@ static func named_like(node_name: String, patterns: Variant) -> bool:
 static func floating(pieces: Array[Piece], everything: Array[Piece], spec: Dictionary, fixer: String, out: Array[GVFinding]) -> void:
 	var ground: float = float(spec.get("ground_y", 0.0))
 	var touch: float = float(spec.get("touch", 0.05))
+	var allow_platforms: bool = bool(spec.get("allow_platforms", false))
+	var floaters: int = 0
 	for piece: Piece in pieces:
 		if not piece.has_mesh or named_like(piece.node.name, spec.get("skip", [])):
 			continue
 		if piece.box.position.y <= ground + touch:
+			continue
+		var solid: bool = piece.node is PhysicsBody3D or not piece.node.find_children("*", "PhysicsBody3D", true, false).is_empty()
+		var pickup: bool = not solid and (piece.node is Area3D or not piece.node.find_children("*", "Area3D", true, false).is_empty())
+		if pickup or (solid and allow_platforms):
 			continue
 		var held: bool = false
 		for other: Piece in everything:
@@ -92,8 +100,11 @@ static func floating(pieces: Array[Piece], everything: Array[Piece], spec: Dicti
 				held = true
 				break
 		if not held:
+			floaters += 1
 			out.append(GVFinding.new("floating", GVFinding.FAIL, fixer, "%s floats %.2f m above the ground, touching nothing" % [
 				piece.node.name, piece.box.position.y - ground]).at(piece.box.get_center()))
+	if floaters >= 8 and not allow_platforms:
+		out.append(GVFinding.new("floating", GVFinding.NOTE, fixer, "%d pieces float: if floating platforms are the design (a platformer), set \"allow_platforms\": true in the floating check" % floaters))
 
 
 ## doubled: two copies of one scene at the same place and turn (they flicker and cost twice).

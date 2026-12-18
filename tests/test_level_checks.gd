@@ -51,6 +51,27 @@ func test_floating_doubled_and_grid() -> void:
 			assert_eq(f.fixer, "placer", "fixer from the config")
 
 
+func test_pickups_float_by_design_and_platforms_may() -> void:
+	var level := (load(KIT_LEVEL) as PackedScene).instantiate() as Node3D
+	var coin := (load("res://tests/fixtures/pieces/coin.tscn") as PackedScene).instantiate() as Node3D
+	coin.position = Vector3(-10, 1.5, 15)
+	level.add_child(coin)
+	coin.scene_file_path = "res://tests/fixtures/pieces/coin.tscn"
+	stage.add_child(level)
+	var pieces: Array[GVLevelChecks.Piece] = GVLevelChecks.pieces_of(level)
+	var out: Array[GVFinding] = []
+	GVLevelChecks.floating(pieces, pieces, {}, "layout", out)
+	var texts: PackedStringArray = []
+	for f: GVFinding in out:
+		texts.append(f.text)
+	assert_any_contains(texts, "FloatingWall floats", "a solid piece in the air still fails")
+	assert_none_contains(texts, "Coin", "a pickup (an Area3D, no body) floats by design")
+	out.clear()
+	GVLevelChecks.floating(pieces, pieces, {"allow_platforms": true}, "layout", out)
+	assert_eq(out.size(), 0, "allow_platforms: floating platforms are the design")
+	level.queue_free()
+
+
 func test_z_fighting_between_pieces() -> void:
 	var areas: Dictionary[String, Dictionary] = await _kit({"z_fight": {}})
 	assert_any_contains(_texts(areas["faulty"], "z_fight"), "FloorA and FloorB")
@@ -92,3 +113,24 @@ func test_sightlines_open_and_tight() -> void:
 	assert_any_contains(_texts(tight["yard"], "sightlines"), "tight area, but a typical view runs")
 	var unset: Dictionary[String, Dictionary] = await _audit(SAMPLE, {"areas": [{"name": "yard", "rect": [-15, -15, 0, 15]}], "checks": checks})
 	assert_false(unset["yard"].has("sightlines"), "areas without a kind are skipped")
+
+
+func test_reach_with_no_start_anywhere_warns() -> void:
+	var areas: Dictionary[String, Dictionary] = await _kit({"reach": {"from": "spawn", "to": ["goal"]}})
+	var warned: bool = false
+	for f: GVFinding in areas["clean"]["findings"] as Array[GVFinding]:
+		warned = warned or (f.check == "reach" and f.level == GVFinding.WARN and f.text.contains("reach checked nothing"))
+	assert_true(warned, "reach that found no start marker anywhere must not look like a pass")
+
+
+func test_jumps_cross_gaps_and_height_counts() -> void:
+	var base: Dictionary = {"bodies": {"player": [0.3, 1.0]}, "must_fit": ["player"], "checks": {"reach": {"from": "door", "to": ["goal"]}}}
+	var walking: Dictionary[String, Dictionary] = await _audit("res://tests/fixtures/levels/jump_gap.tscn", base)
+	var texts: PackedStringArray = _texts(walking["level"], "reach")
+	assert_any_contains(texts, "Goal_Across can't be walked to", "a 1.5 m gap can't be walked")
+	var jumping: Dictionary = base.duplicate(true)
+	jumping["jump"] = {"height": 1.0, "distance": 2.5}
+	var with_jumps: Dictionary[String, Dictionary] = await _audit("res://tests/fixtures/levels/jump_gap.tscn", jumping)
+	texts = _texts(with_jumps["level"], "reach")
+	assert_none_contains(texts, "Goal_Across", "a 1.5 m gap and a 0.5 m step up is a jump")
+	assert_any_contains(texts, "Goal_High can't be reached", "9 m up is out of reach of a 1 m body and a 1 m jump")

@@ -129,7 +129,10 @@ static func check(actions: Dictionary, texts: Dictionary, cfg: Dictionary) -> Ar
 			out.append(GVFinding.new("input_unbound", GVFinding.FAIL, "code", "'%s' has no key, button or axis: the player can't do it" % name).on(name))
 			continue
 		if keys and not pad and bool(cfg.get("gamepad", true)):
-			out.append(GVFinding.new("input_no_gamepad", GVFinding.WARN, "code", "'%s' has nothing on a gamepad" % name).on(name))
+			# A desktop action (fullscreen, a screenshot, a debug view) isn't one a gamepad player looks for.
+			var desktop: bool = RegEx.create_from_string("(?i)fullscreen|screenshot|debug|console|wireframe").search(name) != null
+			out.append(GVFinding.new("input_no_gamepad", GVFinding.NOTE if desktop else GVFinding.WARN, "code", "'%s' has nothing on a gamepad%s" % [
+				name, " (a desktop action: fine if gamepad players never need it)" if desktop else ""]).on(name))
 		if pad and not keys and bool(cfg.get("keyboard", true)):
 			out.append(GVFinding.new("input_no_keys", GVFinding.WARN, "code", "'%s' has nothing on the keyboard or mouse" % name).on(name))
 		# "jump_p1" is often built in code ("jump" + suffix): a player copy of a used action counts as used.

@@ -44,3 +44,15 @@ func test_player_copies_share_keys_quietly() -> void:
 	assert_eq(levels.get("jump/jump_p1", ""), GVFinding.NOTE, "split-screen copy: %s" % levels)
 	assert_eq(levels.get("jump/use", ""), GVFinding.WARN)
 	assert_eq(levels.size(), 3, "one finding per pair, not per key: %s" % levels)
+
+
+func test_a_desktop_action_without_a_gamepad_is_only_a_note() -> void:
+	var actions: Dictionary = InputCheck.read_actions("res://examples/input/input_map.godot", false)
+	actions["toggle_fullscreen"] = actions["interact"]  # keys only, like interact
+	var texts: Dictionary = {"player_input.gd": FileAccess.get_file_as_string("res://examples/input/player_input.gd") + "\nfunc _f() -> void:\n\tInput.is_action_pressed(&\"toggle_fullscreen\")\n"}
+	var levels: Dictionary = {}
+	for f: GVFinding in InputCheck.check(actions, texts, {}):
+		if f.check == "input_no_gamepad":
+			levels[f.node] = f.level
+	assert_eq(levels.get("toggle_fullscreen", ""), GVFinding.NOTE, "fullscreen on a gamepad isn't expected")
+	assert_eq(levels.get("interact", ""), GVFinding.WARN, "a game action still warns")

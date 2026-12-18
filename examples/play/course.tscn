@@ -1,6 +1,7 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://examples/play/runner.gd" id="1_runner"]
+[ext_resource type="Script" path="res://examples/play/coin.gd" id="2_coin"]
 
 [sub_resource type="RectangleShape2D" id="Shape_body"]
 size = Vector2(20, 40)
@@ -54,3 +55,7 @@ position = Vector2(600, -21)
 
 [node name="Goal_Beyond" type="Marker2D" parent="."]
 position = Vector2(1000, -21)
+
+[node name="Coin" type="Node2D" parent="."]
+position = Vector2(150, -21)
+script = ExtResource("2_coin")
