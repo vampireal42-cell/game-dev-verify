@@ -23,6 +23,8 @@ def main(argv):
     with open(marker, encoding="utf-8") as fh:
         path = fh.read().strip()
     os.remove(marker)
+    with open(os.path.join(folder, ".last-done"), "w", encoding="utf-8") as fh:  # for the planted-bug suites
+        fh.write(path)
     if not os.path.exists(path):
         return rc
     with open(path, encoding="utf-8") as fh:

@@ -487,7 +487,7 @@ def cmd_init(project, preset):
     return 0
 
 
-def cmd_demo():
+def cmd_demo(args=()):
     example = os.path.join(os.path.dirname(HERE), "unity", "Example")
     if not os.path.isdir(example):
         print("gv-unity demo runs on unity/Example in a game-dev-verify checkout", file=sys.stderr)
@@ -500,9 +500,10 @@ def cmd_demo():
     finally:
         main(["--project", example, "stop"])
     print("")
-    for name, rc, first in rows:
+    for name, rc, first, _ in rows:
         print("%-8s %-8s %s" % (name, {0: "pass", 1: "FAIL"}.get(rc, "not run"), first))
-    return 0 if all(rc in (0, 1) for _, rc, _ in rows) else 2
+    import planted  # each run must find exactly what tests/planted/unity.json lists
+    return planted.check("unity", [r for _, _, _, r in rows], record="--record" in args)
 
 
 def _demo_rows(example, rows):
@@ -510,7 +511,10 @@ def _demo_rows(example, rows):
     for spec in DEMO:
         parts = spec.split()
         print("== %s ==" % spec, flush=True)
+        import planted
+        planted.clear_last(example)
         rc = main(["--project", example] + parts)
+        found = planted.result(spec, rc, planted.last_report(example))
         first = ""
         try:
             data = json.load(open(os.path.join(example, "reports", "gv", parts[0] + ".json"), encoding="utf-8"))
@@ -519,7 +523,7 @@ def _demo_rows(example, rows):
                 first = "%s: %s" % (fails[0]["check"], fails[0]["text"])
         except (OSError, ValueError):
             pass
-        rows.append((parts[0], rc, first[:100]))
+        rows.append((parts[0], rc, first[:100], found))
 
 
 TOOL_NAME = "gv-unity"
@@ -538,7 +542,7 @@ def main(argv):
         print(__doc__.split("\n", 2)[2].strip())
         return 2
     if command == "demo":
-        return cmd_demo()
+        return cmd_demo(args)
     if command == "init":
         return cmd_init(project, args[0] if args else "")
     if command == "install":

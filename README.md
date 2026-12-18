@@ -355,7 +355,7 @@ map has unsaved changes.
 The repo root is a small Godot test project. Every example fails on purpose somewhere:
 
 ```bash
-bin/gv.sh demo                                     # every example check, one line each, then the dashboard
+bin/gv.sh demo                                     # every example check, one line each, then the planted-bug suite
 bin/gv.sh check                                    # import, load everything, every test, skills, dashboard, MCP
 bin/gv.sh level res://examples/level/level.json    # a room with one way out
 bin/gv.sh anim res://examples/anim/anim.json       # a clean walk and six broken clips
@@ -371,6 +371,14 @@ claude plugin eval . --tag integrity --runs 1      # the skills with real agents
 
 The rest are in [examples/](examples/). [docs/LESSONS.md](docs/LESSONS.md) says why each check exists, from
 the bugs that made it necessary.
+
+**Planted-bug suites.** Each engine's demo (`bin/gv.sh demo`, `bin/gv-unity.sh demo`, `bin/gv-unreal.sh demo`)
+ends by comparing every run with [tests/planted/](tests/planted/): its exit code, and its failures and warnings by
+finding code, exactly. A planted bug it no longer finds fails the suite, and so does a finding nobody planted (a
+false alarm). Some example parts are clean on purpose, or are traps from real games (a mouse-only action, a
+fullscreen key with no gamepad button), so a false alarm shows up there too. After a change that should change
+what a demo finds, `demo --record` rewrites the file; read its diff before committing it. Godot: 23 runs, 60
+planted failures (run on every push). Unity: 15 runs, 49. Unreal: 15 runs, 36.
 
 ## Using it with an agent studio
 

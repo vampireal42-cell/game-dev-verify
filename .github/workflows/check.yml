@@ -36,6 +36,8 @@ jobs:
           echo "GODOT=$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
       - name: Check
         run: bash bin/gv.sh check
+      - name: Planted bugs (every check finds exactly what tests/planted/godot.json lists)
+        run: bash bin/gv.sh demo
       - name: Example checks and the dashboard
         if: always()
         run: |

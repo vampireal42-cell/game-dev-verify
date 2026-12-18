@@ -25,6 +25,19 @@
                 {"name": "", "id": "8f0a2b6e-1c1d-4b7e-9f3a-000000000111", "path": "<Gamepad>/rightTrigger", "interactions": "", "processors": "", "groups": "", "action": "Fire", "isComposite": false, "isPartOfComposite": false},
                 {"name": "", "id": "8f0a2b6e-1c1d-4b7e-9f3a-000000000112", "path": "<Keyboard>/e", "interactions": "", "processors": "", "groups": "", "action": "Interact", "isComposite": false, "isPartOfComposite": false}
             ]
+        },
+        {
+            "name": "Menu",
+            "id": "8f0a2b6e-1c1d-4b7e-9f3a-000000000002",
+            "actions": [
+                {"name": "Point", "type": "Value", "id": "8f0a2b6e-1c1d-4b7e-9f3a-000000000201", "expectedControlType": "Vector2", "processors": "", "interactions": "", "initialStateCheck": true},
+                {"name": "ToggleFullscreen", "type": "Button", "id": "8f0a2b6e-1c1d-4b7e-9f3a-000000000202", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": false}
+            ],
+            "bindings": [
+                {"name": "", "id": "8f0a2b6e-1c1d-4b7e-9f3a-000000000301", "path": "<Mouse>/position", "interactions": "", "processors": "", "groups": "", "action": "Point", "isComposite": false, "isPartOfComposite": false},
+                {"name": "", "id": "8f0a2b6e-1c1d-4b7e-9f3a-000000000302", "path": "<Pen>/position", "interactions": "", "processors": "", "groups": "", "action": "Point", "isComposite": false, "isPartOfComposite": false},
+                {"name": "", "id": "8f0a2b6e-1c1d-4b7e-9f3a-000000000303", "path": "<Keyboard>/f11", "interactions": "", "processors": "", "groups": "", "action": "ToggleFullscreen", "isComposite": false, "isPartOfComposite": false}
+            ]
         }
     ],
     "controlSchemes": []

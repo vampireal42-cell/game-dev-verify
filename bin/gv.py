@@ -417,19 +417,26 @@ def cmd_again(project, args):
     return main(["--project", project] + again)
 
 
-def cmd_demo(project):
+def cmd_demo(project, args=()):
+    """Every check on examples/ (bugs planted on purpose), one line each, then the planted-bug suite: each run
+    must find exactly what tests/planted/godot.json lists (--record writes that file instead)."""
+    import planted
     if not os.path.isdir(os.path.join(project, "examples")):
         print("demo runs in the game-dev-verify repository (it uses examples/)", file=sys.stderr)
         return 2
+    rows = []
     for spec in DEMO:
         parts = spec.split()
+        planted.clear_last(project)
         res = subprocess.run(python_cmd() + [os.path.abspath(__file__), "--project", project] + parts,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         out = res.stdout.decode("utf-8", "replace")
         first = next((re.sub(r"^ +", "", l)[:110] for l in out.splitlines() if re.match(r"^ *(\[fail\]|fail |BROKEN)", l)), "")
         verdict = {0: "pass", 1: "FAIL"}.get(res.returncode, "not run")
         print("%-11s %-8s %s" % (parts[0], verdict, first), flush=True)
-    return cmd_dashboard(project)
+        rows.append(planted.result(spec, res.returncode, planted.last_report(project)))
+    cmd_dashboard(project)
+    return planted.check("godot", rows, record="--record" in args)
 
 
 def first_finding(report):
@@ -561,7 +568,7 @@ def dispatch(project, command, args):
     if command == "again":
         return cmd_again(project, args)
     if command == "demo":
-        return cmd_demo(project)
+        return cmd_demo(project, args)
     if command == "dashboard":
         return cmd_dashboard(project)
     if command == "check":

@@ -1,0 +1,17 @@
+[
+ {"exit": 1, "fails": {"load_error": 2, "load_missing_reference": 1, "load_missing_script": 2, "load_missing_shader": 1}, "run": "load", "warns": {}},
+ {"exit": 1, "fails": {"door_clearance": 1, "reach": 1, "stuck": 1}, "run": "level verify/level.json", "warns": {"budget": 1}},
+ {"exit": 1, "fails": {"physics_explosion": 1, "physics_fell": 1, "physics_tunnel": 1}, "run": "physics verify/physics.json", "warns": {}},
+ {"exit": 1, "fails": {"focus_unreachable": 2, "font_size": 1, "offscreen": 3, "pseudo_offscreen": 2, "pseudo_text_cut": 1, "text_cut": 2}, "run": "ui verify/ui.json", "warns": {"contrast": 1, "overlap": 2, "pseudo_overlap": 1}},
+ {"exit": 1, "fails": {"input_missing": 2, "input_unbound": 1}, "run": "input", "warns": {"input_no_gamepad": 1, "input_no_remap": 1, "input_shared": 1}},
+ {"exit": 1, "fails": {"anim_broken_binding": 1, "anim_param_missing": 1, "anim_param_unknown": 2, "anim_unreachable_state": 1}, "run": "anim", "warns": {"anim_loop_snap": 1, "anim_no_receiver": 1}},
+ {"exit": 1, "fails": {"save_lost_value": 1}, "run": "save verify/save.json", "warns": {}},
+ {"exit": 1, "fails": {"shot_changed": 1}, "run": "shots verify/shots.json", "warns": {}},
+ {"exit": 1, "fails": {"credits_missing": 1, "model_collision": 1, "model_pivot": 1, "model_size": 2, "model_upright": 1, "texture_pixel_art": 1}, "run": "assets verify/assets.json", "warns": {"credits_ai_blank": 1, "texture_grid": 1, "texture_size": 1}},
+ {"exit": 1, "fails": {"audio_heard_everywhere": 1, "peak": 1}, "run": "audio verify/audio.json", "warns": {"audio_bus": 1, "audio_range": 1, "loudness": 2}},
+ {"exit": 1, "fails": {"monkey_error": 3}, "run": "monkey verify/monkey.json", "warns": {}},
+ {"exit": 1, "fails": {"determinism_split": 1}, "run": "determinism verify/determinism.json", "warns": {}},
+ {"exit": 1, "fails": {"replay_diverged": 1}, "run": "replay verify/replay.json", "warns": {}},
+ {"exit": 1, "fails": {"bot_stuck": 1}, "run": "bot verify/bot.json", "warns": {}},
+ {"exit": 1, "fails": {"test_failed": 1}, "run": "test", "warns": {}}
+]

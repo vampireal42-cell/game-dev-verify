@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Planted-bug suites for all three engines: each demo now compares every run with tests/planted/ENGINE.json
+  (exit code, failures and warnings by code, exactly) and fails on a planted bug missed or a finding nobody
+  planted (`demo --record` rewrites the list). Godot's runs in CI. The Unity example gained traps from real
+  games (a mouse-only action, a fullscreen key) that must stay notes. Found on the way: Godot's planted slow
+  level sometimes passed its 150 ms budget; it's 50 ms now.
+- The post-run step leaves the report path in reports/gv/.last-done.
+
 - Speed on Unity and Unreal: `gv-unity warm` and `gv-unreal warm` keep one headless editor open for the
   checks that follow, instead of one editor start per check (Unity 1 to 2 s a check instead of 7 to 30;
   Unreal 1 to 10 s instead of 12 to 60). `stop` closes it, and it quits by itself after 5 idle minutes.
