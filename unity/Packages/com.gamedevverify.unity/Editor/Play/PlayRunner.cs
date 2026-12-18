@@ -79,10 +79,25 @@ namespace GameDevVerify
             Gv.RegisterPlay(name, (args, config) => Begin(name));
         }
 
-        static Dictionary<string, object> Load() =>
-            File.Exists(StatePath) ? Json.Read(File.ReadAllText(StatePath)) as Dictionary<string, object> : null;
+        // The state, read from the file once per domain (a reload clears this) and written through on every change.
+        // Tick runs on every editor update, every frame in play mode: reading the file there, with every finished
+        // run's data in it, made each run slower than the last (1400, 70, 22 frames a second on three runs).
+        static Dictionary<string, object> cached;
 
-        static void Save(Dictionary<string, object> st) => File.WriteAllText(StatePath, Json.Write(st));
+        static Dictionary<string, object> Load() =>
+            cached ?? (cached = File.Exists(StatePath) ? Json.Read(File.ReadAllText(StatePath)) as Dictionary<string, object> : null);
+
+        static void Save(Dictionary<string, object> st)
+        {
+            cached = st;
+            File.WriteAllText(StatePath, Json.Write(st));
+        }
+
+        static void Forget()
+        {
+            cached = null;
+            File.Delete(StatePath);
+        }
 
         static IPlayCheck Make(string name, out Dictionary<string, object> config)
         {
@@ -152,7 +167,7 @@ namespace GameDevVerify
             catch (Exception e)
             {
                 EditorApplication.update -= Tick;
-                File.Delete(StatePath);
+                Forget();
                 Gv.Print("  " + e.Message);
                 Gv.Print(name.ToUpperInvariant() + " NOT RUN");
                 EditorApplication.Exit(2);
@@ -162,7 +177,7 @@ namespace GameDevVerify
         static void Finish(Dictionary<string, object> st, IPlayCheck check)
         {
             EditorApplication.update -= Tick;
-            File.Delete(StatePath);
+            Forget();
             Make((string)st["name"], out var config);
             var runs = ((List<object>)st["runs"]).Cast<Dictionary<string, object>>().ToList();
             var result = check.Finish(runs);
