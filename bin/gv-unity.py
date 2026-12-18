@@ -38,6 +38,9 @@ usage: gv-unity [--project DIR] COMMAND [args]
   a11y CONFIG            colours colour-blind players can't tell apart, subtitle timing, colour-blind views of
                          screenshots (the shared core's check, as on Godot)
   l10n [CONFIG]          translations: missing, unknown keys, placeholders, text too long to fit (default: Assets/**/*.po)
+  warm [--idle S]        start an editor that stays open for the checks that follow (one editor start instead of
+                         one per check); it quits after S seconds with none (default 300), or on: stop
+  stop                   quit the warm editor
   measure                find what setup needs: player bodies (size, speeds), markers, rigs, UI screens, input
                          actions, sound folders and mixers, settings (reports/gv/measure.json)
   init PRESET            write starting configs to verify/ for a kind of game (never overwrites one)
@@ -52,6 +55,7 @@ GV_TIMEOUT the time limit per run in seconds (default 900). Close the Unity edit
 batch mode can't open a project the editor has open.
 """
 import glob
+import json
 import os
 import re
 import subprocess
@@ -117,9 +121,154 @@ def find_unity(project):
     return "", "no Unity editor found: install one with Unity Hub, or set UNITY to Unity.exe"
 
 
+def serve_dir(project):
+    return os.path.join(project, "Library", "gv_serve")
+
+
+def warm_pid(project):
+    """The warm editor's process id when one is open on the project and ready, else None."""
+    try:
+        pid = int(open(os.path.join(serve_dir(project), "ready"), encoding="utf-8").read().strip())
+    except (OSError, ValueError):
+        return None
+    return pid if gv.pid_alive(pid) else None
+
+
+def cmd_warm(unity, project, args, timeout):
+    if warm_pid(project):
+        print("a warm editor is already open on this project")
+        return 0
+    d = serve_dir(project)
+    os.makedirs(d, exist_ok=True)
+    for name in ("ready", "request.json", "current.json", "reply.json"):
+        if os.path.exists(os.path.join(d, name)):
+            os.remove(os.path.join(d, name))
+    idle = args[args.index("--idle") + 1] if "--idle" in args else "300"
+    with open(os.path.join(d, "idle"), "w", encoding="utf-8") as fh:
+        fh.write(idle)
+    log = os.path.join(project, "Logs", "gv-unity-warm.log")
+    os.makedirs(os.path.dirname(log), exist_ok=True)
+    if os.path.exists(log):
+        os.remove(log)
+    cmd = [unity, "-batchmode", "-nographics", "-projectPath", project, "-logFile", log,
+           "-executeMethod", "GameDevVerify.Server.Start", "-gvserve", "-gvidle", idle]
+    kw = {"creationflags": 0x00000200 | 0x00000008} if os.name == "nt" else {"start_new_session": True}  # detached
+    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kw)
+    started = time.time()
+    while time.time() - started < timeout:
+        if warm_pid(project):
+            print("warm editor open (pid %d); it quits after %s s with no check, or on: gv-unity stop" % (proc.pid, idle))
+            return 0
+        if proc.poll() is not None:
+            text = open(log, encoding="utf-8", errors="replace").read() if os.path.exists(log) else ""
+            print("WARM NOT RUN: %s (Unity exit %d; log: %s)" % (explain(proc.returncode, text) or "Unity stopped", proc.returncode, log))
+            return 2
+        time.sleep(0.5)
+    gv.stop_tree(proc)
+    print("WARM NOT RUN: the editor wasn't ready in %d s" % timeout)
+    return 2
+
+
+def cmd_stop(project, quiet=False):
+    pid = warm_pid(project)
+    if not pid:
+        if not quiet:
+            print("no warm editor is open on this project")
+        return 0
+    send(project, ["stop"])
+    started = time.time()
+    while gv.pid_alive(pid) and time.time() - started < 60:
+        time.sleep(0.5)
+    if gv.pid_alive(pid):  # it didn't quit: it's ours, started by warm
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)] if os.name == "nt" else ["kill", "-9", str(pid)],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if os.path.exists(os.path.join(serve_dir(project), "ready")):
+        os.remove(os.path.join(serve_dir(project), "ready"))
+    if not quiet:
+        print("warm editor stopped")
+    return 0
+
+
+def send(project, args):
+    import uuid
+    rid = uuid.uuid4().hex
+    d = serve_dir(project)
+    for name in ("reply.json",):
+        if os.path.exists(os.path.join(d, name)):
+            os.remove(os.path.join(d, name))
+    tmp = os.path.join(d, "request.tmp")
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump({"id": rid, "args": list(args)}, fh)
+    os.replace(tmp, os.path.join(d, "request.json"))
+    return rid
+
+
+def run_warm(project, args, timeout):
+    """Runs a check in the warm editor, printing its lines as they come. Returns (exit code, its part of the log)."""
+    log = os.path.join(project, "Logs", "gv-unity-warm.log")
+    pos = os.path.getsize(log) if os.path.exists(log) else 0
+    pid = warm_pid(project)
+    rid = send(project, args)
+    reply = os.path.join(serve_dir(project), "reply.json")
+    text, started = "", time.time()
+
+    def drain():
+        nonlocal pos, text
+        try:
+            with open(log, encoding="utf-8", errors="replace") as fh:
+                fh.seek(pos)
+                chunk = fh.read()
+                pos = fh.tell()
+        except OSError:
+            return
+        text += chunk
+        for line in chunk.splitlines():
+            if line.startswith("GV| ") and not line.startswith(("GV| GV-START", "GV| GV-DONE", "GV| warm editor")):
+                print(line[4:], flush=True)
+            elif SHOW.search(line):
+                print("  " + line.strip(), flush=True)
+
+    while True:
+        drain()
+        if os.path.exists(reply):
+            try:
+                data = json.load(open(reply, encoding="utf-8"))
+            except (OSError, ValueError):
+                data = {}
+            if data.get("id") == rid:
+                time.sleep(0.2)
+                drain()
+                return int(data.get("code", 2)), text
+        if not gv.pid_alive(pid):
+            drain()
+            return 2, text + "\nthe warm editor stopped"
+        if time.time() - started > timeout:
+            cmd_stop(project, quiet=True)
+            print("STOPPED: Unity ran past %d s (GV_TIMEOUT); the warm editor was stopped" % timeout, file=sys.stderr)
+            return 124, text
+        time.sleep(0.3)
+
+
 def run_unity(unity, project, extra, timeout, log, graphics=False):
     """Runs Unity in batch mode, printing the check's own lines (and compile errors) as they come.
-    Returns (exit code, the log's text)."""
+    Returns (exit code, the log's text). A check (-gv ...) goes to the warm editor when one is open, unless it
+    needs graphics; anything else stops the warm editor first, since two editors can't share a project."""
+    if "-gv" in extra and not graphics and warm_pid(project):
+        return run_warm(project, extra[extra.index("-gv") + 1:], timeout)
+    if warm_pid(project):
+        print("  (the warm editor steps aside: this needs an editor of its own)")
+        cmd_stop(project, quiet=True)
+        try:
+            return run_unity(unity, project, extra, timeout, log, graphics)
+        finally:
+            idle = open(os.path.join(serve_dir(project), "idle"), encoding="utf-8").read().strip() \
+                if os.path.exists(os.path.join(serve_dir(project), "idle")) else "300"
+            with open(os.devnull, "w") as quiet:
+                saved, sys.stdout = sys.stdout, quiet
+                try:
+                    cmd_warm(unity, project, ["--idle", idle], timeout)
+                finally:
+                    sys.stdout = saved
     if os.path.exists(log):
         os.remove(log)
     cmd = [unity, "-batchmode"] + ([] if graphics else ["-nographics"]) + ["-projectPath", project, "-logFile", log] + extra
@@ -167,7 +316,8 @@ def explain(rc, text):
     if "executeMethod class 'GameDevVerify.Gv' could not be found" in text:
         return "the Game-Dev-Verify package isn't in the project: gv-unity install PROJECT"
     said = [l.split("GV|", 1)[1].strip() for l in text.splitlines() if "GV|" in l]
-    said = [l for l in said if l and not re.match(r"^[A-Z0-9 _-]+(PASSED|FAILED|NOT RUN)$", l)]
+    said = [l for l in said if l and not re.match(r"^[A-Z0-9 _-]+(PASSED|FAILED|NOT RUN)$", l)
+            and not l.startswith(("GV-START", "GV-DONE", "warm editor"))]
     if said:  # the check itself said why it stopped (a config it can't read, a scene it can't open)
         return said[-1]
     return None
@@ -344,6 +494,19 @@ def cmd_demo():
         return 2
     import json
     rows = []
+    main(["--project", example, "warm"])  # one editor start for the checks, not one each
+    try:
+        _demo_rows(example, rows)
+    finally:
+        main(["--project", example, "stop"])
+    print("")
+    for name, rc, first in rows:
+        print("%-8s %-8s %s" % (name, {0: "pass", 1: "FAIL"}.get(rc, "not run"), first))
+    return 0 if all(rc in (0, 1) for _, rc, _ in rows) else 2
+
+
+def _demo_rows(example, rows):
+    import json
     for spec in DEMO:
         parts = spec.split()
         print("== %s ==" % spec, flush=True)
@@ -357,10 +520,6 @@ def cmd_demo():
         except (OSError, ValueError):
             pass
         rows.append((parts[0], rc, first[:100]))
-    print("")
-    for name, rc, first in rows:
-        print("%-8s %-8s %s" % (name, {0: "pass", 1: "FAIL"}.get(rc, "not run"), first))
-    return 0 if all(rc in (0, 1) for _, rc, _ in rows) else 2
 
 
 TOOL_NAME = "gv-unity"
@@ -394,6 +553,14 @@ def main(argv):
         return rc
     if command == "dashboard":
         return gv.cmd_dashboard(project)
+    if command == "stop":
+        return cmd_stop(project)
+    if command == "warm":
+        unity, note = find_unity(project)
+        if not unity:
+            print(note, file=sys.stderr)
+            return 2
+        return cmd_warm(unity, project, args, int(os.environ.get("GV_TIMEOUT", "900")))
     if command not in COMMANDS and command != "test":
         print("unknown command '%s' (gv-unity help)" % command, file=sys.stderr)
         return 2

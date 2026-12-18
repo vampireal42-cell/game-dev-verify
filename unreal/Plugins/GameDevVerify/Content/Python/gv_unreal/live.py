@@ -120,16 +120,17 @@ def verdict(project, check):
     return (1 if any(f["level"] in levels for f in data.get("findings", [])) else 0), data
 
 
-async def run(check, config="", options="", timeout=900.0):
+async def run(check, config="", options="", timeout=900.0, warm=False):
     """Runs CHECK with CONFIG (a path in the project, as for gv-unreal) and OPTIONS (e.g. "--accept yard"). Returns
     {"check", "exit": 0 passed | 1 failed | 2 not run, "verdict", "findings", "lines", "looked_at", "report"} or
-    {"check", "exit": 2, "error"}."""
+    {"check", "exit": 2, "error"}. WARM: in gv-unreal's warm editor, where nobody edits: maps changed by an
+    earlier check don't stop this one, and the frame step is already fixed (-UseFixedTimeStep)."""
     project = common.project()
     if check not in dispatch.ALL:
         return {"check": check, "exit": 2, "error": "unknown check %r: one of %s" % (check, ", ".join(dispatch.ALL))}
     if playing():
         return {"check": check, "exit": 2, "error": "play in editor is running: stop it first (the checks start their own)"}
-    if check not in NO_MAPS and dirty_maps():
+    if check not in NO_MAPS and not warm and dirty_maps():
         return {"check": check, "exit": 2, "error": "these maps have unsaved changes: %s. %s opens other maps, so save them first (or run it headless: tools/gv-unreal.sh %s)" % (
             ", ".join(dirty_maps()), check, check)}
     argv = ([] if not config else ["--config", config]) + [a for a in options.split() if a]
@@ -159,7 +160,7 @@ async def run(check, config="", options="", timeout=900.0):
     unreal.SystemLibrary.execute_console_command(None, "FLUSHLOG")
     log_from = os.path.getsize(log) if os.path.exists(log) else 0
     os.environ["GV_LOG"] = log
-    eng = engine() if check in dispatch.FIXED_STEP else None
+    eng = engine() if check in dispatch.FIXED_STEP and not warm else None
     if eng is not None:  # every frame exactly 1/60 s, as -UseFixedTimeStep -FPS=60 does headless
         common.set_by_name(eng, "bUseFixedFrameRate", True)
         common.set_by_name(eng, "FixedFrameRate", 60.0)
@@ -196,7 +197,8 @@ async def run(check, config="", options="", timeout=900.0):
             fh.seek(log_from)
             text = fh.read()
         w = wrapper()
-        with contextlib.redirect_stdout(io.StringIO()):
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
             results = json.load(open(out, encoding="utf-8")) if os.path.exists(out) else {"assets": []}
             assets = results.get("assets", [])
             kinds = {}
@@ -205,6 +207,8 @@ async def run(check, config="", options="", timeout=900.0):
             w.report(project, "load", {"count": len(assets), "findings": w.read_load(text, results),
                                        "lines": ["%d asset(s): %s" % (len(assets), ", ".join("%d %s" % (n, k) for k, n in sorted(kinds.items(), key=lambda kv: -kv[1])))],
                                        "looked_at": "Looked at %d asset(s)." % len(assets)})
+        for line in said.getvalue().splitlines():  # the verdict, in the Output Log (and to gv-unreal's warm editor)
+            unreal.log("GV| " + line)
     if check == "shots" and config:
         with contextlib.redirect_stdout(io.StringIO()):
             common.core("shots").main([project, config] + [a for a in options.split() if a])

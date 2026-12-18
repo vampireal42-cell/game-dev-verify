@@ -72,6 +72,22 @@ class GvUnity(unittest.TestCase):
 
 
 
+class Warm(unittest.TestCase):
+    def test_a_ready_file_from_an_editor_that_quit_is_no_warm_editor(self):
+        project = tempfile.mkdtemp()
+        try:
+            self.assertIsNone(gvu.warm_pid(project))  # none started
+            os.makedirs(gvu.serve_dir(project))
+            with open(os.path.join(gvu.serve_dir(project), "ready"), "w") as fh:
+                fh.write("999999")  # no such process
+            self.assertIsNone(gvu.warm_pid(project))
+            with open(os.path.join(gvu.serve_dir(project), "ready"), "w") as fh:
+                fh.write(str(os.getpid()))  # a process that runs
+            self.assertEqual(gvu.warm_pid(project), os.getpid())
+        finally:
+            shutil.rmtree(project)
+
+
 class UnityPresets(unittest.TestCase):
     def test_every_preset_key_is_read_by_a_check(self):
         """A key a preset writes ("min_font_px": ...) is one some Unity check reads, so setup never fills in a

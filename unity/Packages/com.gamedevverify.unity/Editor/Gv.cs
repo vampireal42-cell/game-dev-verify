@@ -62,12 +62,20 @@ namespace GameDevVerify
                 Print("NOT RUN: the check stopped with an exception");
                 code = 2;
             }
-            if (code != Pending) EditorApplication.Exit(code);
+            if (code != Pending) Done(code);
+        }
+
+        /// <summary>The check is over: Unity quits with its exit code, or a warm editor replies and waits for the next.</summary>
+        public static void Done(int code)
+        {
+            if (Server.On) Server.Reply(code);
+            else EditorApplication.Exit(code);
         }
 
         /// <summary>Everything after -gv on Unity's command line.</summary>
         public static string[] Args()
         {
+            if (Server.On) return Server.CurrentArgs();
             var all = Environment.GetCommandLineArgs();
             int at = Array.IndexOf(all, "-gv");
             return at < 0 ? new string[0] : all.Skip(at + 1).ToArray();

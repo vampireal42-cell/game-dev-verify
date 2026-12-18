@@ -38,6 +38,10 @@ usage: gv-unreal [--project DIR] COMMAND [args]
   l10n [CONFIG]          translations: missing, unknown keys, placeholders, text too long to fit (default: Content/Localization/**/*.po)
   measure                find what setup needs: maps, characters (capsule size, speeds), markers and cameras per
                          map, rigs, widgets, input actions, save games and save/load events, sound and art folders
+  warm [--idle S]        start an editor that stays open for the checks that follow (one editor start instead of
+                         one per check); it quits after S seconds with none (default 300), or on: stop. Use it for a
+                         run of checks with no edits in between, e.g. a gate
+  stop                   quit the warm editor
   init PRESET            write verify/*.json from a preset (action-3d, topdown-3d); never overwrites one
   install PROJECT_DIR    copy the GameDevVerify plugin, tools/gv-unreal.* and the gvx-* skills into a project
   demo                   every check on unreal/Example (it hides bugs on purpose), one line each
@@ -45,7 +49,9 @@ usage: gv-unreal [--project DIR] COMMAND [args]
 Runs UnrealEditor-Cmd headless (-NullRHI); the editor must not have the project open. UNREAL picks the
 editor (UnrealEditor-Cmd.exe); otherwise the engine the .uproject names, from the Epic launcher's list.
 GV_TIMEOUT (seconds, default 1800) stops a run. Exit 0 pass, 1 fail, 2 not run."""
+import contextlib
 import glob
+import io
 import json
 import os
 import re
@@ -195,6 +201,152 @@ def run_unreal(unreal, project, extra, timeout, log, graphics=False):
     time.sleep(0.3)
     drain()
     return proc.returncode, state["text"]
+
+
+def serve_dir(project):
+    return os.path.join(project, "Saved", "gv_serve")
+
+
+def warm_pid(project):
+    """The warm editor's process id when one is open on the project and ready, else None."""
+    try:
+        pid = int(open(os.path.join(serve_dir(project), "ready"), encoding="utf-8").read().strip())
+    except (OSError, ValueError):
+        return None
+    return pid if gv.pid_alive(pid) else None
+
+
+def cmd_warm(unreal, project, args, timeout):
+    if warm_pid(project):
+        print("a warm editor is already open on this project")
+        return 0
+    plugin = plugin_dir(project)
+    if not plugin:
+        print("WARM NOT RUN: the GameDevVerify plugin isn't in the project: gv-unreal install PROJECT")
+        return 2
+    d = serve_dir(project)
+    os.makedirs(d, exist_ok=True)
+    for name in ("ready", "request.json", "reply.json"):
+        if os.path.exists(os.path.join(d, name)):
+            os.remove(os.path.join(d, name))
+    idle = args[args.index("--idle") + 1] if "--idle" in args else "300"
+    with open(os.path.join(d, "idle"), "w", encoding="utf-8") as fh:
+        fh.write(idle)
+    script = os.path.join(plugin, "Content", "Python", "gv_run.py").replace("\\", "/")
+    log = os.path.join(project, "Saved", "Logs", "gv-unreal-warm.log")
+    os.makedirs(os.path.dirname(log), exist_ok=True)
+    if os.path.exists(log):
+        os.remove(log)
+    cmd = [unreal, uproject(project), "-ExecCmds=py %s serve %s" % (script, idle), "-UseFixedTimeStep", "-FPS=60", "-unattended", "-nop4", "-nosplash",
+           "-NullRHI", "-nosound", "-NoLiveCoding", "-abslog=" + log]
+    kw = {"creationflags": 0x00000200 | 0x00000008} if os.name == "nt" else {"start_new_session": True}  # detached
+    env = dict(os.environ, GV_CORE=core_dir(), GV_PROJECT=project, GV_LOG=log)
+    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env, **kw)
+    started = time.time()
+    while time.time() - started < timeout:
+        if warm_pid(project):
+            print("warm editor open (pid %d); it quits after %s s with no check, or on: gv-unreal stop" % (proc.pid, idle))
+            return 0
+        if proc.poll() is not None:
+            text = open(log, encoding="utf-8", errors="replace").read() if os.path.exists(log) else ""
+            print("WARM NOT RUN: %s (Unreal exit %d; log: %s)" % (explain(proc.returncode, text) or "Unreal stopped", proc.returncode, log))
+            return 2
+        time.sleep(0.5)
+    gv.stop_tree(proc)
+    print("WARM NOT RUN: the editor wasn't ready in %d s" % timeout)
+    return 2
+
+
+def send(project, args):
+    import uuid
+    rid = uuid.uuid4().hex
+    d = serve_dir(project)
+    if os.path.exists(os.path.join(d, "reply.json")):
+        os.remove(os.path.join(d, "reply.json"))
+    with open(os.path.join(d, "request.tmp"), "w", encoding="utf-8") as fh:
+        json.dump({"id": rid, "args": list(args)}, fh)
+    os.replace(os.path.join(d, "request.tmp"), os.path.join(d, "request.json"))
+    return rid
+
+
+def cmd_stop(project, quiet=False):
+    pid = warm_pid(project)
+    if not pid:
+        if not quiet:
+            print("no warm editor is open on this project")
+        return 0
+    send(project, ["stop"])
+    started = time.time()
+    while gv.pid_alive(pid) and time.time() - started < 90:
+        time.sleep(0.5)
+    if gv.pid_alive(pid):  # it didn't quit: it's ours, started by warm
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)] if os.name == "nt" else ["kill", "-9", str(pid)],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if os.path.exists(os.path.join(serve_dir(project), "ready")):
+        os.remove(os.path.join(serve_dir(project), "ready"))
+    if not quiet:
+        print("warm editor stopped")
+    return 0
+
+
+def run_warm(project, command, args, timeout):
+    """Runs a check in the warm editor, printing its lines as they come. Returns the exit code as cmd_check gives it."""
+    rest = list(args)
+    if rest and not rest[0].startswith("-"):
+        rest = ["--config", rest[0]] + rest[1:]
+    log = os.path.join(project, "Saved", "Logs", "gv-unreal-warm.log")
+    pos = os.path.getsize(log) if os.path.exists(log) else 0
+    pid = warm_pid(project)
+    rid = send(project, [command] + [a.replace("\\", "/") for a in rest])
+    reply = os.path.join(serve_dir(project), "reply.json")
+    started = time.time()
+
+    def drain():
+        nonlocal pos
+        try:
+            with open(log, encoding="utf-8", errors="replace") as fh:
+                fh.seek(pos)
+                chunk = fh.read()
+                pos = fh.tell()
+        except OSError:
+            return
+        for line in chunk.splitlines():
+            m = re.search(r"GV\| (.*)", line)
+            if m and "LogInit: Display:" not in line and not m.group(1).startswith(("GV-START", "GV-DONE", "warm editor")):
+                print(m.group(1), flush=True)
+
+    while True:
+        drain()
+        data = {}
+        if os.path.exists(reply):
+            try:
+                data = json.load(open(reply, encoding="utf-8"))
+            except (OSError, ValueError):
+                data = {}
+        if data.get("id") == rid:
+            time.sleep(0.2)
+            drain()
+            break
+        if not gv.pid_alive(pid):
+            drain()
+            print("%s NOT RUN: the warm editor stopped (log: %s)" % (command.upper(), log))
+            return 2
+        if time.time() - started > timeout:
+            cmd_stop(project, quiet=True)
+            print("STOPPED: Unreal ran past %d s (GV_TIMEOUT); the warm editor was stopped" % timeout, file=sys.stderr)
+            return 124
+        time.sleep(0.3)
+    if command == "shots" and args and not args[0].startswith("-"):
+        return core_module("shots").main([project] + list(args))
+    marker = os.path.join(project, "reports", "gv", ".last")
+    if not os.path.exists(marker):
+        print("%s NOT RUN: %s" % (command.upper(), data.get("error") or "the check wrote no report (log: %s)" % log))
+        return 2
+    report = json.load(open(open(marker, encoding="utf-8").read().strip(), encoding="utf-8"))
+    if report.get("count", 0) == 0:
+        return 2
+    levels = ("fail", "warn") if report.get("fail_on") == "warn" else ("fail",)
+    return 1 if any(f["level"] in levels for f in report.get("findings", [])) else 0
 
 
 def editor_target(project):
@@ -529,6 +681,18 @@ def cmd_demo():
         print("gv-unreal demo runs on unreal/Example in a game-dev-verify checkout", file=sys.stderr)
         return 2
     rows = []
+    main(["--project", example, "warm"])  # one editor start for the checks, not one each
+    try:
+        _demo_rows(example, rows)
+    finally:
+        main(["--project", example, "stop"])
+    print("")
+    for name, rc, first in rows:
+        print("%-8s %-8s %s" % (name, {0: "pass", 1: "FAIL"}.get(rc, "not run"), first))
+    return 0 if all(rc in (0, 1) for _, rc, _ in rows) else 2
+
+
+def _demo_rows(example, rows):
     for spec in DEMO:
         parts = spec.split()
         print("== %s ==" % spec, flush=True)
@@ -542,10 +706,6 @@ def cmd_demo():
         except (OSError, ValueError):
             pass
         rows.append((parts[0], rc, first[:100]))
-    print("")
-    for name, rc, first in rows:
-        print("%-8s %-8s %s" % (name, {0: "pass", 1: "FAIL"}.get(rc, "not run"), first))
-    return 0 if all(rc in (0, 1) for _, rc, _ in rows) else 2
 
 
 TOOL_NAME = "gv-unreal"
@@ -574,7 +734,9 @@ def main(argv):
         return gv.cmd_dashboard(project)
     if command == "init":
         return cmd_init(project, args[0] if args else "")
-    if command not in COMMANDS:
+    if command == "stop":
+        return cmd_stop(project)
+    if command not in COMMANDS and command != "warm":
         print("unknown command '%s' (gv-unreal help)" % command, file=sys.stderr)
         return 2
     if not uproject(project):
@@ -590,6 +752,39 @@ def main(argv):
     if note:
         print("  " + note)
     timeout = int(os.environ.get("GV_TIMEOUT", "1800"))
+    if command == "warm" and warm_pid(project):
+        print("a warm editor is already open on this project")
+        return 0
+    warm = warm_pid(project)
+    own = command in GRAPHICS_CHECKS or command == "test"  # needs an editor of its own (rendering, the test runner)
+    if warm and not own:
+        rc = run_warm(project, command, args, timeout)
+        return finish(project, command, args, rc)
+    if warm:
+        print("  (the warm editor steps aside: this needs an editor of its own)")
+        cmd_stop(project, quiet=True)
+    try:
+        return main_cold(unreal, project, command, args, timeout)
+    finally:
+        if warm:
+            idle = open(os.path.join(serve_dir(project), "idle"), encoding="utf-8").read().strip() \
+                if os.path.exists(os.path.join(serve_dir(project), "idle")) else "300"
+            with contextlib.redirect_stdout(io.StringIO()):
+                cmd_warm(unreal, project, ["--idle", idle], timeout)
+
+
+def finish(project, command, args, rc):
+    marker = os.path.join(project, "reports", "gv", ".last")
+    known = [a for a in args if a in ("--accept-known", "--new")]
+    if os.path.exists(marker):  # known findings and the trend line (core/postrun.py)
+        import postrun as post
+        rc = post.main([project, str(rc)] + known)
+    gv.record_history(project, command, args, rc)
+    return rc
+
+
+def main_cold(unreal, project, command, args, timeout):
+    """Runs the command in an editor of its own (the C++ built first)."""
     ok, built = build_modules(unreal, project, max(timeout, 3600))
     if not ok:
         print(built, file=sys.stderr)
@@ -597,6 +792,8 @@ def main(argv):
         return 2
     if built:
         print("  " + built)
+    if command == "warm":
+        return cmd_warm(unreal, project, args, timeout)
     try:
         if command == "load":
             rc = cmd_load(unreal, project, args, timeout)
@@ -606,12 +803,7 @@ def main(argv):
             rc = cmd_check(unreal, project, command, args, timeout)
     except KeyboardInterrupt:
         rc = 130
-    known = [a for a in args if a in ("--accept-known", "--new")]
-    if os.path.exists(marker):  # known findings and the trend line (core/postrun.py)
-        import postrun as post
-        rc = post.main([project, str(rc)] + known)
-    gv.record_history(project, command, args, rc)
-    return rc
+    return finish(project, command, args, rc)
 
 
 if __name__ == "__main__":

@@ -153,6 +153,25 @@ def godot_exe():
     return "C:/Tools/Godot/Godot_v4.7.2-stable_win64_console.exe"
 
 
+def pid_alive(pid):
+    """True while process PID runs."""
+    if os.name == "nt":
+        import ctypes
+        k = ctypes.windll.kernel32
+        h = k.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return False
+        code = ctypes.c_ulong()
+        ok = k.GetExitCodeProcess(h, ctypes.byref(code))
+        k.CloseHandle(h)
+        return bool(ok) and code.value == 259  # STILL_ACTIVE
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
 def stop_tree(proc):
     """Stops a run and everything it started (the Windows console build starts the real Godot as a child)."""
     try:

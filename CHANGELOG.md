@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Speed on Unity and Unreal: `gv-unity warm` and `gv-unreal warm` keep one headless editor open for the
+  checks that follow, instead of one editor start per check (Unity 1 to 2 s a check instead of 7 to 30;
+  Unreal 1 to 10 s instead of 12 to 60). `stop` closes it, and it quits by itself after 5 idle minutes.
+  Unity's picks up edits before each check (a compile error is reported as such); Unreal's is for checks
+  with no edits in between. Screenshots and tests, which need an editor of their own, step it aside and
+  open it again after. The demos use it (Unity's: 107 s to 49 s).
+- Unity play checks: each run was slower than the last (1400, 70, 22 frames a second over three runs: the
+  runner reread its growing state file every frame). Three monkey runs: 63 s to 11 s.
+
 - The Godot addon's folder is now `addons/game_dev_verify` (was `addons/godot_verify`), so nothing
   says "godot verify" any more: `gv` is short for Game-Dev-Verify. `gv install` removes the old
   folder and points `project.godot` at the new one.

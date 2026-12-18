@@ -170,7 +170,7 @@ namespace GameDevVerify
                 Forget();
                 Gv.Print("  " + e.Message);
                 Gv.Print(name.ToUpperInvariant() + " NOT RUN");
-                EditorApplication.Exit(2);
+                Gv.Done(2);
             }
         }
 
@@ -181,7 +181,7 @@ namespace GameDevVerify
             Make((string)st["name"], out var config);
             var runs = ((List<object>)st["runs"]).Cast<Dictionary<string, object>>().ToList();
             var result = check.Finish(runs);
-            EditorApplication.Exit(Report.Finish((string)st["name"], result, config, Gv.Project));
+            Gv.Done(Report.Finish((string)st["name"], result, config, Gv.Project));
         }
 
         /// <summary>The input paths the project's .inputactions assets bind, for the monkey to press.</summary>

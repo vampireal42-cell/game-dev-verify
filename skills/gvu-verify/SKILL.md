@@ -5,6 +5,10 @@ description: Check a Unity project with game-dev-verify after a change, before s
 
 game-dev-verify runs Unity in batch mode (no window) through `tools/gv-unity.sh` (PowerShell: `tools\gv-unity.cmd`). `gv-unity install PROJECT`, run from a game-dev-verify checkout, puts it there. Unity can't open a project twice: **ask the user to close the Unity editor on the project** before running a check, and say why.
 
+Running several checks in a row: `tools/gv-unity.sh warm` first opens one editor that runs them (1 to 2 s each instead
+of 7 to 30), and picks up your edits before each one. `tools/gv-unity.sh stop` when you're done, so the user can open
+the project again (it also quits by itself after 5 idle minutes).
+
 1. After any change: `tools/gv-unity.sh load` (optional config `verify/load.json`: `"skip"` folders such as third-party assets). It opens every scene and prefab under Assets/ and loads every other asset.
    - `load_compile`: the scripts don't compile, with the file, line and error. Nothing else could be checked: fix these first, then run it again.
    - `load_missing_script`: a GameObject uses a script that was deleted or renamed. Find what the script was (git history, the class name in the scene file) and restore or replace it; don't just remove the component without telling the user.

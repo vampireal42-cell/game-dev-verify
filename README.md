@@ -295,7 +295,9 @@ tools/gv-unity.sh test        # the project's Unity Test Framework tests (--play
 | `gvu-verify` | After any change to a Unity project: load everything, level reach and doors, physics, UI, input, animation, save and load, screenshots, assets, audio, colours, translations, the tests. |
 | `gvu-perf` | Unity: frame time and hitches in play, scene load time and memory, a long soak for objects that pile up. |
 
-Each run starts Unity in batch mode (about 10 to 30 s); `bin/gv-unity.sh demo` runs them all on the example. [unity/Example](unity/Example) is a small Unity
+Each run starts Unity in batch mode (about 7 to 30 s). For several checks in a row, `tools/gv-unity.sh warm` keeps one
+editor open for them (1 to 2 s a check; it quits after 5 idle minutes or on `stop`), and it picks up edits made in
+between. `bin/gv-unity.sh demo` runs them all on the example. [unity/Example](unity/Example) is a small Unity
 project with a bug of each kind planted ([docs/engines.md](docs/engines.md)).
 
 ## Unreal (early)
@@ -330,7 +332,9 @@ tools/gv-unreal.sh measure    # the player's size and speeds, markers, cameras, 
 | `gvx-setup` | Installs into an Unreal project and sets up the checks: a preset, then real numbers from `gv-unreal measure` (the player's capsule and speeds, markers, cameras, rigs, widgets, input, save events), then a short interview. |
 | `gvx-playtest` | Plays an Unreal game by itself: random input, a bot that walks to each goal, replays, determinism. |
 
-Each run starts the editor headless (about 15 to 60 s). [unreal/Example](unreal/Example) is a small
+Each run starts the editor headless (about 15 to 60 s); `tools/gv-unreal.sh warm` keeps one open for the checks
+that follow (1 to 10 s a check, play checks longer; `stop` closes it, or it quits after 5 idle minutes). Use it for
+checks with no edits in between: an editor that's open doesn't see assets changed on disk by another. [unreal/Example](unreal/Example) is a small
 Blueprint-only project with assets deleted on purpose. Tested on Unreal 5.9.
 
 **In the open editor, through Unreal MCP (Unreal 5.9).** Unreal 5.9 has an MCP server built in.
