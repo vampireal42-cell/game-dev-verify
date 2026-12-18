@@ -26,6 +26,17 @@ class Calls(unittest.TestCase):
     def run_gv(self, *argv):
         return gv.main(["--project", self.project] + list(argv))
 
+    def test_a_soak_isnt_stopped_before_it_can_finish(self):
+        os.makedirs(os.path.join(self.project, "verify"))
+        with open(os.path.join(self.project, "verify", "soak.json"), "w", encoding="utf-8") as fh:
+            json.dump({"seconds": 900, "warmup": 60}, fh)
+        seen = []
+        gv.Runner.godot = lambda runner, args, windowed=False, quiet=False: seen.append(runner.timeout) or 0
+        self.run_gv("soak", "res://verify/soak.json")
+        self.assertEqual(seen[-1], 900 + 60 + 120, "its length, its warmup and two minutes")
+        self.run_gv("soak", "res://verify/soak.json", "--seconds", "30")
+        self.assertEqual(seen[-1], 600, "a short soak keeps GV_TIMEOUT")
+
     def test_config_required_optional_and_none(self):
         self.assertEqual(self.run_gv("level", "res://verify/level.json", "--scene", "res://x.tscn"), 0)
         self.assertEqual(self.calls[-1][0], ["res://addons/game_dev_verify/level_audit/level_audit.tscn", "--", "--config",

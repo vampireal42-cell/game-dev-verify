@@ -58,7 +58,7 @@ Every check also takes --accept-known (today's findings are known) and --new (on
 
 Environment:
   GODOT       Godot console executable (default: Godot on the PATH, else C:/Tools/Godot/...4.7.2 console)
-  GV_TIMEOUT  seconds before a run is stopped (default 600)
+  GV_TIMEOUT  seconds before a run is stopped (default 600; a soak gets its own length plus 2 minutes)
   GV_WINDOWED set to 1 to run with a window (needed for images: sheets, screenshots)
 Exit codes: 0 passed, 1 failed, 2 not run (never a pass).
 """
@@ -575,10 +575,34 @@ def dispatch(project, command, args):
         rest = ["--config", rest[0]] + rest[1:]
     elif config == "optional" and rest and not rest[0].startswith("-"):
         rest = ["--config", rest[0]] + rest[1:]
+    if command == "soak":
+        runner.timeout = max(runner.timeout, soak_seconds(project, rest) + 120)
     # Every frame steps physics once (a recording is played by a person: real time).
     pre = ["--fixed-fps", "60"] if command in FIXED_FPS or (command == "replay" and "--record" not in rest) else []
     windowed = windowed or (command == "replay" and "--record" in rest)  # recording needs a person
     return runner.godot(pre + [ADDON + "/" + scene, "--"] + rest, windowed=windowed)
+
+
+def soak_seconds(project, rest):
+    """How long a soak runs, in real time: its --seconds or config's "seconds" (600) plus its warmup (30).
+    A soak is meant to run long, so GV_TIMEOUT never stops it before it can finish."""
+    config = {}
+    if "--config" in rest:
+        path = rest[rest.index("--config") + 1]
+        path = os.path.join(project, path[len("res://"):]) if path.startswith("res://") else path
+        try:
+            with open(path, encoding="utf-8") as fh:
+                config = json.load(fh)
+        except (OSError, ValueError):
+            config = {}
+    seconds = float(config.get("seconds", 600)) if isinstance(config, dict) else 600.0
+    if "--seconds" in rest:
+        try:
+            seconds = float(rest[rest.index("--seconds") + 1])
+        except (IndexError, ValueError):
+            pass
+    warmup = float(config.get("warmup", 30)) if isinstance(config, dict) else 30.0
+    return seconds + warmup
 
 
 def main(argv):
