@@ -28,6 +28,11 @@ usage: gv-unity [--project DIR] COMMAND [args]
                          gamepad navigation, touch targets, and every string 40% longer (needs com.unity.ugui)
   input [CONFIG]         Input System actions and Input Manager axes against the code: missing, unbound, shared,
                          no gamepad, old input switched off, no rebinding
+  perf CONFIG            play mode: main-thread time per frame (no rendering in batch mode), garbage per frame,
+                         hitches, with the monkey's random inputs
+  soak CONFIG [--seconds N]
+                         play mode for a long time: GameObjects that keep climbing (fail), memory and frame
+                         time growing late (warn); shorter than min_seconds is never a pass
   a11y CONFIG            colours colour-blind players can't tell apart, subtitle timing, colour-blind views of
                          screenshots (the shared core's check, as on Godot)
   l10n [CONFIG]          translations: missing, unknown keys, placeholders, text too long to fit (default: Assets/**/*.po)
@@ -57,7 +62,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gv  # noqa: E402  (bin/gv.py: history, post-run, dashboard, stopping a process tree; it adds core/ to the path)
 
-COMMANDS = {"load", "physics", "ui", "input", "level", "anim", "save", "shots", "assets", "audio", "monkey", "determinism", "replay", "bot", "measure"}  # run inside Unity by GameDevVerify.Gv.Run
+COMMANDS = {"load", "physics", "ui", "input", "level", "anim", "save", "shots", "assets", "audio", "monkey", "determinism", "replay", "bot", "measure", "perf", "soak"}  # run inside Unity by GameDevVerify.Gv.Run
 SHOW = re.compile(r"error CS\d+|Aborting batchmode|another Unity instance is running|No valid Unity Editor license|executeMethod class")
 
 

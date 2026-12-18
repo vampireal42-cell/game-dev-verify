@@ -66,6 +66,8 @@ namespace GameDevVerify
             Register("determinism", (a, c) => new DeterminismCheck(a, c));
             Register("replay", (a, c) => new ReplayCheck(a, c));
             Register("bot", (a, c) => new BotCheck(a, c));
+            Register("perf", (a, c) => new PerfCheck(a, c));
+            Register("soak", (a, c) => new SoakCheck(a, c));
             // Only a batch run started by gv-unity carries on: an editor someone works in never does.
             if (Application.isBatchMode && Gv.Args().Length > 0 && File.Exists(StatePath))
                 EditorApplication.update += Tick;
@@ -194,6 +196,10 @@ namespace GameDevVerify
         /// <summary>Set by a steering check when it has nothing left to do; Extra goes into the run's data.</summary>
         public bool Done;
         public readonly Dictionary<string, object> Extra = new Dictionary<string, object>();
+        /// <summary>Time and garbage the runner itself spent each frame so far (its snapshots, the steering):
+        /// perf takes them off what it measures, so only the game's own cost is reported.</summary>
+        public double OwnSeconds;
+        public long OwnBytes;
         readonly List<InputDevice> devices = new List<InputDevice>();
         readonly Dictionary<InputControl, object> pending = new Dictionary<InputControl, object>();
         readonly Action<Dictionary<string, object>> done;
@@ -299,6 +305,8 @@ namespace GameDevVerify
         void OnFrame()
         {
             if (finished || !Application.isPlaying) return;
+            double t0 = Time.realtimeSinceStartupAsDouble;
+            long m0 = GC.GetTotalMemory(false);
             try
             {
                 while (next < Plan.Events.Count && Plan.Events[next].Frame <= Frame)
@@ -320,6 +328,8 @@ namespace GameDevVerify
                         Problem("out", kv.Key, $"{kv.Key} fell out of the world (y {y:0.#} < kill_y {Plan.KillY})");
                 }
                 Frame++;
+                OwnSeconds += Time.realtimeSinceStartupAsDouble - t0;
+                OwnBytes += Math.Max(0, GC.GetTotalMemory(false) - m0);
                 if (Done || Frame >= Plan.Frames || (Plan.StopOnError && (Errors.Count > 0 || Problems.Count > 0))) End();
             }
             catch (Exception e)

@@ -79,7 +79,7 @@ namespace GameDevVerify
                 Print("UI NOT RUN: the ui check needs the uGUI package (com.unity.ugui) in the project");
                 return 2;
             }
-            var play = new[] { "monkey", "determinism", "replay", "bot" };
+            var play = new[] { "monkey", "determinism", "replay", "bot", "perf", "soak" };
             if (args.Length > 0 && play.Contains(args[0]) && !PlayChecks.ContainsKey(args[0]))
             {
                 Print($"{args[0].ToUpperInvariant()} NOT RUN: the play checks drive the game through the Input System: add com.unity.inputsystem (it ships with Unity 6) and set Active Input Handling to Input System or Both");
