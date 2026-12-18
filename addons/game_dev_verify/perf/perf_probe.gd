@@ -35,11 +35,20 @@ func _run() -> void:
 	var rows: Dictionary = report.duplicate()
 	rows["findings"] = GVReport.findings_to_array(findings)
 	rows["scene"] = scene_path
+	var frames: int = int((report["baseline"] as Dictionary).get("frames", 0))
+	rows["count"] = frames  # docs/report-format.md: things looked at, 0 = not run
 	GVReport.write_json(out.get_basename() + ".json", rows)
 	GVReport.write_text(out, markdown(scene_path, report))
 	for line: String in lines(report):
 		print(line)
+	print("Looked at %d frame(s) of %s, %d toggle(s), %d script(s)." % [frames, scene_path,
+		(report.get("toggles", []) as Array).size(), (report.get("scripts", []) as Array).size()])
 	var failed: bool = GVReport.count(findings, GVFinding.FAIL) > 0
+	if frames == 0:
+		print("perf: -> %s" % ProjectSettings.globalize_path(out))
+		print("PERF NOT RUN: no frames measured")
+		get_tree().quit(2)
+		return
 	print("perf: -> %s" % ProjectSettings.globalize_path(out))
 	print("PERF FAILED" if failed else "PERF PASSED")
 	get_tree().quit(1 if failed else 0)

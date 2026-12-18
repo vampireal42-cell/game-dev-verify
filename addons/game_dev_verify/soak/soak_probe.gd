@@ -51,12 +51,15 @@ func _run() -> void:
 	var rows: Dictionary = report.duplicate()
 	rows["findings"] = GVReport.findings_to_array(report["findings"] as Array[GVFinding])
 	rows["scene"] = scene_path
+	var samples: int = (report["samples"] as Array).size()
+	rows["count"] = samples  # docs/report-format.md: things looked at, 0 = not run
 	GVReport.write_json(out.get_basename() + ".json", rows)
 	var md: PackedStringArray = ["# Soak: `%s`" % scene_path, ""]
 	for line: String in lines(report):
 		md.append(("    " + line) if line.begins_with("  ") else line)
 	GVReport.write_text(out, "\n".join(md) + "\n")
 	var verdict: String = report["verdict"]
+	print("Looked at %d sample(s) over %.0f s of %s." % [samples, float(report["seconds"]), scene_path])
 	print("soak: -> %s" % ProjectSettings.globalize_path(out))
 	get_tree().quit(1 if verdict == "FAIL" else (2 if verdict == "NOT ASSESSED" else 0))
 
