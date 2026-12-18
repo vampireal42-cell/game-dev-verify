@@ -26,6 +26,8 @@ usage: gv-unreal [--project DIR] COMMAND [args]
   replay CONFIG|FILE     recorded inputs played again: errors, and actors that end somewhere else
   bot CONFIG             walks to each goal along the navigation mesh with the move action: reached, stuck
   test [--filter NAME]   the project's automation tests (default filter: Project.)
+  startup [CONFIG]       each map opened after an empty one: load time, memory, ~texture memory, the biggest
+                         files it pulls in (default: the game's default map)
   perf CONFIG            play in the editor: time per frame (offscreen rendering included) with random inputs,
                          the slowest 5% against a budget, hitches
   soak CONFIG [--seconds N]
@@ -55,7 +57,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gv  # noqa: E402  (bin/gv.py: history, post-run, dashboard, stopping a process tree; it adds core/ to the path)
 
-COMMANDS = {"load", "test", "input", "assets", "level", "audio", "shots", "physics", "anim", "ui", "save", "measure", "monkey", "determinism", "replay", "bot", "perf", "soak"}
+COMMANDS = {"load", "test", "input", "assets", "level", "audio", "shots", "physics", "anim", "ui", "save", "measure", "monkey", "determinism", "replay", "bot", "perf", "soak", "startup"}
 # Checks that need the editor running (navigation builds over ticks, physics): started with -ExecCmds "py ..."
 # instead of as a commandlet, and stopped when they log GV|done.
 EDITOR_CHECKS = {"level", "shots", "physics", "ui", "save", "monkey", "determinism", "replay", "bot", "perf", "soak"}

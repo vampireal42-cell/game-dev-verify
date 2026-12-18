@@ -25,6 +25,7 @@ ABOUT = {
     "determinism": "the same inputs twice: the first frame and actor where the runs differ",
     "replay": "recorded inputs again: errors, actors that end somewhere else (config: a replay file or a list)",
     "bot": "walks to each goal with the real move action: reached, stuck",
+    "startup": "each map opened after an empty one: load time, memory, ~texture memory, the biggest files",
     "perf": "time per frame in play (offscreen rendering included) with random inputs: budget, hitches",
     "soak": "a long play: actors that keep climbing (spawned, never destroyed), memory or frame time growing late",
 }

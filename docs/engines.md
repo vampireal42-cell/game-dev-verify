@@ -58,6 +58,7 @@ in the shared format. [unity/Example](../unity/Example) is a Unity 6 project wit
 | `monkey`, `determinism`, `replay`, `bot` | Real play mode in batch mode (the run's state survives the script reload in a file); fixed frame time and seed; virtual Input System devices; errors, NaN, falling out, snapshots. A recorder in the editor menu writes replays; the bot steers the move stick along a NavMesh baked in memory |
 | `perf`, `soak` | The same play mode with the monkey's random inputs. perf: main-thread time per frame (batch mode doesn't render, so the GPU isn't measured), the slowest 5% against a budget, hitches; the runner's own time is taken off; garbage per frame is a note only (the editor makes ~11 KB a frame of its own). soak: game time at 60 frames a second, sampled: GameObjects climbing steadily fail; memory and frame time growing late warn; shorter than `min_seconds` is never a pass |
 | `a11y`, `l10n` | The shared core's, no editor: colours, and PO translation tables (`Assets/**/*.po` by default) |
+| `startup` | Each scene opened after an empty one: load time, memory added, texture memory as imported, the biggest files (scripts left out). The editor's load, not a build's: for comparing scenes |
 | setup | `measure` (player bodies, markers, rigs, screens, input, sounds, settings), presets `action-3d` and `topdown-3d` with `init`, the `gvu-setup` skill, and a GitHub Actions template (`ci/github/game-dev-verify-unity.yml`; needs the project's Unity licence as a secret, so it isn't run here) |
 | next | `anim` held items and feet |
 
@@ -88,6 +89,7 @@ and enables it with its two engine plugins.
 | `monkey`, `determinism`, `replay`, `bot` | Play In Editor with `-UseFixedTimeStep -FPS=60`; Enhanced Input actions injected into the player each frame (the input subsystem is found by iterating objects: Python has no getter for it); errors read back from the log; replays name actions (`/Game/Input/IA_Move`) where Unity's name device controls |
 | `perf`, `soak` | The same PIE runs with random inputs. perf: time per frame outside gv's own work, offscreen rendering included. soak: sampled actors (climbing steadily fails), the process's private memory and frame time (growing late warns); shorter than `min_seconds` is never a pass |
 | `a11y`, `l10n` | The shared core's, no editor: colours, and the localisation dashboard's PO export (`Content/Localization/**/*.po` by default) |
+| `startup` | Each map opened after an empty level: load time, the process's memory added, texture memory estimated from size and compression, the biggest packages (the asset registry's dependencies). The editor's load, not a cooked build's |
 
 `unreal/Example` is Blueprint-only, built by editor Python, with three assets deleted on purpose. A
 planted failing test would need a C++ module (and a compiler for everyone running the demo), so the
