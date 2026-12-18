@@ -41,6 +41,26 @@ class L10n(unittest.TestCase):
         finally:
             shutil.rmtree(d)
 
+    def test_unreal_and_unity_find_their_po_files(self):
+        root = tempfile.mkdtemp()
+        try:
+            open(os.path.join(root, "Game.uproject"), "w").close()
+            loc = os.path.join(root, "Content", "Localization", "Game")
+            for lang, body in (("en", 'msgid "Start"\nmsgstr "Start"\n\nmsgid "Lit {0} of {1}"\nmsgstr "Lit {0} of {1}"\n'),
+                               ("de", 'msgid "Start"\nmsgstr "Starten"\n\nmsgid "Lit {0} of {1}"\nmsgstr "{0} angez\u00fcndet"\n')):
+                os.makedirs(os.path.join(loc, lang))
+                with open(os.path.join(loc, lang, "Game.po"), "w", encoding="utf-8") as fh:
+                    fh.write('msgid ""\nmsgstr "Language: %s\\n"\n\n' % lang + body)
+            self.assertEqual(l10n.default_translations(root), ["Content/Localization/**/*.po"])
+            res = l10n.run(root, {})
+            texts = [f["text"] for f in res["findings"] if f["check"] == "l10n_placeholders"]
+            self.assertTrue(texts and "{1}" in texts[0], "de drops a placeholder: %s" % res["findings"])
+            shutil.rmtree(root)
+            os.makedirs(os.path.join(root, "Assets"))
+            self.assertEqual(l10n.default_translations(root), ["Assets/**/*.po"])
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
     def test_scene_texts_and_placeholders(self):
         tscn = '[node name="Menu" type="Control"]\n\n[node name="Tip" type="Label" parent="."]\ntext = "two\nlines \\"quoted\\""\n'
         self.assertEqual(l10n.scene_texts(tscn), [("Tip", "Label", "text", 'two\nlines "quoted"')])

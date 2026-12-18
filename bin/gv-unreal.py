@@ -26,6 +26,9 @@ usage: gv-unreal [--project DIR] COMMAND [args]
   replay CONFIG|FILE     recorded inputs played again: errors, and actors that end somewhere else
   bot CONFIG             walks to each goal along the navigation mesh with the move action: reached, stuck
   test [--filter NAME]   the project's automation tests (default filter: Project.)
+  a11y CONFIG            colours colour-blind players can't tell apart, subtitle timing, colour-blind views of
+                         screenshots (the shared core's check, as on Godot)
+  l10n [CONFIG]          translations: missing, unknown keys, placeholders, text too long to fit (default: Content/Localization/**/*.po)
   measure                find what setup needs: maps, characters (capsule size, speeds), markers and cameras per
                          map, rigs, widgets, input actions, save games and save/load events, sound and art folders
   init PRESET            write verify/*.json from a preset (action-3d, topdown-3d); never overwrites one
@@ -490,6 +493,9 @@ def cmd_demo():
     return 0 if all(rc in (0, 1) for _, rc, _ in rows) else 2
 
 
+TOOL_NAME = "gv-unreal"
+
+
 def main(argv):
     argv = list(argv)
     project = find_project(argv)
@@ -501,6 +507,14 @@ def main(argv):
         return cmd_demo()
     if command == "install":
         return cmd_install(args[0] if args else "")
+    if command in ("a11y", "l10n"):  # the shared core's, the same on every engine
+        if command == "a11y" and not args:
+            print("usage: %s a11y CONFIG" % TOOL_NAME, file=sys.stderr)
+            return 2
+        module = __import__(command)
+        rc = module.main([project] + list(args))
+        gv.record_history(project, command, args, rc)
+        return rc
     if command == "dashboard":
         return gv.cmd_dashboard(project)
     if command == "init":

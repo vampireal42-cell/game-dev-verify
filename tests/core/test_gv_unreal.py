@@ -143,5 +143,23 @@ class Presets(unittest.TestCase):
                 for k in sorted(keys(config) - known):
                     self.fail("%s: %s.json sets %s, which the example's config doesn't" % (preset, name, k))
 
+class CoreChecks(unittest.TestCase):
+    def test_a11y_and_l10n_run_without_the_editor(self):
+        root = tempfile.mkdtemp()
+        try:
+            open(os.path.join(root, "Game.uproject"), "w").close()
+            os.makedirs(os.path.join(root, "verify"))
+            with open(os.path.join(root, "verify", "a11y.json"), "w") as fh:
+                json.dump({"colors": [{"name": "keys", "colors": ["#d03030", "#30a030"], "min_delta": 15}]}, fh)
+            gvu = importlib.import_module("gv-unity")
+            for tool in (gvx, gvu):
+                rc = tool.main(["--project", root, "a11y", "verify/a11y.json"])
+                self.assertEqual(rc, 1, "red and green can't be told apart: %s" % tool.TOOL_NAME)
+                self.assertTrue(os.path.exists(os.path.join(root, "reports", "gv", "a11y.json")))
+                self.assertEqual(tool.main(["--project", root, "l10n"]), 2, "no translations: not run")
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+
 if __name__ == "__main__":
     unittest.main()

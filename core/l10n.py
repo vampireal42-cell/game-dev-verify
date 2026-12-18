@@ -4,7 +4,8 @@ Standard library only; reads Godot's CSV and gettext PO files, scenes (.tscn) an
     python l10n.py PROJECT [CONFIG.json] [--out reports/gv/l10n.md]
 
 Config (all optional):
-  {"translations": ["res://i18n/strings.csv", "res://i18n/de.po"]   default: project.godot's list
+  {"translations": ["res://i18n/strings.csv", "res://i18n/de.po"]   globs allowed; default: project.godot's
+                                   list (Godot), Content/Localization/**/*.po (Unreal), Assets/**/*.po (Unity)
    "source": "en",                 the locale the others are compared with (default: the first one)
    "scan": ["res://"], "skip": ["res://addons"],      scenes and scripts to read
    "key_pattern": "^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$",   what a translation key looks like
@@ -15,6 +16,7 @@ Findings: l10n_missing, l10n_unknown_key, l10n_placeholders (fail); l10n_hardcod
 l10n_unused, l10n_none (note). Exit 0 passed, 1 failed, 2 nothing checked.
 """
 import csv
+import glob
 import json
 import os
 import re
@@ -92,10 +94,26 @@ def read_po(path):
     return (m.group(1) if m else locale), entries
 
 
+def default_translations(project):
+    """Where an engine keeps its translations when the config doesn't say: Godot's project.godot list,
+    Unreal's localisation dashboard export (Content/Localization/TARGET/LOCALE/TARGET.po), PO files under
+    a Unity project's Assets."""
+    if os.path.exists(os.path.join(project, "project.godot")):
+        return project_translations(project)
+    if any(f.endswith(".uproject") for f in os.listdir(project)):
+        return ["Content/Localization/**/*.po"]
+    if os.path.isdir(os.path.join(project, "Assets")):
+        return ["Assets/**/*.po"]
+    return []
+
+
 def load_tables(project, paths):
     tables, read = {}, []
-    for p in paths:
-        path = resolve(project, p)
+    expanded = []
+    for p in paths:  # a path may be a glob (** for any folders)
+        full = resolve(project, p)
+        expanded += sorted(glob.glob(full, recursive=True)) if any(c in p for c in "*?[") else [full]
+    for path in expanded:
         if not os.path.exists(path):
             continue
         if path.endswith(".csv"):
@@ -146,7 +164,7 @@ def run(project, config):
     found, lines = [], []
     key_re = re.compile(config.get("key_pattern", r"^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$"))
     ignore = set(config.get("ignore_text", []))
-    paths = config.get("translations") or project_translations(project)
+    paths = config.get("translations") or default_translations(project)
     tables, read = load_tables(project, paths)
     used, hardcoded, files = {}, [], source_files(project, config.get("scan", ["res://"]), config.get("skip", ["res://addons"]))
     for path in files:

@@ -28,6 +28,9 @@ usage: gv-unity [--project DIR] COMMAND [args]
                          gamepad navigation, touch targets, and every string 40% longer (needs com.unity.ugui)
   input [CONFIG]         Input System actions and Input Manager axes against the code: missing, unbound, shared,
                          no gamepad, old input switched off, no rebinding
+  a11y CONFIG            colours colour-blind players can't tell apart, subtitle timing, colour-blind views of
+                         screenshots (the shared core's check, as on Godot)
+  l10n [CONFIG]          translations: missing, unknown keys, placeholders, text too long to fit (default: Assets/**/*.po)
   measure                find what setup needs: player bodies (size, speeds), markers, rigs, UI screens, input
                          actions, sound folders and mixers, settings (reports/gv/measure.json)
   init PRESET            write starting configs to verify/ for a kind of game (never overwrites one)
@@ -353,6 +356,9 @@ def cmd_demo():
     return 0 if all(rc in (0, 1) for _, rc, _ in rows) else 2
 
 
+TOOL_NAME = "gv-unity"
+
+
 def main(argv):
     for stream in (sys.stdout, sys.stderr):
         try:
@@ -371,6 +377,14 @@ def main(argv):
         return cmd_init(project, args[0] if args else "")
     if command == "install":
         return cmd_install(args[0] if args else "")
+    if command in ("a11y", "l10n"):  # the shared core's, the same on every engine
+        if command == "a11y" and not args:
+            print("usage: %s a11y CONFIG" % TOOL_NAME, file=sys.stderr)
+            return 2
+        module = __import__(command)
+        rc = module.main([project] + list(args))
+        gv.record_history(project, command, args, rc)
+        return rc
     if command == "dashboard":
         return gv.cmd_dashboard(project)
     if command not in COMMANDS and command != "test":
