@@ -65,7 +65,7 @@ namespace GameDevVerify
                     r.Lines.Add($"body    {scene}: {body["object"]} ({body["kind"]}), radius {body["radius"]} m, height {body["height"]} m" +
                         (nums.Count > 0 ? "; " + string.Join(", ", nums.Select(kv => $"{kv.Key} {kv.Value}")) : ""));
                 }
-                var prefixes = all.Select(t => Regex.Match(t.name, "^([A-Za-z]+_)").Groups[1].Value).Where(p => p.Length > 0)
+                var prefixes = all.Select(t => Regex.Match(t.name, "^([A-Z][A-Za-z]+_)").Groups[1].Value).Where(p => p.Length > 0)
                     .GroupBy(p => p).Where(g => g.Count() >= 3 || new[] { "Spawn_", "Door_", "Goal_" }.Contains(g.Key)).ToDictionary(g => g.Key, g => (object)g.Count());
                 if (prefixes.Count > 0)
                 {

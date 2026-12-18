@@ -108,6 +108,16 @@ func find_markers(level: Node3D) -> Dictionary[String, Array]:
 		for kind: Variant in prefixes:
 			if String(found.name).begins_with(str(prefixes[kind])):
 				out[str(kind)].append(found)
+	# A node holding markers of its own kind ("Coins" over Coin1, Coin2) is a group, not a marker.
+	for kind: String in out:
+		var groups: Array = []
+		for node: Node in out[kind]:
+			for other: Node in out[kind]:
+				if other != node and node.is_ancestor_of(other):
+					groups.append(node)
+					break
+		for g: Node in groups:
+			out[kind].erase(g)
 	return out
 
 
@@ -326,10 +336,11 @@ static func free_map(map: RID) -> void:
 ## A walkable path between two floor points, or [] if either is off the navmesh or they don't join.
 ## A walk from `from` to `to`, or empty. `up`: how far above the floor the end may be and still be
 ## touched (the body's height, plus its jump); below 0, height isn't checked.
-static func path(map: RID, from: Vector3, to: Vector3, up: float = -1.0) -> PackedVector3Array:
+## `air`: how far out from a floor's edge the end may be (taken in a jump: a coin over a gap).
+static func path(map: RID, from: Vector3, to: Vector3, up: float = -1.0, air: float = 0.0) -> PackedVector3Array:
 	var a: Vector3 = NavigationServer3D.map_get_closest_point(map, from)
 	var b: Vector3 = NavigationServer3D.map_get_closest_point(map, to)
-	if _flat(a).distance_to(_flat(from)) > REACH_SLACK or _flat(b).distance_to(_flat(to)) > REACH_SLACK:
+	if _flat(a).distance_to(_flat(from)) > REACH_SLACK or _flat(b).distance_to(_flat(to)) > REACH_SLACK + air:
 		return PackedVector3Array()
 	if up >= 0.0 and to.y - b.y > up:
 		return PackedVector3Array()
@@ -379,9 +390,11 @@ func _reach(map: RID, spec: Dictionary, mine: Dictionary[String, Array], finding
 	var start: Node3D = starts[0]
 	# A goal is touched from the floor below it: up to the body's height, plus a jump if there is one.
 	var up: float = float(agent_spec().get("height", 1.8)) + float((config.get("jump", {}) as Dictionary).get("height", 0.0))
+	# With jumps, a goal off the floor's edge (over a gap) is taken in the air: half a jump out at most.
+	var air: float = float((config.get("jump", {}) as Dictionary).get("distance", 0.0)) / 2.0
 	for kind: Variant in spec.get("to", ["goal"]) as Array:
 		for node: Node3D in mine.get(str(kind), []):
-			if path(map, start.global_position, node.global_position, up).is_empty():
+			if path(map, start.global_position, node.global_position, up, air).is_empty():
 				findings.append(GVFinding.new("reach", GVFinding.FAIL, _fixer("reach"),
 					"%s can't be %s from %s" % [node.name, "reached (walking and jumping)" if config.has("jump") else "walked to", start.name]).at(node.global_position))
 

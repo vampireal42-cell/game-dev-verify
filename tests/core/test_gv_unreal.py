@@ -161,5 +161,25 @@ class CoreChecks(unittest.TestCase):
             shutil.rmtree(root, ignore_errors=True)
 
 
+
+class Reasons(unittest.TestCase):
+    def test_a_message_box_and_an_unbuilt_module_are_the_reason(self):
+        text = "[0]Message dialog closed, result: Ok, title: Message, text: The game module 'Robo' could not be found. Please ensure that this module exists and that it is compiled.\n"
+        self.assertIn("C++ modules aren't built", gvx.explain(1, text))
+        other = "[0]Message dialog closed, result: Ok, title: Message, text: Something else went wrong.\n"
+        self.assertEqual(gvx.explain(1, other), "Unreal stopped: Something else went wrong.")
+        self.assertIsNone(gvx.explain(1, "LogInit: nothing to see"))
+
+    def test_editor_target_only_for_cpp_projects(self):
+        root = tempfile.mkdtemp()
+        try:
+            self.assertIsNone(gvx.editor_target(root), "Blueprint-only: nothing to build")
+            os.makedirs(os.path.join(root, "Source"))
+            open(os.path.join(root, "Source", "RoboEditor.Target.cs"), "w").close()
+            open(os.path.join(root, "Source", "Robo.Target.cs"), "w").close()
+            self.assertEqual(gvx.editor_target(root), "RoboEditor")
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
 if __name__ == "__main__":
     unittest.main()

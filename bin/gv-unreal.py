@@ -197,9 +197,55 @@ def run_unreal(unreal, project, extra, timeout, log, graphics=False):
     return proc.returncode, state["text"]
 
 
+def editor_target(project):
+    """The project's editor build target (Source/NAMEEditor.Target.cs), or None for a Blueprint-only project."""
+    found = glob.glob(os.path.join(project, "Source", "*Editor.Target.cs"))
+    return os.path.basename(found[0])[:-len(".Target.cs")] if found else None
+
+
+def build_modules(unreal, project, timeout):
+    """A C++ project's editor modules, built when they're missing or older than the code (the editor can't
+    open the project without them). Returns (ok, message)."""
+    target = editor_target(project)
+    if not target or os.name != "nt":
+        return True, ""
+    built = glob.glob(os.path.join(project, "Binaries", "Win64", "UnrealEditor-*.dll"))
+    sources = [f for f in glob.glob(os.path.join(project, "Source", "**", "*"), recursive=True) if os.path.isfile(f)]
+    newest = max((os.path.getmtime(f) for f in sources), default=0)
+    if built and min(os.path.getmtime(f) for f in built) >= newest:
+        return True, ""
+    root = unreal.split(os.sep + "Engine" + os.sep)[0] if (os.sep + "Engine" + os.sep) in unreal else ""
+    bat = os.path.join(root, "Engine", "Build", "BatchFiles", "Build.bat")
+    if not os.path.exists(bat):
+        return False, "the project's C++ isn't built, and the engine's Build.bat isn't at %s" % bat
+    print("  building the project's C++ (%s, Development): the first time takes several minutes" % target, flush=True)
+    log = os.path.join(project, "Saved", "Logs", "gv-unreal-build.log")
+    os.makedirs(os.path.dirname(log), exist_ok=True)
+    with open(log, "w", encoding="utf-8", errors="replace") as fh:
+        try:
+            rc = subprocess.run([bat, target, "Win64", "Development", "-Project=" + uproject(project), "-WaitMutex"],
+                                stdout=fh, stderr=subprocess.STDOUT, timeout=timeout).returncode
+        except subprocess.TimeoutExpired:
+            return False, "building the project's C++ ran past %d s (log: %s)" % (timeout, log)
+    if rc != 0:
+        with open(log, encoding="utf-8", errors="replace") as fh:
+            text = fh.read()
+        sdk = re.search(r"Sdk: not found\. Required version (\d+(?:\.\d+)*)", text)
+        if sdk or "SDK validation failed" in text:
+            return False, ("building the project's C++ needs Visual Studio's C++ tools and the Windows SDK%s, which aren't "
+                           "installed: in the Visual Studio Installer, add the \"Game development with C++\" workload "
+                           "(it includes the SDK); log: %s" % (" " + sdk.group(1) if sdk else "", log))
+        errors = [l.strip() for l in text.splitlines() if re.search(r"error [A-Z]+\d+:|: error:", l)]
+        return False, "building the project's C++ failed (%s)%s; log: %s" % (
+            target, (": " + errors[0][:300]) if errors else "", log)
+    return True, "built %s" % target
+
+
 def explain(rc, text):
     """A plain reason when Unreal stopped before the check ran (exit 2), or None."""
-    if re.search(r"modules are missing or built with a different engine version|Could not find a valid 'Game' module|Unable to load module", text):
+    dialog = re.search(r"Message dialog closed, result: \w+, title: [^,]*, text: (.*)", text)
+    if re.search(r"modules are missing or built with a different engine version|Could not find a valid 'Game' module|Unable to load module|"
+                 r"The game module '[^']+' could not be found", text):
         return "the project's C++ modules aren't built for this engine: build the editor target (Development Editor) first"
     if re.search(r"Plugin 'GameDevVerify' failed to load|Unable to find plugin 'GameDevVerify'|GameDevVerify.*could not be found", text):
         return "the GameDevVerify plugin isn't in the project: gv-unreal install PROJECT"
@@ -207,6 +253,8 @@ def explain(rc, text):
         return "the Python Editor Script Plugin isn't enabled: enable it (Edit > Plugins), or let gv-unreal install add it"
     if re.search(r"is (already )?(open|locked)|Another instance|LockFile", text, re.I):
         return "the Unreal editor may have this project open: close it, then run again"
+    if dialog:  # the editor stopped on a message box it would have shown: its words are the reason
+        return "Unreal stopped: " + dialog.group(1).strip()[:300]
     return None
 
 
@@ -542,6 +590,13 @@ def main(argv):
     if note:
         print("  " + note)
     timeout = int(os.environ.get("GV_TIMEOUT", "1800"))
+    ok, built = build_modules(unreal, project, max(timeout, 3600))
+    if not ok:
+        print(built, file=sys.stderr)
+        print("%s NOT RUN: the project's C++ isn't built" % command.upper())
+        return 2
+    if built:
+        print("  " + built)
     try:
         if command == "load":
             rc = cmd_load(unreal, project, args, timeout)

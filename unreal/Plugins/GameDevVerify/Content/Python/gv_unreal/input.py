@@ -111,7 +111,9 @@ def run(argv):
         found.append(common.finding("input_no_remap", "warn", "code", "no Input Action is player-mappable (Player Mappable Key Settings) and Enhanced Input user settings are off: players can't change their keys, which many need"))
     res = {"count": len(actions) + len(contexts), "findings": found,
            "lines": ["%d action(s), %d mapping context(s)" % (len(actions), len(contexts))] + lines,
-           "looked_at": "Looked at %d Input Action(s) and %d mapping context(s)." % (len(actions), len(contexts))}
+           "looked_at": "Looked at %d Input Action(s) and %d mapping context(s)." % (len(actions), len(contexts)) if actions or contexts else
+           "No Input Actions or mapping contexts%s: the game reads keys directly (key events in Blueprints), which this check can't see." % (
+               " (only old Action/Axis Mappings in DefaultInput.ini)" if re.search(r"^\+(ActionMappings|AxisMappings)=", ini, re.M) else "")}
     common.finish("input", res, cfg)
 
 

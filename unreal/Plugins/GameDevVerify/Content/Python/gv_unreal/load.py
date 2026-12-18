@@ -29,7 +29,8 @@ def run(argv):
         gone = []
         for dep in registry.get_dependencies(package, options) or []:
             dep = str(dep)
-            if dep.startswith("/Game/") and not registry.get_assets_by_package_name(dep):
+            # A map's _BuiltData is its baked lighting: made by Build > Build Lighting, often kept out of git.
+            if dep.startswith("/Game/") and not dep.endswith("_BuiltData") and not registry.get_assets_by_package_name(dep):
                 gone.append(dep)
         return sorted(set(gone))
 

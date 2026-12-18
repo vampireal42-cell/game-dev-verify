@@ -73,7 +73,14 @@ namespace GameDevVerify
                     }
                     bool pad = paths.Any(p => Pads.Any(p.StartsWith)), keys = paths.Any(p => Keys.Any(p.StartsWith));
                     if (!pad && keys && Want("gamepad"))
-                        r.Findings.Add(new Finding("input_no_gamepad", Finding.Warn, "code", $"'{full}' has nothing on a gamepad").On(full));
+                    {
+                        // A pointer action (Point, Click, ScrollWheel: Unity's UI map has them) or a desktop one
+                        // (fullscreen, a screenshot, a debug view): a gamepad player doesn't look for these.
+                        bool pointer = paths.All(p => p.StartsWith("<Mouse>") || p.StartsWith("<Pointer>") || p.StartsWith("<Pen>") || p.StartsWith("<Touchscreen>") || p.StartsWith("<XRController>") || p.Contains("TrackedDevice"));
+                        bool desktop = Regex.IsMatch(act.Key, "fullscreen|screenshot|debug|console|wireframe", RegexOptions.IgnoreCase);
+                        r.Findings.Add(new Finding("input_no_gamepad", pointer || desktop ? Finding.Note : Finding.Warn, "code",
+                            $"'{full}' has nothing on a gamepad" + (pointer ? " (a pointer action: a gamepad works the UI by navigating instead)" : desktop ? " (a desktop action: fine if gamepad players never need it)" : "")).On(full));
+                    }
                     if (pad && !keys && Want("keyboard"))
                         r.Findings.Add(new Finding("input_no_keys", Finding.Warn, "code", $"'{full}' has nothing on the keyboard or mouse").On(full));
                     foreach (var p in paths.Distinct())

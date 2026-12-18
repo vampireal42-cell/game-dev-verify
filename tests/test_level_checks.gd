@@ -134,3 +134,19 @@ func test_jumps_cross_gaps_and_height_counts() -> void:
 	texts = _texts(with_jumps["level"], "reach")
 	assert_none_contains(texts, "Goal_Across", "a 1.5 m gap and a 0.5 m step up is a jump")
 	assert_any_contains(texts, "Goal_High can't be reached", "9 m up is out of reach of a 1 m body and a 1 m jump")
+
+
+func test_a_group_of_markers_is_not_a_marker() -> void:
+	var level := Node3D.new()
+	var group := Node3D.new()
+	group.name = "Coins"
+	level.add_child(group)
+	for i: int in 3:
+		var coin := Node3D.new()
+		coin.name = "Coin%d" % i
+		group.add_child(coin)
+	stage.add_child(level)
+	var audit := GVLevelAudit.new({"markers": {"goal": "Coin"}}, stage)
+	var found: Dictionary[String, Array] = audit.find_markers(level)
+	assert_eq(found["goal"].size(), 3, "Coins holds the coins: it isn't one")
+	level.queue_free()
