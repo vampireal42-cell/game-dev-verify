@@ -24,6 +24,9 @@ var findings: Array[GVFinding] = []
 var looked_at: Dictionary = {}
 ## Platformer: platforms found ({"y", "x0", "x1"}) and which were reached.
 var platforms: Array[Dictionary] = []
+## The level's moving bodies (the player, enemies, crates): the test body ignores them, as only the level's
+## own geometry can trap a body (a spawn point is where the player already stands).
+var movers: Array[RID] = []
 
 
 func _init(audit_config: Dictionary, host_node: Node) -> void:
@@ -39,6 +42,10 @@ func audit(level: Node2D) -> Array[GVFinding]:
 	_add_points(level)
 	await host.get_tree().physics_frame
 	await host.get_tree().physics_frame
+	movers.clear()
+	for type: String in ["CharacterBody2D", "RigidBody2D"]:
+		for node: Node in level.find_children("*", type, true, false):
+			movers.append((node as CollisionObject2D).get_rid())
 	var markers: Dictionary[String, Array] = find_markers(level)
 	for kind: String in markers:
 		looked_at[kind] = (markers[kind] as Array).size()
@@ -108,6 +115,7 @@ func overlaps(space: PhysicsDirectSpaceState2D, shape: Shape2D, at: Vector2) -> 
 	q.shape = shape
 	q.transform = Transform2D(0.0, at)
 	q.collision_mask = mask()
+	q.exclude = movers
 	return not space.intersect_shape(q, 1).is_empty()
 
 
@@ -118,6 +126,7 @@ func passes(space: PhysicsDirectSpaceState2D, shape: Shape2D, from: Vector2, to:
 	q.transform = Transform2D(0.0, from)
 	q.motion = to - from
 	q.collision_mask = mask()
+	q.exclude = movers
 	var hit: PackedFloat32Array = space.cast_motion(q)
 	return hit[0] if not hit.is_empty() else 1.0
 

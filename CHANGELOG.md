@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Godot's `level2d` tested its body against everything, the player included, so a spawn point where the player
+  already stands read as "inside solid geometry". The level's moving bodies (CharacterBody2D, RigidBody2D) are
+  left out now: only the level can trap a body.
 - Godot's `audio` check measured short compressed sounds too quiet: it records them by playing them, and the
   recording's silence before and after counted (a 40 ms click read 3.5 dB low). The silence is trimmed now.
 - The planted slow scene in `examples/startup` took 47 to 50 ms against its 50 ms budget, so the suite caught
