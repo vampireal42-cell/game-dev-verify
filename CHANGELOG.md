@@ -1,6 +1,19 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 (2026-12-19)
+
+**Unity and Unreal reach Godot's level.** Every Godot check now runs on Unity 6 and on Unreal 5.9 (but Unreal's 2D
+checks, on purpose, and the live "eyes" bridge), each with its own command (`gv-unity`, `gv-unreal`), skills,
+example project and planted-bug suite: 213 planted bugs across the three engines, found exactly, with no false
+alarms. Highlights since 0.6.0:
+
+- Unity and Unreal: frame-by-frame animation (feet, pops, loops, held items), grip fit, co-op smoke runs with
+  lag and desync, the graded design brief, goal effects in the bot, 2D levels, tiles and 2D animation on Unity,
+  a packaged-build measure, and Unreal's checks live in the open editor through Unreal MCP.
+- Nightly runs: Godot on GitHub every night; `bin/nightly.py` for the engines on your own machine.
+- Tried on real games in all three engines ([docs/real-games.md](docs/real-games.md)).
+
+Everything in detail:
 
 - `coop` on Unity: a host and N clients, each a built player started headless, over Netcode for GameObjects and
   Unity Transport. The peer (Runtime/Netcode/CoopPeer.cs, compiled only when Netcode is in the project) runs each

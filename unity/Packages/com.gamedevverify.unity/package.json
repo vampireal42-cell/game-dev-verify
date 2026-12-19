@@ -1,8 +1,8 @@
 {
   "name": "com.gamedevverify.unity",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "displayName": "Game-Dev-Verify",
-  "description": "Checks for AI-assisted Unity development: run from the command line (gv-unity), they look inside the editor and answer with numbers. Reports in the Game-Dev-Verify format.",
+  "description": "Checks for AI-assisted Unity development: levels, animation and held items, UI, physics, save, play, co-op, perf and more, run from the command line (gv-unity) inside the editor, answering with numbers. Reports in the Game-Dev-Verify format.",
   "unity": "6000.0",
   "author": {"name": "vampireal42-cell", "url": "https://github.com/vampireal42-cell/game-dev-verify"},
   "license": "MIT"

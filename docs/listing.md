@@ -9,7 +9,7 @@ Text and settings to paste when submitting. Submitting needs the owner's account
 | Asset name | Game-Dev-Verify |
 | Category | Tools |
 | Godot version | 4.7 |
-| Version | 0.6.0 |
+| Version | 1.0.0 |
 | Repository host | GitHub |
 | Repository URL | https://github.com/vampireal42-cell/game-dev-verify |
 | Issues URL | https://github.com/vampireal42-cell/game-dev-verify/issues |

@@ -1,6 +1,67 @@
 # Engines
 
-Game-Dev-Verify is Godot-first. It is split so other engines can follow:
+Game-Dev-Verify started on Godot and now runs on Godot, Unity and Unreal. Each engine has its own command and
+skills; the reports, exit codes, dashboard, known findings, design-brief grader and rules are shared.
+
+## Which checks run where
+
+| Check | Godot `gv` | Unity `gv-unity` | Unreal `gv-unreal` |
+|---|:-:|:-:|:-:|
+| **Every change** | | | |
+| `load` | ✅ | ✅ | ✅ |
+| `changed` | ✅ | ✅ | ✅ |
+| `test` | ✅ | ✅ | ✅ |
+| `scenarios` | ✅ | ✅ | ✅ |
+| `flaky` | ✅ | ✅ | ✅ |
+| `health` | ✅ | ✅ | ✅ |
+| `map` | ✅ | ✅ | ✅ |
+| `rpc` | ✅ | ✅ | ✅ |
+| **Levels and worlds** | | | |
+| `level` | ✅ | ✅ | ✅ |
+| `pieces` | ✅ | ✅ | ✅ |
+| `level2d` | ✅ | ✅ | — (no Paper2D) |
+| `tiles` | ✅ | ✅ | — (no Paper2D) |
+| `physics` | ✅ | ✅ | ✅ |
+| **Characters and animation** | | | |
+| `anim` | ✅ | ✅ | ✅ |
+| `fit` | ✅ | ✅ | ✅ |
+| `anim2d` | ✅ | ✅ | — (no Paper2D) |
+| `sheet` | ✅ | ✅ | ✅ |
+| **Look, sound and content** | | | |
+| `ui` | ✅ | ✅ | ✅ |
+| `handheld` | ✅ | ✅ | ✅ |
+| `l10n` | ✅ | ✅ | ✅ |
+| `shots` | ✅ | ✅ | ✅ |
+| `audio` | ✅ | ✅ | ✅ |
+| `assets` | ✅ | ✅ | ✅ |
+| `data` | ✅ | ✅ | ✅ |
+| `a11y` | ✅ | ✅ | ✅ |
+| `input` | ✅ | ✅ | ✅ |
+| **Play, multiplayer and performance** | | | |
+| `replay` | ✅ | ✅ | ✅ |
+| `monkey` | ✅ | ✅ | ✅ |
+| `bot` | ✅ | ✅ | ✅ |
+| `determinism` | ✅ | ✅ | ✅ |
+| `coop` | ✅ | ✅ | ✅ |
+| `save` | ✅ | ✅ | ✅ |
+| `export` | ✅ | ✅ | ✅ |
+| `build` | ✅ | ✅ | ✅ |
+| `startup` | ✅ | ✅ | ✅ |
+| `perf` | ✅ | ✅ | ✅ |
+| `soak` | ✅ | ✅ | ✅ |
+| **Progress and setup** | | | |
+| `brief` | ✅ | ✅ | ✅ |
+| `dashboard` | ✅ | ✅ | ✅ |
+| `measure` | ✅ | ✅ | ✅ |
+| `init` | ✅ | ✅ | ✅ |
+| `all` | ✅ | ✅ | ✅ |
+| `again` | ✅ | ✅ | ✅ |
+| `eyes` (live game for an agent, MCP) | ✅ | — | — (Unreal MCP runs the checks in the open editor instead) |
+
+Every row with a tick is covered by that engine's planted-bug suite ([tests/planted/](../tests/planted/)) or its
+example tests. Unreal has no 2D checks on purpose: Paper2D gets little development and few Unreal games use it.
+
+## How it is split
 
 | Layer | Where | Engine-specific? |
 |---|---|---|
@@ -33,7 +94,7 @@ a limit; a check that looked at nothing is not a pass).
 3. **Checks** that measure the same things. Each Godot check's config is JSON with the same keys an
    adapter can reuse: bone names, limits in metres and degrees, and node paths become object paths.
 
-## Unity: started
+## Unity
 
 `bin/gv-unity.py` (with `gv-unity.sh` and `gv-unity.cmd`) finds the editor the project asks for in
 `ProjectSettings/ProjectVersion.txt` (or `UNITY`), runs it with `-batchmode -nographics -executeMethod
@@ -60,11 +121,10 @@ in the shared format. [unity/Example](../unity/Example) is a Unity 6 project wit
 | `a11y`, `l10n` | The shared core's, no editor: colours, and PO translation tables (`Assets/**/*.po` by default) |
 | `startup` | Each scene opened after an empty one: load time, memory added, texture memory as imported, the biggest files (scripts left out). The editor's load, not a build's: for comparing scenes |
 | setup | `measure` (player bodies, markers, rigs, screens, input, sounds, settings), presets `action-3d` and `topdown-3d` with `init`, the `gvu-setup` skill, and a GitHub Actions template (`ci/github/game-dev-verify-unity.yml`; needs the project's Unity licence as a secret, so it isn't run here) |
-| next | `anim` held items and feet |
 
 The editor can't have the project open while a check runs (batch mode would refuse it); the command says so.
 
-## Unreal: started
+## Unreal
 
 `bin/gv-unreal.py` (`.sh`, `.cmd`) runs `UnrealEditor-Cmd PROJECT -run=pythonscript` headless (`-NullRHI`)
 with the checks in a content-only plugin, `unreal/Plugins/GameDevVerify`: editor Python (the engine's

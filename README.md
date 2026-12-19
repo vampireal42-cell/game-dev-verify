@@ -1,14 +1,29 @@
-# Game-Dev-Verify
+<p align="center"><img src="docs/images/icon.png" width="112" alt="Game-Dev-Verify"></p>
 
-**AI agents can write your game. They can't see it. Game-Dev-Verify measures what they can't see.**
+<h1 align="center">Game-Dev-Verify</h1>
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Godot 4.7+](https://img.shields.io/badge/Godot-4.7%2B-478cbf.svg)](https://godotengine.org)
-[![Unity 6 (early)](https://img.shields.io/badge/Unity-6%20(early)-222c37.svg)](#unity-early)
-[![Unreal 5.9 (early)](https://img.shields.io/badge/Unreal-5.9%20(early)-313131.svg)](#unreal-early)
-[![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757.svg)](#install)
-[![Checks](https://img.shields.io/badge/checks-39-blue.svg)](#the-checks)
-[![Skills](https://img.shields.io/badge/skills-27-blue.svg)](#skills-for-agents)
+<p align="center"><b>AI agents can write your game. They can't see it. Game-Dev-Verify measures what they can't see.</b></p>
+
+<p align="center">
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT"></a>
+<a href="https://godotengine.org"><img src="https://img.shields.io/badge/Godot-4.7%2B-478cbf.svg" alt="Godot 4.7+"></a>
+<a href="#unity"><img src="https://img.shields.io/badge/Unity-6-222c37.svg" alt="Unity 6"></a>
+<a href="#unreal"><img src="https://img.shields.io/badge/Unreal-5.9-313131.svg" alt="Unreal 5.9"></a>
+<a href="#install"><img src="https://img.shields.io/badge/Claude%20Code-plugin-d97757.svg" alt="Claude Code plugin"></a>
+<a href="#the-checks"><img src="https://img.shields.io/badge/checks-39-blue.svg" alt="39 checks"></a>
+<a href="#skills-for-agents"><img src="https://img.shields.io/badge/skills-27-blue.svg" alt="27 skills"></a>
+<a href="#this-repos-own-tests"><img src="https://img.shields.io/badge/planted%20bugs%20caught-213-brightgreen.svg" alt="213 planted bugs caught"></a>
+</p>
+
+<p align="center">
+<a href="#quick-start">Quick start</a> ·
+<a href="#the-checks">The checks</a> ·
+<a href="#gallery">Gallery</a> ·
+<a href="#unity">Unity</a> ·
+<a href="#unreal">Unreal</a> ·
+<a href="#skills-for-agents">Skills</a> ·
+<a href="CHANGELOG.md">Changelog</a>
+</p>
 
 An agent can add a door, retarget a rifle animation or restyle a menu in seconds, and then tell you it
 works. It doesn't know that the player no longer fits through the door, that the stock now goes through
@@ -17,15 +32,21 @@ you play it.
 
 Game-Dev-Verify is **checks, not hands**: 39 checks that look inside the running engine and answer with
 numbers, and 27 skills that tell an agent which checks to run, how to read them, and what it must never
-do to make them pass.
+do to make them pass. Free, open source, headless, and every run has a time limit.
 
-| Engine | State |
-|---|---|
-| Godot 4.7+ | All 39 checks, in daily use and tried on six real open-source games ([docs/real-games.md](docs/real-games.md)) |
-| Unity 6 | Early: load, level, physics, input, UI, animation, save, screenshots, assets, audio, random play, bot, replays, determinism, perf, soak, startup, colours, translations in the editor in batch mode; export, health, data, handheld, changed, rpc, kit pieces, render sheets, 2D levels, tiles and 2D animation, grip fit, co-op smoke runs, the design brief, the project map and flaky-test history; the built player measured (`build`) |
-| Unreal 5.9 | Early: the same set but the 2D checks; co-op smoke runs are a listen server and clients in the editor, Blueprint and C++ projects (C++ is built first), in the editor; a packaged build measured (`build`). No 2D checks: Paper2D, Unreal's 2D plugin, gets little development and few Unreal games use it; 2.5D games made of 3D meshes are covered by level, physics and anim |
+## One harness, three engines
 
-Reports, the dashboard, known findings and the rules are the same on all three ([docs/engines.md](docs/engines.md)).
+| Engine | Command | What runs | Planted-bug suite |
+|---|---|---|---|
+| **Godot 4.7+** | `gv` | Every check, in the engine headless; tried on six real open-source games ([docs/real-games.md](docs/real-games.md)) | 23 runs, 61 bugs, on every push |
+| **Unity 6** | `gv-unity` | Every check but the live "eyes" bridge, in the editor in batch mode; co-op as real built players over Netcode for GameObjects | 30 runs, 90 bugs |
+| **Unreal 5.9** | `gv-unreal` | Every check but the eyes bridge and the three 2D checks, Blueprint and C++ projects; co-op as a listen server and clients; also live in the open editor through Unreal's MCP server | 27 runs, 62 bugs |
+
+Unreal has no 2D checks on purpose: Paper2D, its 2D plugin, gets little development and few Unreal games use it;
+2.5D games made of 3D meshes are covered by level, physics and anim. Reports, the dashboard, known findings and
+the rules are the same on all three ([docs/engines.md](docs/engines.md)).
+
+![The three engines' planted-bug suites: the same checks find the same kinds of bug in Godot, Unity and Unreal](docs/images/engines.svg)
 
 ![gv demo: 23 example checks in about a minute, each catching the bug its example hides](docs/images/demo.svg)
 
@@ -266,7 +287,7 @@ Godot 4.7 or newer (tested on 4.7.2 and 4.8), statically typed GDScript, and Pyt
 library only) for the command and the helpers. A run whose own tool script can't load stops at once (exit 2). `GODOT` sets the console executable, `GV_TIMEOUT` the time limit per run (default 600 s).
 Reports go to `reports/gv/`; keep `reports/` out of version control.
 
-## Unity (early)
+## Unity
 
 Unity 6 has its own command and skills, on the same reports, dashboard, known findings and rules:
 
@@ -320,7 +341,7 @@ editor open for them (1 to 2 s a check; it quits after 5 idle minutes or on `sto
 between. `bin/gv-unity.sh demo` runs them all on the example. [unity/Example](unity/Example) is a small Unity
 project with a bug of each kind planted ([docs/engines.md](docs/engines.md)).
 
-## Unreal (early)
+## Unreal
 
 Unreal Engine 5 has its own command and skill too. The checks are editor Python in a content-only
 plugin, so there is nothing to compile:
@@ -368,7 +389,7 @@ tools/gv-unreal.sh measure    # the player's size and speeds, markers, cameras, 
 Each run starts the editor headless (about 15 to 60 s); `tools/gv-unreal.sh warm` keeps one open for the checks
 that follow (1 to 10 s a check, play checks longer; `stop` closes it, or it quits after 5 idle minutes). Use it for
 checks with no edits in between: an editor that's open doesn't see assets changed on disk by another. [unreal/Example](unreal/Example) is a small
-Blueprint-only project with assets deleted on purpose. Tested on Unreal 5.9.
+project with a bug of each kind planted. Tested on Unreal 5.9.
 
 **In the open editor, through Unreal MCP (Unreal 5.9).** Unreal 5.9 has an MCP server built in.
 The plugin registers its checks with it as a toolset (`run_check`, `list_checks`, `read_report`), so

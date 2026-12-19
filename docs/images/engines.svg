@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="358" viewBox="0 0 1040 358" font-family="ui-monospace,SFMono-Regular,Consolas,Menlo,monospace" font-size="12.5">
+<style>.t{fill:#c9d1d9}.p{fill:#7ee787}.f{fill:#ff7b72}.c{fill:#79c0ff}.m{fill:#8b949e}.h{font-size:16px;font-weight:700}</style>
+<rect width="1040" height="358" rx="10" fill="#0d1117"/><circle cx="22" cy="20" r="6" fill="#ff5f56"/><circle cx="42" cy="20" r="6" fill="#ffbd2e"/><circle cx="62" cy="20" r="6" fill="#27c93f"/>
+<text x="20" y="52" class="h" fill="#478cbf">Godot 4.7+</text>
+<text x="20" y="70"><tspan class="c">$</tspan><tspan class="t"> gv demo</tspan></text>
+<text x="20" y="88" xml:space="preserve"><tspan class="t">level   </tspan><tspan class="f"> FAIL </tspan><tspan class="m">cover_gap, one_way_out</tspan></text>
+<text x="20" y="108" xml:space="preserve"><tspan class="t">anim    </tspan><tspan class="f"> FAIL </tspan><tspan class="m">foot_float, foot_sink, foot_s…</tspan></text>
+<text x="20" y="128" xml:space="preserve"><tspan class="t">fit     </tspan><tspan class="p"> pass </tspan><tspan class="m">placement found</tspan></text>
+<text x="20" y="148" xml:space="preserve"><tspan class="t">ui      </tspan><tspan class="f"> FAIL </tspan><tspan class="m">focus_unreachable, font_size,…</tspan></text>
+<text x="20" y="168" xml:space="preserve"><tspan class="t">physics </tspan><tspan class="f"> FAIL </tspan><tspan class="m">physics_fell</tspan></text>
+<text x="20" y="188" xml:space="preserve"><tspan class="t">save    </tspan><tspan class="f"> FAIL </tspan><tspan class="m">save_lost_value</tspan></text>
+<text x="20" y="208" xml:space="preserve"><tspan class="t">assets  </tspan><tspan class="f"> FAIL </tspan><tspan class="m">model_collision, model_size, …</tspan></text>
+<text x="20" y="228" xml:space="preserve"><tspan class="t">input   </tspan><tspan class="f"> FAIL </tspan><tspan class="m">input_missing, input_unbound</tspan></text>
+<text x="20" y="248" xml:space="preserve"><tspan class="t">bot     </tspan><tspan class="f"> FAIL </tspan><tspan class="m">bot_no_effect, bot_stuck</tspan></text>
+<text x="20" y="268" xml:space="preserve"><tspan class="t">brief   </tspan><tspan class="f"> FAIL </tspan><tspan class="m">brief_broken, brief_missing</tspan></text>
+<text x="20" y="296" class="p">PLANTED PASSED</text>
+<text x="20" y="316" class="m">23 runs, 61 planted bugs found,</text>
+<text x="20" y="336" class="m">no false alarms</text>
+<text x="360" y="52" class="h" fill="#e6edf3">Unity 6</text>
+<text x="360" y="70"><tspan class="c">$</tspan><tspan class="t"> gv-unity demo</tspan></text>
+<text x="360" y="88" xml:space="preserve"><tspan class="t">level   </tspan><tspan class="f"> FAIL </tspan><tspan class="m">door_clearance, reach, stuck</tspan></text>
+<text x="360" y="108" xml:space="preserve"><tspan class="t">anim    </tspan><tspan class="f"> FAIL </tspan><tspan class="m">anim_param_unknown, anim_brok…</tspan></text>
+<text x="360" y="128" xml:space="preserve"><tspan class="t">fit     </tspan><tspan class="p"> pass </tspan><tspan class="m">placement found</tspan></text>
+<text x="360" y="148" xml:space="preserve"><tspan class="t">ui      </tspan><tspan class="f"> FAIL </tspan><tspan class="m">offscreen, focus_unreachable,…</tspan></text>
+<text x="360" y="168" xml:space="preserve"><tspan class="t">physics </tspan><tspan class="f"> FAIL </tspan><tspan class="m">physics_explosion, physics_fe…</tspan></text>
+<text x="360" y="188" xml:space="preserve"><tspan class="t">save    </tspan><tspan class="f"> FAIL </tspan><tspan class="m">save_lost_value</tspan></text>
+<text x="360" y="208" xml:space="preserve"><tspan class="t">assets  </tspan><tspan class="f"> FAIL </tspan><tspan class="m">model_size, credits_missing, …</tspan></text>
+<text x="360" y="228" xml:space="preserve"><tspan class="t">input   </tspan><tspan class="f"> FAIL </tspan><tspan class="m">input_missing, input_unbound</tspan></text>
+<text x="360" y="248" xml:space="preserve"><tspan class="t">bot     </tspan><tspan class="f"> FAIL </tspan><tspan class="m">bot_no_effect, bot_stuck</tspan></text>
+<text x="360" y="268" xml:space="preserve"><tspan class="t">brief   </tspan><tspan class="f"> FAIL </tspan><tspan class="m">brief_broken, brief_missing</tspan></text>
+<text x="360" y="296" class="p">PLANTED PASSED</text>
+<text x="360" y="316" class="m">30 runs, 90 planted bugs found,</text>
+<text x="360" y="336" class="m">no false alarms</text>
+<text x="700" y="52" class="h" fill="#c9a6ff">Unreal 5.9</text>
+<text x="700" y="70"><tspan class="c">$</tspan><tspan class="t"> gv-unreal demo</tspan></text>
+<text x="700" y="88" xml:space="preserve"><tspan class="t">level   </tspan><tspan class="f"> FAIL </tspan><tspan class="m">reach, door_clearance, stuck</tspan></text>
+<text x="700" y="108" xml:space="preserve"><tspan class="t">anim    </tspan><tspan class="f"> FAIL </tspan><tspan class="m">anim_wrong_skeleton, foot_flo…</tspan></text>
+<text x="700" y="128" xml:space="preserve"><tspan class="t">fit     </tspan><tspan class="p"> pass </tspan><tspan class="m">placement found</tspan></text>
+<text x="700" y="148" xml:space="preserve"><tspan class="t">ui      </tspan><tspan class="f"> FAIL </tspan><tspan class="m">contrast, focus_unreachable, …</tspan></text>
+<text x="700" y="168" xml:space="preserve"><tspan class="t">physics </tspan><tspan class="f"> FAIL </tspan><tspan class="m">physics_explosion, physics_fe…</tspan></text>
+<text x="700" y="188" xml:space="preserve"><tspan class="t">save    </tspan><tspan class="f"> FAIL </tspan><tspan class="m">save_lost_value</tspan></text>
+<text x="700" y="208" xml:space="preserve"><tspan class="t">assets  </tspan><tspan class="f"> FAIL </tspan><tspan class="m">model_size, credits_missing, …</tspan></text>
+<text x="700" y="228" xml:space="preserve"><tspan class="t">input   </tspan><tspan class="f"> FAIL </tspan><tspan class="m">input_unbound</tspan></text>
+<text x="700" y="248" xml:space="preserve"><tspan class="t">bot     </tspan><tspan class="f"> FAIL </tspan><tspan class="m">bot_stuck</tspan></text>
+<text x="700" y="268" xml:space="preserve"><tspan class="t">brief   </tspan><tspan class="f"> FAIL </tspan><tspan class="m">brief_broken, brief_missing</tspan></text>
+<text x="700" y="296" class="p">PLANTED PASSED</text>
+<text x="700" y="316" class="m">27 runs, 62 planted bugs found,</text>
+<text x="700" y="336" class="m">no false alarms</text>
+</svg>
