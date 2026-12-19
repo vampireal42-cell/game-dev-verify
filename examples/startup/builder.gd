@@ -2,7 +2,7 @@ extends Node3D
 ## The startup example's slow level: it builds its props one node at a time in _ready (a common way a
 ## level gets slow to open) instead of saving them in the scene or using a MultiMesh.
 
-@export var props: int = 40000
+@export var props: int = 100000
 
 
 func _ready() -> void:

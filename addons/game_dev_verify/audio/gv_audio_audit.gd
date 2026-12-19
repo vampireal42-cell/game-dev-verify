@@ -148,7 +148,17 @@ func capture(stream: AudioStream, seconds: float) -> Array[PackedFloat32Array]:
 			left.append(v.x)
 			right.append(v.y)
 	player.queue_free()
-	return [left, right]
+	# The recording starts and ends on mixer frames, so it holds silence around the sound: on a short sound
+	# (a 40 ms click) that silence would pull its loudness down by several dB. Only the sound is measured.
+	var first: int = 0
+	var last: int = left.size() - 1
+	while first <= last and absf(left[first]) < 1e-5 and absf(right[first]) < 1e-5:
+		first += 1
+	while last >= first and absf(left[last]) < 1e-5 and absf(right[last]) < 1e-5:
+		last -= 1
+	if first > last:
+		return [PackedFloat32Array(), PackedFloat32Array()]
+	return [left.slice(first, last + 1), right.slice(first, last + 1)]
 
 
 ## Approximate integrated loudness (LUFS) of the channels, BS.1770: K-weighting, 400 ms blocks with 75%

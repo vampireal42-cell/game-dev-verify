@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Godot's `audio` check measured short compressed sounds too quiet: it records them by playing them, and the
+  recording's silence before and after counted (a 40 ms click read 3.5 dB low). The silence is trimmed now.
+- The planted slow scene in `examples/startup` took 47 to 50 ms against its 50 ms budget, so the suite caught
+  it only some of the time; it now builds 100,000 nodes (about 120 ms).
+
 ## 1.0.0 (2026-12-19)
 
 **Unity and Unreal reach Godot's level.** Every Godot check now runs on Unity 6 and on Unreal 5.9 (but Unreal's 2D
