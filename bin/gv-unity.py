@@ -61,6 +61,7 @@ usage: gv-unity [--project DIR] COMMAND [args]
   level2d CONFIG         a 2D level: platformer jump chains or top-down paths to every goal, doors, spawns in walls
   tiles [CONFIG]         Tile assets: collision against the drawn pixels (invisible walls, empty space, no collision)
   anim2d CONFIG          2D character clips: feet sinking or floating, pops, loops, held items, sprite frames that jump
+  fit CONFIG [--write]         where each held item should sit in the hand (the anim config's characters); --write puts it in the prefab
   brief FILE.md [--seconds S]  each line of a design brief graded built, broken, missing or unchecked from the check its tag names
   handheld [CONFIG]      a PC handheld (Steam Deck): every ui check at 1280x800, actions with no gamepad
                          button, UI that doesn't scale, text fields that need the on-screen keyboard
@@ -96,7 +97,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gv  # noqa: E402  (bin/gv.py: history, post-run, dashboard, stopping a process tree; it adds core/ to the path)
 
-COMMANDS = {"load", "physics", "ui", "input", "level", "anim", "save", "shots", "assets", "audio", "monkey", "determinism", "replay", "bot", "measure", "perf", "soak", "startup", "pieces", "sheet", "level2d", "tiles", "anim2d"}  # run inside Unity by GameDevVerify.Gv.Run
+COMMANDS = {"load", "physics", "ui", "input", "level", "anim", "save", "shots", "assets", "audio", "monkey", "determinism", "replay", "bot", "measure", "perf", "soak", "startup", "pieces", "sheet", "level2d", "tiles", "anim2d", "fit"}  # run inside Unity by GameDevVerify.Gv.Run
 SHOW = re.compile(r"error CS\d+|Aborting batchmode|another Unity instance is running|No valid Unity Editor license|executeMethod class")
 
 
@@ -382,6 +383,17 @@ def cmd_check(unity, project, command, args, timeout):
             and os.path.getmtime(os.path.join(project, "reports", "gv", "anim_raw.json")) >= started:
         import anim_frames  # Unity sampled the characters' clips; the frame rules are the core's
         return anim_frames.main(project, args[0] if args and not args[0].startswith("-") else None)
+    if command == "fit" and rc == 0:  # Unity sampled the frames; the search is the core's, then --write puts it in the prefab
+        import grip_fit
+        cfg = args[0] if args and not args[0].startswith("-") else None
+        rc = grip_fit.main(project, cfg)
+        if rc in (0, 1) and "--write" in args:
+            wrote, text = run_unity(unity, project, ["-executeMethod", "GameDevVerify.Gv.Run", "-gv", "fitapply"] + (["--config", cfg] if cfg else []),
+                                    timeout, os.path.join(project, "Logs", "gv-unity-fitapply.log"))
+            if wrote != 0:
+                print("FIT WRITE FAILED (Unity exit %d; log: Logs/gv-unity-fitapply.log)" % wrote)
+                return 2
+        return rc
     if command == "sheet" and rc == 0:
         import sheet as core_sheet  # Unity rendered the views; the marks and the report are the core's
         return core_sheet.main(project, args[0] if args and not args[0].startswith("-") else None)
@@ -548,7 +560,7 @@ def cmd_install(target):
     return 0
 
 
-DEMO = ["load", "export", "health", "rpc", "data verify/data.json", "pieces verify/pieces.json", "sheet verify/sheet.json", "level2d verify/level2d.json", "level2d verify/topdown2d.json", "tiles verify/tiles.json", "anim2d verify/anim2d.json", "brief verify/brief.md", "handheld", "level verify/level.json", "physics verify/physics.json", "ui verify/ui.json", "input", "anim verify/anim.json", "save verify/save.json", "shots verify/shots.json", "assets verify/assets.json",
+DEMO = ["load", "export", "health", "rpc", "data verify/data.json", "pieces verify/pieces.json", "sheet verify/sheet.json", "level2d verify/level2d.json", "level2d verify/topdown2d.json", "tiles verify/tiles.json", "anim2d verify/anim2d.json", "brief verify/brief.md", "handheld", "level verify/level.json", "physics verify/physics.json", "ui verify/ui.json", "input", "anim verify/anim.json", "fit verify/anim.json", "save verify/save.json", "shots verify/shots.json", "assets verify/assets.json",
         "audio verify/audio.json", "monkey verify/monkey.json", "determinism verify/determinism.json",
         "replay verify/replay.json", "bot verify/bot.json", "test"]
 

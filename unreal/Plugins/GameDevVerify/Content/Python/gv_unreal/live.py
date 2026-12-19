@@ -215,6 +215,9 @@ async def run(check, config="", options="", timeout=900.0, warm=False):
     if check == "pieces" and config:  # the editor probed; the z-fighting search and the report are the core's
         with contextlib.redirect_stdout(io.StringIO()):
             common.core("pieces").main(project, config)
+    if check == "fit":  # the editor sampled the frames; the search and the report are the core's
+        with contextlib.redirect_stdout(io.StringIO()):
+            common.core("grip_fit").main(project, config or None, "unreal")
     if check == "sheet":  # the editor rendered the views; the marks and the report are the core's
         with contextlib.redirect_stdout(io.StringIO()):
             common.core("sheet").main(project, config or None)

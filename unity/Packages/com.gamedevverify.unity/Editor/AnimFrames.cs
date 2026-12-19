@@ -52,7 +52,7 @@ namespace GameDevVerify
             File.WriteAllText(Path.Combine(dir, "anim_frames.json"), Json.Write(raw));
         }
 
-        static Transform Find(Transform root, string name)
+        public static Transform Find(Transform root, string name)
         {
             if (string.IsNullOrEmpty(name))
                 return null;
@@ -61,7 +61,7 @@ namespace GameDevVerify
             return root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name);
         }
 
-        static Vector3 Axis(string name)
+        public static Vector3 Axis(string name)
         {
             switch (name)
             {
@@ -74,10 +74,10 @@ namespace GameDevVerify
             }
         }
 
-        static string Str(Dictionary<string, object> d, string key, string fallback = "") =>
+        public static string Str(Dictionary<string, object> d, string key, string fallback = "") =>
             d.TryGetValue(key, out var v) && v != null ? v.ToString() : fallback;
 
-        static List<object> V(Vector3 v) => new List<object> { (double)v.x, (double)v.y, (double)v.z };
+        public static List<object> V(Vector3 v) => new List<object> { (double)v.x, (double)v.y, (double)v.z };
 
         static bool Match(string name, IEnumerable<string> globs) => globs.Any(g => Gv.Glob(name, g));
 
@@ -184,8 +184,10 @@ namespace GameDevVerify
             return o;
         }
 
-        /// <summary>Points on the item's meshes: vertices and triangle centres, at most 400.</summary>
-        static List<object> Points(Transform item)
+        static List<object> Points(Transform item) => PointsRaw(item).Select(p => (object)V(p)).ToList();
+
+        /// <summary>Points on the item's meshes, in the world: vertices and triangle centres, at most 400.</summary>
+        public static List<Vector3> PointsRaw(Transform item)
         {
             var pts = new List<Vector3>();
             foreach (var mf in item.GetComponentsInChildren<MeshFilter>())
@@ -203,7 +205,7 @@ namespace GameDevVerify
                 float step = pts.Count / 400f;
                 pts = Enumerable.Range(0, 400).Select(k => pts[(int)(k * step)]).ToList();
             }
-            return pts.Select(p => (object)V(p)).ToList();
+            return pts;
         }
     }
 }

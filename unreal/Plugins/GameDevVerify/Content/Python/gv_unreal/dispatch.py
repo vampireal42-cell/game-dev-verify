@@ -5,7 +5,7 @@ import unreal
 
 from gv_unreal import common
 
-CHECKS = ("input", "assets", "level", "audio", "shots", "physics", "anim", "ui", "save", "measure", "startup", "data", "pieces", "sheet")
+CHECKS = ("input", "assets", "level", "audio", "shots", "physics", "anim", "ui", "save", "measure", "startup", "data", "pieces", "sheet", "fit")
 # Checks that need the editor running (ticks, physics, navigation): they call common.done() themselves.
 EDITOR = ("level", "shots", "sheet", "physics", "ui", "save", "monkey", "determinism", "replay", "bot", "perf", "soak")
 PLAY = ("monkey", "determinism", "replay", "bot")

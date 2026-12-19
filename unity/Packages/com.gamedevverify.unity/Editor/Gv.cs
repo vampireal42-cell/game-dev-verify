@@ -33,6 +33,8 @@ namespace GameDevVerify
                 ["pieces"] = PiecesCheck.Run,
                 ["sheet"] = SheetCheck.Run,
                 ["anim2d"] = AnimCheck2D.Run,
+                ["fit"] = FitCheck.Run,
+                ["fitapply"] = FitCheck.Apply,
 #if GV_PHYSICS2D
                 ["level2d"] = LevelCheck2D.Run,
 #endif

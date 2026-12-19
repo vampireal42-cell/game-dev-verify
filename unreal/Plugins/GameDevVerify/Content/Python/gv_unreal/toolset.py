@@ -29,6 +29,7 @@ ABOUT = {
     "perf": "time per frame in play (offscreen rendering included) with random inputs: budget, hitches",
     "soak": "a long play: actors that keep climbing (spawned, never destroyed), memory or frame time growing late",
     "pieces": "kit meshes and Blueprints alone: collision box vs mesh, z-fighting, who fits through, walls, tops, climbs",
+    "fit": "where each held item should sit in the hand, searched over every sampled frame (the anim config's characters)",
     "sheet": "front, side and top views of meshes with bounds, size, bones and named points, in one picture",
 }
 

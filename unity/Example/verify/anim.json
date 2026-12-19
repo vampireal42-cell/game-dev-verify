@@ -10,7 +10,7 @@
       "airborne": ["Jump*"],
       "footstep_method": "Footstep",
       "held": [{"item": "Rig/Hips/Spine/ArmR/ForeArmR/HandR/Sword", "grip": "Grip", "hand": "HandR", "max_gap": 0.04,
-                "ignore_bones": ["HandR", "ForeArmR", "ArmR"]}],
+                "ignore_bones": ["HandR", "ForeArmR", "ArmR"], "fit": {"clips": ["Stab", "Stride"]}}],
       "body_radius": 0.07,
       "radii": {"Spine": 0.15, "Hips": 0.15}
     }

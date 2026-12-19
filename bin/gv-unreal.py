@@ -58,6 +58,7 @@ usage: gv-unreal [--project DIR] COMMAND [args]
   rpc [CONFIG]           network trust: Server RPCs without WithValidation, Server RPCs taking object pointers (C++; Blueprint events aren't read)
   pieces CONFIG          kit meshes and Blueprints before you build with them: collision vs mesh, z-fighting, who fits through, walls that stop, walkable tops, climbs
   sheet CONFIG           front, side and top views of meshes with bounds, size, bones and named points (needs a GPU)
+  fit CONFIG                    where each held item should sit in the hand (the anim config's characters), as a socket transform
   brief FILE.md [--seconds S]  each line of a design brief graded built, broken, missing or unchecked from the check its tag names
   handheld [CONFIG]      a PC handheld (Steam Deck): every ui check at 1280x800, actions with no gamepad
                          button, UI that doesn't scale, text fields that need the on-screen keyboard
@@ -88,7 +89,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gv  # noqa: E402  (bin/gv.py: history, post-run, dashboard, stopping a process tree; it adds core/ to the path)
 
-COMMANDS = {"load", "test", "input", "assets", "level", "audio", "shots", "physics", "anim", "ui", "save", "measure", "monkey", "determinism", "replay", "bot", "perf", "soak", "startup", "data", "pieces", "sheet"}
+COMMANDS = {"load", "test", "input", "assets", "level", "audio", "shots", "physics", "anim", "ui", "save", "measure", "monkey", "determinism", "replay", "bot", "perf", "soak", "startup", "data", "pieces", "sheet", "fit"}
 # Checks that need the editor running (navigation builds over ticks, physics): started with -ExecCmds "py ..."
 # instead of as a commandlet, and stopped when they log GV|done.
 EDITOR_CHECKS = {"pieces", "sheet", "level", "shots", "physics", "ui", "save", "monkey", "determinism", "replay", "bot", "perf", "soak"}
@@ -365,6 +366,8 @@ def run_warm(project, command, args, timeout):
         return core_module("shots").main([project] + list(args))
     if command == "pieces" and args and not args[0].startswith("-"):
         return core_module("pieces").main(project, args[0])
+    if command == "fit":  # Unreal sampled the frames; the search and the report are the core's
+        return core_module("grip_fit").main(project, args[0] if args and not args[0].startswith("-") else None, "unreal")
     if command == "sheet":  # Unreal rendered the views; the marks and the report are the core's
         return core_module("sheet").main(project, args[0] if args and not args[0].startswith("-") else None)
     marker = os.path.join(project, "reports", "gv", ".last")
@@ -569,6 +572,8 @@ def cmd_check(unreal, project, command, args, timeout):
     if command == "pieces" and args and not args[0].startswith("-"):
         # Unreal probed the pieces; the z-fighting search and the report are the core's.
         return core_module("pieces").main(project, args[0])
+    if command == "fit":  # Unreal sampled the frames; the search and the report are the core's
+        return core_module("grip_fit").main(project, args[0] if args and not args[0].startswith("-") else None, "unreal")
     if command == "sheet":  # Unreal rendered the views; the marks and the report are the core's
         return core_module("sheet").main(project, args[0] if args and not args[0].startswith("-") else None)
     if not os.path.exists(marker):
@@ -733,7 +738,7 @@ def cmd_install(target):
     return 0
 
 
-DEMO = ["load", "export", "health", "rpc", "data verify/data.json", "pieces verify/pieces.json", "sheet verify/sheet.json", "brief verify/brief.md", "handheld", "input", "assets verify/assets.json", "level verify/level.json", "audio verify/audio.json", "physics verify/physics.json", "shots verify/shots.json", "anim verify/anim.json", "ui verify/ui.json", "save verify/save.json", "monkey verify/monkey.json", "determinism verify/determinism.json", "replay verify/replay.json", "bot verify/bot.json", "test"]
+DEMO = ["load", "export", "health", "rpc", "data verify/data.json", "pieces verify/pieces.json", "sheet verify/sheet.json", "brief verify/brief.md", "handheld", "input", "assets verify/assets.json", "level verify/level.json", "audio verify/audio.json", "physics verify/physics.json", "shots verify/shots.json", "anim verify/anim.json", "fit verify/anim.json", "ui verify/ui.json", "save verify/save.json", "monkey verify/monkey.json", "determinism verify/determinism.json", "replay verify/replay.json", "bot verify/bot.json", "test"]
 
 
 def presets_dir():

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `fit` on Unity and Unreal (Godot's grip fit; the search is core/grip_fit.py, numpy): where each held item should
+  sit in the hand so that over every sampled frame its grip stays in the hand, it stays out of the body and the
+  floor, its support point stays at the other hand and aimed items point where the character faces. The placement
+  is measured before it's reported. Unity's `--write` puts it on the item in the prefab; Unreal reports it as a
+  socket transform (centimetres and a quaternion). Godot's support-hand IK and skin-mesh refinement are not ported.
+
 - `anim` on Unity and Unreal measures every frame, as on Godot: each character in the config's `characters` has its
   clips sampled (Unity: SampleAnimation on the prefab; Unreal: the sequence's pose at each time) and judged by
   core/anim_frames.py with Godot's rules and limits: `foot_sink`, `foot_float`, `foot_slide`, `foot_no_stance`,

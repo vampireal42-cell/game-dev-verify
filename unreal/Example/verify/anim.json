@@ -14,7 +14,7 @@
       "feet": [{"bone": "FootL", "sole": 0.05}, {"bone": "FootR", "sole": 0.05}],
       "speeds": {"walkerStride": 1.0},
       "held": [{"bone": "Sword", "tip": "Tip", "grip": "Grip", "hand": "HandR", "max_gap": 0.04,
-                "ignore_bones": ["HandR", "ForeArmR", "ArmR", "Sword", "Tip", "Grip"]}],
+                "ignore_bones": ["HandR", "ForeArmR", "ArmR", "Sword", "Tip", "Grip"], "fit": {"clips": ["*Stab", "*Stride"]}}],
       "body_radius": 0.07,
       "radii": {"Spine": 0.15, "Hips": 0.15}
     }
