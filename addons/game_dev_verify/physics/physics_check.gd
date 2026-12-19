@@ -9,7 +9,9 @@ extends GVTool
 ## Config (verify/physics.json):
 ##   {"scenes": [{"scene": "res://levels/yard.tscn", "seconds": 4, "settle": 2,
 ##                "kill_y": -50, "max_speed": 60, "jitter": 0.05 (m of back-and-forth per second at rest),
-##                "ignore": ["Player"] (bodies driven by code or input)}],
+##                "ignore": ["Player"] (bodies driven by code or input: not watched at all),
+##                "moving": ["Enemies/*"] (bodies that move on purpose: watched for falling and flying apart,
+##                          not for settling)}],
 ##    "tunnel": {"speed": 40 (fastest projectile, m/s), "fall_speed": 20 (fastest falling body), "radius": 0.05, "max": 20}}
 
 
@@ -111,7 +113,10 @@ static func watch(root: Node, bodies: Array[Node], spec: Dictionary, tree: Scene
 		var name: String = str(root.get_path_to(node))
 		var travelled: float = float(path_len[b])
 		var net: float = (last[b] as Vector3).distance_to(start_rest[b] as Vector3)
-		# Back and forth: a long path with little progress, after it should have settled.
+		# Back and forth: a long path with little progress, after it should have settled. Bodies that move on
+		# purpose ("moving": a patrolling enemy, a lift) never settle, and that's not jitter.
+		if GVAnimCheck._any_match(name, spec.get("moving", []) as Array):
+			continue
 		if travelled / rest_time > jitter and net < travelled * 0.3 and not flagged.has(name + "x") and not flagged.has(name + "f"):
 			out.append(GVFinding.new("physics_jitter", GVFinding.WARN, "level", "%s never settles: %.3f of back-and-forth per second after %.1f s, ending %.3f from where it was" % [name, travelled / rest_time, settle, net]).on(name))
 	return out

@@ -18,7 +18,11 @@ extends GVTool
 ##              "seconds_per_goal": 20, "stuck_seconds": 3, "seed": 1,
 ##              "effects": {"Coin": [{"node": "Player", "property": "coins"}],
 ##                          "Goal_Door": [{"node": "Door", "property": "position:y", "equals": 3.0}]},
-##              "effect_seconds": 1.0}]}
+##              "effect_seconds": 1.0,
+##              "hazards": ["Hazards", "group:enemies"] (platformer: what the bot jumps over as if it were a gap:
+##                         node paths from the scene root, every collision shape under them, or a group),
+##              "movers": ["Movers"] (platformer: moving platforms that close gaps: at a gap with one nearby the bot
+##                        waits until it closes the gap, walks on, rides it and walks off at the far side)}]}
 ## Effects: what reaching a goal should change, not only that the bot got there. Each watched property is read
 ## when the bot sets off for the goal and again effect_seconds after it arrives: unchanged (or not "equals")
 ## is bot_no_effect, FAIL.
@@ -74,6 +78,9 @@ func _run(packed: PackedScene, spec: Dictionary, name: String) -> Dictionary:
 	var stuck_limit: int = roundi(float(spec.get("stuck_seconds", 3)) * fps)
 	var run_seed: int = int(spec.get("seed", 1))
 	_camera_relative = bool(spec.get("camera_relative", false))
+	_hazard_specs = spec.get("hazards", []) as Array
+	_mover_specs = spec.get("movers", []) as Array
+	var waited: int = 0
 	var collector := GVErrorCollector.new()
 	OS.add_logger(collector)
 	GVPlay.start(tree, packed, run_seed)
@@ -144,8 +151,17 @@ func _run(packed: PackedScene, spec: Dictionary, name: String) -> Dictionary:
 				if jump_left > 0:
 					jump_left -= 1
 					want.append(str(acts["jump"]))
+				elif on_floor and mode == "platformer" and waited < 15 * fps and _gap_ahead(player, pos, aim, reach) \
+						and _mover_near(player, pos, aim, reach):
+					# A gap a moving platform crosses: wait at the edge until it closes the gap, walk on, ride it,
+					# and walk off when it reaches the far side. A wait isn't being stuck.
+					waited += 1
+					best_frame = drv.frame
+					history.clear()  # standing still on purpose: not blocked when the way opens
+					want = want.filter(func(a: Variant) -> bool: return str(a) != str(acts.get("left", "")) and str(a) != str(acts.get("right", "")))
 				elif on_floor and (blocked or _wants_up(mode, pos, aim, reach) or (mode == "platformer" and _gap_ahead(player, pos, aim, reach))):
 					jump_left = roundi(0.3 * fps)
+					waited = 0
 					want.append(str(acts["jump"]))
 			escape = maxi(0, escape - 1)
 			drv.hold_only(want, among)
@@ -239,6 +255,8 @@ func _steer(mode: String, acts: Dictionary, pos: Variant, aim: Variant, player: 
 
 
 var _camera_relative: bool = false
+var _hazard_specs: Array = []
+var _mover_specs: Array = []
 
 
 func _flat_distance(a: Variant, b: Variant, mode: String) -> float:
@@ -258,7 +276,7 @@ func _wants_up(mode: String, pos: Variant, aim: Variant, reach: float) -> bool:
 	return (aim as Vector2).y < (pos as Vector2).y - reach and absf((aim as Vector2).x - (pos as Vector2).x) < reach * 4.0
 
 
-## Platformer: is there no floor a step ahead, toward the aim?
+## Platformer: is there no floor a step ahead, toward the aim, or a hazard (spikes, an enemy) between here and it?
 func _gap_ahead(player: Node, pos: Variant, aim: Variant, reach: float) -> bool:
 	var body := player as CollisionObject2D
 	if body == null:
@@ -268,7 +286,64 @@ func _gap_ahead(player: Node, pos: Variant, aim: Variant, reach: float) -> bool:
 		return false
 	var from: Vector2 = (pos as Vector2) + Vector2(dir * reach * 1.5, 0)
 	var query := PhysicsRayQueryParameters2D.create(from, from + Vector2(0, reach * 6.0), body.collision_mask, [body.get_rid()])
-	return body.get_world_2d().direct_space_state.intersect_ray(query).is_empty()
+	var hit: Dictionary = body.get_world_2d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return true
+	# The stretch ahead (up to 3 reaches), from the player's middle down to the floor it found: anything
+	# harmful there (spikes, an enemy walking this way) is a gap to jump.
+	var x0: float = (pos as Vector2).x + dir * reach * 0.5
+	var x1: float = (pos as Vector2).x + dir * reach * 3.0
+	var ahead := Rect2(Vector2(minf(x0, x1), from.y - reach), Vector2(absf(x1 - x0), (hit["position"] as Vector2).y - from.y + reach))
+	for rect: Rect2 in _hazard_rects(player):
+		if rect.intersects(ahead):
+			return true
+	return false
+
+
+## Platformer, with "movers": is a moving platform within 12 reaches ahead (or under the player), at about the
+## player's height? Only then is a gap worth waiting at.
+func _mover_near(player: Node, pos: Variant, aim: Variant, reach: float) -> bool:
+	var dir: float = signf((aim as Vector2).x - (pos as Vector2).x)
+	var p: Vector2 = pos as Vector2
+	var span: float = reach * 12.0
+	var ahead := Rect2(Vector2(p.x - reach if dir > 0.0 else p.x - span, p.y - reach * 5.0), Vector2(span + reach, reach * 10.0))
+	for rect: Rect2 in _shape_rects(player, _mover_specs):
+		if rect.intersects(ahead):
+			return true
+	return false
+
+
+## The config's "hazards" (node paths from the scene root, or "group:NAME"), as world rectangles of their
+## collision shapes, read again each time: enemies move.
+func _hazard_rects(player: Node) -> Array[Rect2]:
+	return _shape_rects(player, _hazard_specs)
+
+
+## World rectangles of the collision shapes under `specs` (node paths from the scene root, or "group:NAME").
+func _shape_rects(player: Node, specs: Array) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if specs.is_empty():
+		return out
+	var root: Node = player.get_tree().current_scene
+	for item: Variant in specs:
+		var key: String = str(item)
+		var nodes: Array[Node] = []
+		if key.begins_with("group:"):
+			for n: Node in player.get_tree().get_nodes_in_group(key.substr(6)):
+				if root != null and root.is_ancestor_of(n):
+					nodes.append(n)
+		elif root != null and root.has_node(key):
+			nodes.append(root.get_node(key))
+		for n: Node in nodes:
+			var shapes: Array[Node] = n.find_children("*", "CollisionShape2D", true, false)
+			if n is CollisionShape2D:
+				shapes.append(n)
+			for shape_node: Node in shapes:
+				var cs := shape_node as CollisionShape2D
+				if cs.shape == null or cs.disabled:
+					continue
+				out.append(cs.global_transform * cs.shape.get_rect())
+	return out
 
 
 ## The navigation path from the player to the goal, as 3D points (2D: z = 0), or empty.

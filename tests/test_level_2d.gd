@@ -27,7 +27,10 @@ func test_platformer_jumps() -> void:
 	assert_none_contains(reach, "Goal_Ledge", "two jumps up reach the ledge")
 	assert_any_contains(reach, "Goal_Far can't be reached by jumping from Spawn_Start: the closest jump to its platform (y 490) is 110 px too far")
 	assert_any_contains(reach, "Goal_Buried isn't above any platform")
-	assert_eq(a.looked_at["platforms"], 5)
+	assert_any_contains(reach, "Goal_Rise can't be reached", "60 up and 120 across: under each limit, but past the arc")
+	assert_any_contains(reach, "Goal_CoinHigh is in the air and no jump from a reachable platform passes through it")
+	assert_none_contains(reach, "Goal_CoinAir", "a coin over the gap a jump passes through")
+	assert_eq(a.looked_at["platforms"], 6)
 
 
 func test_platformer_doors_and_stuck() -> void:
@@ -44,6 +47,18 @@ func test_jump_rules() -> void:
 	assert_true(GVLevelAudit2D.jump_excess({"y": 600, "x0": 0, "x1": 100}, {"y": 550, "x0": 200, "x1": 300}, jump) <= 0.0, "100 across, 50 up")
 	assert_almost(GVLevelAudit2D.jump_excess({"y": 600, "x0": 0, "x1": 100}, {"y": 500, "x0": 120, "x1": 200}, jump), 28.0, 0.01, "100 up is 28 too high")
 	assert_true(GVLevelAudit2D.jump_excess({"y": 400, "x0": 0, "x1": 100}, {"y": 544, "x0": 300, "x1": 400}, jump) <= 0.0, "falling 144 px buys 160 more across")
+	# Landing higher happens on the way down: 54 up (3/4 of the height) leaves 80 × 1.5 = 120 across.
+	assert_almost(GVLevelAudit2D.jump_excess({"y": 600, "x0": 0, "x1": 100}, {"y": 546, "x0": 230, "x1": 300}, jump), 10.0, 0.01, "54 up and 130 across: 10 past the arc")
+	assert_true(GVLevelAudit2D.jump_excess({"y": 600, "x0": 0, "x1": 100}, {"y": 546, "x0": 215, "x1": 300}, jump) <= 0.0, "54 up and 115 across")
+
+
+func test_pickups_in_the_air() -> void:
+	var jump: Dictionary = {"height": 72, "distance": 160, "fall_bonus": 0.5}
+	var ground: Dictionary = {"y": 600, "x0": 0, "x1": 100}
+	assert_true(GVLevelAudit2D.air_excess(ground, Vector2(150, 520), jump, 40.0) <= 0.0, "50 out and 40 up for the feet: under the top of the arc")
+	assert_almost(GVLevelAudit2D.air_excess(ground, Vector2(150, 480), jump, 40.0), 8.0, 0.01, "80 up for the feet is 8 over the 72 px top")
+	assert_true(GVLevelAudit2D.air_excess(ground, Vector2(230, 560), jump, 40.0) <= 0.0, "130 out: the arc is still 0 up when the body touches")
+	assert_true(GVLevelAudit2D.air_excess(ground, Vector2(400, 600), jump, 40.0) > 0.0, "300 out at the same height: past the jump")
 
 
 func test_topdown() -> void:

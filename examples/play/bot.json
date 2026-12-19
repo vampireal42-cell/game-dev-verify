@@ -1,10 +1,61 @@
 {
   "runs": [
-    {"name": "course", "scene": "res://examples/play/course.tscn", "player": "Player", "mode": "platformer",
-     "goals": ["Coin", "Goal_Flag", "Goal_Beyond"],
-     "actions": {"left": "ui_left", "right": "ui_right", "jump": "ui_accept"},
-     "reach": 24, "seconds_per_goal": 15, "stuck_seconds": 3,
-     "effects": {"Coin": [{"node": "Player", "property": "coins"}],
-                 "Goal_Flag": [{"node": "Player", "property": "coins", "equals": 2}]}}
+    {
+      "name": "course",
+      "scene": "res://examples/play/course.tscn",
+      "player": "Player",
+      "mode": "platformer",
+      "goals": [
+        "Coin",
+        "Goal_Flag",
+        "Goal_Beyond"
+      ],
+      "actions": {
+        "left": "ui_left",
+        "right": "ui_right",
+        "jump": "ui_accept"
+      },
+      "reach": 24,
+      "seconds_per_goal": 15,
+      "stuck_seconds": 3,
+      "effects": {
+        "Coin": [
+          {
+            "node": "Player",
+            "property": "coins"
+          }
+        ],
+        "Goal_Flag": [
+          {
+            "node": "Player",
+            "property": "coins",
+            "equals": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "hazards",
+      "scene": "res://examples/play/hazards.tscn",
+      "player": "Player",
+      "mode": "platformer",
+      "goals": [
+        "Goal_End"
+      ],
+      "actions": {
+        "left": "ui_left",
+        "right": "ui_right",
+        "jump": "ui_accept"
+      },
+      "reach": 24,
+      "seconds_per_goal": 40,
+      "stuck_seconds": 4,
+      "hazards": [
+        "Spikes"
+      ],
+      "movers": [
+        "Mover"
+      ]
+    }
   ]
 }

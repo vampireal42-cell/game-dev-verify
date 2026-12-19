@@ -1,0 +1,80 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://examples/play/runner.gd" id="1_runner"]
+[ext_resource type="Script" path="res://examples/play/mover.gd" id="2_mover"]
+
+[sub_resource type="RectangleShape2D" id="Shape_body"]
+size = Vector2(20, 40)
+
+[sub_resource type="RectangleShape2D" id="Shape_a"]
+size = Vector2(500, 40)
+
+[sub_resource type="RectangleShape2D" id="Shape_pit"]
+size = Vector2(120, 40)
+
+[sub_resource type="RectangleShape2D" id="Shape_spikes"]
+size = Vector2(120, 20)
+
+[sub_resource type="RectangleShape2D" id="Shape_b"]
+size = Vector2(380, 40)
+
+[sub_resource type="RectangleShape2D" id="Shape_mover"]
+size = Vector2(80, 14)
+
+[sub_resource type="RectangleShape2D" id="Shape_c"]
+size = Vector2(300, 40)
+
+[node name="Hazards" type="Node2D"]
+
+[node name="FloorA" type="StaticBody2D" parent="."]
+position = Vector2(150, 20)
+
+[node name="Shape" type="CollisionShape2D" parent="FloorA"]
+shape = SubResource("Shape_a")
+
+[node name="PitFloor" type="StaticBody2D" parent="."]
+position = Vector2(460, 100)
+
+[node name="Shape" type="CollisionShape2D" parent="PitFloor"]
+shape = SubResource("Shape_pit")
+
+[node name="Spikes" type="Area2D" parent="."]
+position = Vector2(460, 70)
+collision_layer = 0
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Spikes"]
+shape = SubResource("Shape_spikes")
+
+[node name="FloorB" type="StaticBody2D" parent="."]
+position = Vector2(710, 20)
+
+[node name="Shape" type="CollisionShape2D" parent="FloorB"]
+shape = SubResource("Shape_b")
+
+[node name="Mover" type="AnimatableBody2D" parent="."]
+position = Vector2(1050, 7)
+script = ExtResource("2_mover")
+left = 940.0
+right = 1160.0
+
+[node name="Shape" type="CollisionShape2D" parent="Mover"]
+shape = SubResource("Shape_mover")
+
+[node name="FloorC" type="StaticBody2D" parent="."]
+position = Vector2(1350, 20)
+
+[node name="Shape" type="CollisionShape2D" parent="FloorC"]
+shape = SubResource("Shape_c")
+
+[node name="Player" type="CharacterBody2D" parent="."]
+position = Vector2(0, -21)
+script = ExtResource("1_runner")
+
+[node name="Shape" type="CollisionShape2D" parent="Player"]
+shape = SubResource("Shape_body")
+
+[node name="Trail" type="Node2D" parent="Player"]
+
+[node name="Goal_End" type="Marker2D" parent="."]
+position = Vector2(1400, -21)

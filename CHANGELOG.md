@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- bot (Godot): "hazards" (node paths or group:NAME: spikes, lava, enemies) are jumped like gaps, seen up to three
+  reaches ahead, so a spiked pit with a floor no longer looks like ground; "movers" (moving platforms that close
+  gaps): at a gap with one nearby the bot waits until it closes the gap, walks on, rides it and walks off at the
+  far side. A new example course (examples/play/hazards.tscn) has a spiked pit and a moving platform the bot must
+  finish. Unity and Unreal follow with the platformer starter's port.
+- physics (Godot): "moving" bodies (a patrolling enemy, a lift) are watched for falling through floors and
+  flying apart, but not for settling: they never settle, and that's not jitter.
 - level2d (Godot and Unity) knows the jump arc: a ledge that is higher *and* far away is reached only if the arc
   is still that high when it gets there (distance/2 x (1 + sqrt(1 - rise/height))), where before a jump just
   under the height limit and just under the distance limit passed together. A pickup in the air (a coin over a
