@@ -360,15 +360,25 @@ def run_all(project, known, args, run_one, first=("load",)):
     return 1 if 1 in codes else (2 if any(c not in (0, 1) for c in codes) else 0)
 
 
-def record_history(project, command, args, rc):
+_clock = [time.monotonic()]  # when the run being timed began: the process start, then each logged run's end
+
+
+def record_history(project, command, args, rc, seconds=None):
+    """One line per run in reports/gv/history.jsonl, with how long it took (wall clock, editor start included):
+    the dashboard and Game-Dev-Forge's progress page show what got slower. The time is also printed."""
+    now = time.monotonic()
+    if seconds is None:
+        seconds = now - _clock[0]
+    _clock[0] = now
     if command in ("", "dashboard", "import", "again", "demo", "help", "-h", "--help", "init", "install", "install-hook"):
         return
+    print("%s took %.1f s" % (command, seconds), file=sys.stderr, flush=True)
     folder = os.path.join(project, "reports", "gv")
     try:
         os.makedirs(folder, exist_ok=True)
         with open(os.path.join(folder, "history.jsonl"), "a", encoding="utf-8", newline="\n") as fh:
             fh.write(json.dumps({"time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "command": command,
-                                 "args": " ".join(args), "exit": rc}) + "\n")
+                                 "args": " ".join(args), "exit": rc, "seconds": round(seconds, 1)}) + "\n")
     except OSError:
         pass
 
@@ -615,7 +625,7 @@ def cmd_all(runner, project, args):
                     fh.write(r["report"])
                 import postrun as post
                 rc = post.main([project, str(rc)] + extra)
-            record_history(project, r["command"], ["res://verify/%s.json" % r["command"]] + extra, rc)
+            record_history(project, r["command"], ["res://verify/%s.json" % r["command"]] + extra, rc, r.get("seconds"))
             rows.append((r["command"], rc, first_finding(r["report"]) if r["report"] else ""))
     for c in wanted:
         if c in BATCHABLE:

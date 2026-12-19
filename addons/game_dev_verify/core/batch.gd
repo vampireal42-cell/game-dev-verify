@@ -2,7 +2,7 @@ extends Node
 ## Runs several GVTool checks in one Godot process: gv all (see bin/gv.py) writes a plan and starts this.
 ##   godot --headless --path . res://addons/game_dev_verify/core/batch.tscn -- --plan reports/gv/batch_plan.json
 ## Plan: [{"command": "ui", "scene": "res://addons/game_dev_verify/ui/ui_check.tscn", "args": ["--config", "..."]}].
-## Writes reports/gv/batch.json: [{"command", "code", "report"}] and quits 0 (each check's own verdict is
+## Writes reports/gv/batch.json: [{"command", "code", "report", "seconds"}] and quits 0 (each check's own verdict is
 ## in its entry). A check that doesn't finish in "seconds" (default 600) is recorded as not run (2).
 
 
@@ -41,7 +41,8 @@ func _run() -> void:
 			printerr("  STOPPED: %s ran past %.0f s" % [command, limit])
 			code = 2
 		var report: String = ProjectSettings.globalize_path(check.report_path().get_basename() + ".json")
-		results.append({"command": command, "code": code, "report": report if FileAccess.file_exists(report) else ""})
+		results.append({"command": command, "code": code, "report": report if FileAccess.file_exists(report) else "",
+			"seconds": (Time.get_ticks_msec() - started) / 1000.0})
 		check.queue_free()
 		await get_tree().process_frame
 		Input.flush_buffered_events()

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Every run says how long it took (`load took 2.8 s`, on stderr) and keeps it in reports/gv/history.jsonl
+  (`"seconds"`), on all three engines; in a batched Godot run, each check's own time. The dashboard's recent runs
+  show each check's last time and say when it's well over its usual ("41.2 s, 2.6x its usual 15.8 s").
 - CI was red on every run: Linux runners have no Godot export templates, so the export example warned
   `export_no_templates` there and nowhere else; and Godot 4.8 ships its macOS build per chip, so the
   `macos.universal` download was a 404. The export check takes `"templates": false` (a machine that checks the

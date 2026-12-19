@@ -145,6 +145,20 @@ def read_history(folder, keep=30):
     return {k: v[-keep:] for k, v in runs.items()}
 
 
+def took(runs):
+    """The last run's time, and when it's well over the usual (the median of the earlier ones), by how much:
+    "41.2 s, 2.6x its usual 15.8 s"."""
+    secs = [r["seconds"] for r in runs if isinstance(r.get("seconds"), (int, float))]
+    if not secs:
+        return ""
+    last, before = secs[-1], sorted(secs[:-1])
+    if len(before) >= 3:
+        usual = before[len(before) // 2]
+        if usual > 0.5 and last > usual * 1.5 and last - usual > 2:
+            return "%.1f s, %.1fx its usual %.1f s" % (last, last / usual, usual)
+    return "%.1f s" % last
+
+
 STATUS_TEXT = {"pass": "passed", "warn": "warnings", "fail": "failed", "notrun": "not run"}
 EXIT_STATUS = {0: "pass", 1: "fail", 2: "notrun"}
 
@@ -172,10 +186,11 @@ def render(folder, reports, images, history, project, trend=None):
     if history:
         parts.append("<section><h2>Recent runs</h2><table class=history>")
         for cmd, runs in sorted(history.items()):
-            cells = "".join('<i class="%s" title="%s  %s  exit %s"></i>' % (
-                EXIT_STATUS.get(run.get("exit"), "notrun"), e(str(run.get("time", ""))), e(str(run.get("args", ""))), run.get("exit"))
+            cells = "".join('<i class="%s" title="%s  %s  exit %s%s"></i>' % (
+                EXIT_STATUS.get(run.get("exit"), "notrun"), e(str(run.get("time", ""))), e(str(run.get("args", ""))), run.get("exit"),
+                ("  %.1f s" % run["seconds"]) if isinstance(run.get("seconds"), (int, float)) else "")
                 for run in runs)
-            parts.append("<tr><th>%s</th><td>%s</td></tr>" % (e(cmd), cells))
+            parts.append("<tr><th>%s</th><td>%s</td><td class=took>%s</td></tr>" % (e(cmd), cells, e(took(runs))))
         parts.append("</table></section>")
     # Design brief
     brief = next((r for r in reports if r["name"] == "brief" and isinstance(r["data"].get("lines"), list)), None)
@@ -229,7 +244,7 @@ table{border-collapse:collapse;width:100%;background:var(--card);border:1px soli
 td,th{padding:6px 10px;border-top:1px solid var(--line);vertical-align:top;text-align:left}
 .findings tr td:first-child{font-weight:600;width:56px}.findings tr.fail td:first-child{color:var(--fail)}.findings tr.warn td:first-child{color:var(--warn)}.findings tr.note td:first-child{color:var(--mut)}
 code{font-size:12px}.node{color:var(--mut);font-size:12px}
-.history th{width:140px;font-weight:600}.history i{display:inline-block;width:12px;height:18px;margin-right:2px;border-radius:2px;background:var(--c)}
+.history th{width:140px;font-weight:600}.history i{display:inline-block;width:12px;height:18px;margin-right:2px;border-radius:2px;background:var(--c)}.history td.took{color:var(--muted,#667);white-space:nowrap;padding-left:12px;font-variant-numeric:tabular-nums}
 .brief td:first-child{font-weight:700;width:90px;text-transform:uppercase;font-size:12px}
 .g-built td:first-child{color:var(--pass)}.g-broken td:first-child{color:var(--fail)}.g-missing td:first-child{color:var(--warn)}.g-unchecked td:first-child{color:var(--mut)}
 .report h2 small{font-weight:400}.report{border-top:1px solid var(--line)}
