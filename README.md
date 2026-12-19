@@ -12,7 +12,7 @@
 <a href="#install"><img src="https://img.shields.io/badge/Claude%20Code-plugin-d97757.svg" alt="Claude Code plugin"></a>
 <a href="#the-checks"><img src="https://img.shields.io/badge/checks-39-blue.svg" alt="39 checks"></a>
 <a href="#skills-for-agents"><img src="https://img.shields.io/badge/skills-27-blue.svg" alt="27 skills"></a>
-<a href="#this-repos-own-tests"><img src="https://img.shields.io/badge/planted%20bugs%20caught-218-brightgreen.svg" alt="218 planted bugs caught"></a>
+<a href="#this-repos-own-tests"><img src="https://img.shields.io/badge/planted%20bugs%20caught-222-brightgreen.svg" alt="222 planted bugs caught"></a>
 </p>
 
 <p align="center">
@@ -38,8 +38,8 @@ do to make them pass. Free, open source, headless, and every run has a time limi
 
 | Engine | Command | What runs | Planted-bug suite |
 |---|---|---|---|
-| **Godot 4.7+** | `gv` | Every check, in the engine headless; tried on six real open-source games ([docs/real-games.md](docs/real-games.md)) | 23 runs, 61 bugs, on every push |
-| **Unity 6** | `gv-unity` | Every check but the live "eyes" bridge, in the editor in batch mode; co-op as real built players over Netcode for GameObjects | 32 runs, 94 bugs |
+| **Godot 4.7+** | `gv` | Every check, in the engine headless; tried on six real open-source games ([docs/real-games.md](docs/real-games.md)) | 23 runs, 63 bugs, on every push |
+| **Unity 6** | `gv-unity` | Every check but the live "eyes" bridge, in the editor in batch mode; co-op as real built players over Netcode for GameObjects | 32 runs, 96 bugs |
 | **Unreal 5.9** | `gv-unreal` | Every check but the eyes bridge and the three 2D checks, Blueprint and C++ projects; co-op as a listen server and clients; also live in the open editor through Unreal's MCP server | 28 runs, 63 bugs |
 
 Unreal has no 2D checks on purpose: Paper2D, its 2D plugin, gets little development and few Unreal games use it;
@@ -230,7 +230,7 @@ server: [docs/unreal.md](docs/unreal.md).
 
 `bin/gv.sh demo` runs every example check and compares each run with [tests/planted/](tests/planted/): every
 planted bug must be found, exactly, and nothing else (a finding nobody planted is a false alarm). Godot: 23 runs,
-61 planted bugs, on every push. Unity: 32 runs, 94. Unreal: 28 runs, 63. `bin/gv.sh check` runs everything
+63 planted bugs, on every push. Unity: 32 runs, 96. Unreal: 28 runs, 63. `bin/gv.sh check` runs everything
 else. More, and the nightly run for Unity and Unreal: [docs/testing.md](docs/testing.md).
 
 ## Using it with an agent studio

@@ -6,7 +6,7 @@
  {"exit": 1, "fails": {"data_range": 1, "data_required": 1}, "run": "data verify/data.json", "warns": {}},
  {"exit": 1, "fails": {"piece_climb": 1, "piece_collision_box": 1, "piece_passes": 1, "piece_zfight": 1}, "run": "pieces verify/pieces.json", "warns": {}},
  {"exit": 0, "fails": {}, "run": "sheet verify/sheet.json", "warns": {"setup": 1}},
- {"exit": 1, "fails": {"door_clearance": 1, "reach": 1, "stuck": 1}, "run": "level2d verify/level2d.json", "warns": {}},
+ {"exit": 1, "fails": {"door_clearance": 1, "reach": 3, "stuck": 1}, "run": "level2d verify/level2d.json", "warns": {}},
  {"exit": 1, "fails": {"door_clearance": 1, "reach": 1}, "run": "level2d verify/topdown2d.json", "warns": {}},
  {"exit": 1, "fails": {"tile_invisible": 1}, "run": "tiles verify/tiles.json", "warns": {"tile_collision": 1, "tile_no_collision": 1}},
  {"exit": 1, "fails": {"foot_sink": 1}, "run": "anim2d verify/anim2d.json", "warns": {"frame_baseline": 1, "loop": 1, "pop": 1}},

@@ -14,7 +14,7 @@
 <text x="20" y="248" xml:space="preserve"><tspan class="t">bot     </tspan><tspan class="f"> FAIL </tspan><tspan class="m">bot_no_effect, bot_stuck</tspan></text>
 <text x="20" y="268" xml:space="preserve"><tspan class="t">brief   </tspan><tspan class="f"> FAIL </tspan><tspan class="m">brief_broken, brief_missing</tspan></text>
 <text x="20" y="296" class="p">PLANTED PASSED</text>
-<text x="20" y="316" class="m">23 runs, 61 planted bugs found,</text>
+<text x="20" y="316" class="m">23 runs, 63 planted bugs found,</text>
 <text x="20" y="336" class="m">no false alarms</text>
 <text x="360" y="52" class="h" fill="#e6edf3">Unity 6</text>
 <text x="360" y="70"><tspan class="c">$</tspan><tspan class="t"> gv-unity demo</tspan></text>
@@ -29,7 +29,7 @@
 <text x="360" y="248" xml:space="preserve"><tspan class="t">bot     </tspan><tspan class="f"> FAIL </tspan><tspan class="m">bot_no_effect, bot_stuck</tspan></text>
 <text x="360" y="268" xml:space="preserve"><tspan class="t">brief   </tspan><tspan class="f"> FAIL </tspan><tspan class="m">brief_broken, brief_missing</tspan></text>
 <text x="360" y="296" class="p">PLANTED PASSED</text>
-<text x="360" y="316" class="m">30 runs, 90 planted bugs found,</text>
+<text x="360" y="316" class="m">32 runs, 96 planted bugs found,</text>
 <text x="360" y="336" class="m">no false alarms</text>
 <text x="700" y="52" class="h" fill="#c9a6ff">Unreal 5.9</text>
 <text x="700" y="70"><tspan class="c">$</tspan><tspan class="t"> gv-unreal demo</tspan></text>
@@ -44,6 +44,6 @@
 <text x="700" y="248" xml:space="preserve"><tspan class="t">bot     </tspan><tspan class="f"> FAIL </tspan><tspan class="m">bot_stuck</tspan></text>
 <text x="700" y="268" xml:space="preserve"><tspan class="t">brief   </tspan><tspan class="f"> FAIL </tspan><tspan class="m">brief_broken, brief_missing</tspan></text>
 <text x="700" y="296" class="p">PLANTED PASSED</text>
-<text x="700" y="316" class="m">27 runs, 62 planted bugs found,</text>
+<text x="700" y="316" class="m">28 runs, 63 planted bugs found,</text>
 <text x="700" y="336" class="m">no false alarms</text>
 </svg>

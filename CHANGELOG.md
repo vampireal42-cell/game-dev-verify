@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- level2d (Godot and Unity) knows the jump arc: a ledge that is higher *and* far away is reached only if the arc
+  is still that high when it gets there (distance/2 x (1 + sqrt(1 - rise/height))), where before a jump just
+  under the height limit and just under the distance limit passed together. A pickup in the air (a coin over a
+  gap) is reachable when a jump from a reachable platform passes through it, where before it failed as "not
+  above any platform"; one inside solid ground still fails. Planted on both engines: a ledge across a rising
+  gap, a coin out of reach, and a coin in reach that must not be flagged (Godot 63 planted bugs, Unity 96).
+- level2d takes "scenes": every level of a game with the same rules, each graded on its own (Godot and Unity).
 - A shorter README: what it is, the engines, why, pictures, quick start, the checks and skills in brief, install.
   The full reference moved to docs/: every check (checks.md), every skill (skills.md), Unity (unity.md), Unreal
   (unreal.md) and this repo's tests (testing.md). The release files are in docs/release/; the original build

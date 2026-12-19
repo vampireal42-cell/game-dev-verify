@@ -19,7 +19,8 @@ namespace GameDevVerify
     /// Solid: enabled, non-trigger Collider2Ds on the mask that aren't on a moving Rigidbody2D, and the cells of
     /// Tilemaps with a TilemapCollider2D whose tiles collide.
     /// Config (verify/level2d.json; Godot's keys, in world units):
-    ///   {"scene": "Assets/Scenes/Platformer.unity", "mode": "platformer" | "topdown", "mask": -1,
+    ///   {"scene": "Assets/Scenes/Platformer.unity" (or "scenes": [...], every level with the same rules),
+    ///    "mode": "platformer" | "topdown", "mask": -1,
     ///    "bodies": {"player": [0.3, 1.0]} (capsule radius, full height), "must_fit": ["player"],
     ///    "markers": {"spawn": "Spawn_", "door": "Door_", "goal": "Goal_"},
     ///    "checks": {"reach": {"from": "spawn", "to": ["goal"]}, "jumps": {"height": 2, "distance": 4, "fall_bonus": 0.5},
@@ -33,16 +34,20 @@ namespace GameDevVerify
         public static Result Run(string[] args, Dictionary<string, object> config)
         {
             var r = new Result();
-            string scene = config.TryGetValue("scene", out var s) ? s as string : "";
-            if (string.IsNullOrEmpty(scene) || !System.IO.File.Exists(System.IO.Path.Combine(Gv.Project, scene)))
+            // "scene": one level, or "scenes": every level of a game, each with the same rules (findings name their level).
+            var scenes = Gv.Strings(config, "scenes");
+            if (scenes.Count == 0) scenes = new List<string> { config.TryGetValue("scene", out var s) ? s as string : "" };
+            foreach (var scene in scenes)
             {
-                r.Error = $"scene not found: {scene} (set \"scene\" in the config)";
-                return r;
+                if (string.IsNullOrEmpty(scene) || !System.IO.File.Exists(System.IO.Path.Combine(Gv.Project, scene)))
+                {
+                    r.Error = $"scene not found: {scene} (set \"scene\" or \"scenes\" in the config)";
+                    return r;
+                }
+                EditorSceneManager.OpenScene(scene, OpenSceneMode.Single);
+                Physics2D.SyncTransforms();
+                new Audit(config, r, System.IO.Path.GetFileName(scene)).Go();
             }
-            EditorSceneManager.OpenScene(scene, OpenSceneMode.Single);
-            Physics2D.SyncTransforms();
-            var a = new Audit(config, r, System.IO.Path.GetFileName(scene));
-            a.Go();
             return r;
         }
 
@@ -101,7 +106,7 @@ namespace GameDevVerify
                 }
                 var checks = Gv.Object(config, "checks");
                 var rects = SolidRects();
-                r.Count = 1;
+                r.Count += 1;
                 if (checks.TryGetValue("budget", out var b) && b is Dictionary<string, object> budget) Budget(budget);
                 if (checks.TryGetValue("stuck", out var st) && st is Dictionary<string, object> stuck) Stuck(stuck);
                 if (checks.TryGetValue("door_clearance", out var dc) && dc is Dictionary<string, object> doors) Doors(doors);
@@ -111,7 +116,7 @@ namespace GameDevVerify
                         ReachJumps(reach, checks.TryGetValue("jumps", out var j) && j is Dictionary<string, object> jumps ? jumps : new Dictionary<string, object>(), rects);
                     else ReachGrid(reach, rects);
                 }
-                r.LookedAt = $"Looked at {file}: {rects.Count} solid collider(s) and tile cell(s), " + string.Join(", ", markers.Select(kv => $"{kv.Value.Count} {kv.Key}")) + ".";
+                r.LookedAt = (string.IsNullOrEmpty(r.LookedAt) ? "Looked at " : r.LookedAt.TrimEnd('.') + "; ") + $"{file}: {rects.Count} solid collider(s) and tile cell(s), " + string.Join(", ", markers.Select(kv => $"{kv.Value.Count} {kv.Key}")) + ".";
             }
 
             /// <summary>World rects of the level's static collision: colliders, and each colliding tile.</summary>
@@ -312,7 +317,28 @@ namespace GameDevVerify
                 float height = (float)Gv.Number(jump, "height", 2.0), distance = (float)Gv.Number(jump, "distance", 4.0);
                 float allowed = distance;
                 if (rise < 0f) allowed += Mathf.Min(-rise / Mathf.Max(height, 0.01f), 2f) * distance * (float)Gv.Number(jump, "fall_bonus", 0.5);
+                // Landing higher up happens on the way down: the arc (a parabola, its top `height` at half `distance`)
+                // is still `rise` up only until distance/2 x (1 + sqrt(1 - rise/height)) along.
+                else if (rise > 0f && rise <= height) allowed = distance / 2f * (1f + Mathf.Sqrt(1f - rise / Mathf.Max(height, 0.01f)));
                 return Mathf.Max(rise - height, gap - allowed);
+            }
+
+            /// <summary>Can a jump from platform p pass through `at` (a pickup in the air), for a body `bodyHeight` tall?
+            /// Taking off anywhere on the platform, the feet get `height` up within distance/2 of its edge, then come down
+            /// along the arc; past the arc's end a fall reaches lower points. How far it misses (&lt;= 0: it can).</summary>
+            public static float AirExcess(Vector3 p, Vector2 at, Dictionary<string, object> jump, float bodyHeight)
+            {
+                float height = (float)Gv.Number(jump, "height", 2.0), distance = Mathf.Max((float)Gv.Number(jump, "distance", 4.0), 0.01f);
+                float d = Mathf.Max(0f, Mathf.Max(p.y - at.x, at.x - p.z));
+                float up = at.y - p.x - bodyHeight;  // y up: how high the feet must get for the body to touch it
+                if (up <= 0f)
+                {
+                    float below = p.x - at.y;
+                    float reach = distance + (below > 0f ? Mathf.Min(below / Mathf.Max(height, 0.01f), 2f) * distance * (float)Gv.Number(jump, "fall_bonus", 0.5) : 0f);
+                    return d - reach;
+                }
+                float top = d <= distance / 2f ? height : d <= distance ? 4f * height * (d / distance) * (1f - d / distance) : float.NegativeInfinity;
+                return up - top;
             }
 
             void ReachJumps(Dictionary<string, object> spec, Dictionary<string, object> jump, List<Rect> rects)
@@ -338,7 +364,16 @@ namespace GameDevVerify
                     foreach (var goal in markers.TryGetValue(kind, out var gl) ? gl : new List<Transform>())
                     {
                         int target = Under(plats, goal.position, stand);
-                        if (target < 0) Add("reach", Finding.Fail, $"{goal.name} isn't above any platform", goal.name);
+                        if (target < 0)
+                        {
+                            // In the air (a coin over a gap): reachable if a jump from a reached platform passes through it.
+                            Vector2 at = goal.position;
+                            bool inside = rects.Any(rc => rc.Contains(at));
+                            float miss = inside ? float.PositiveInfinity : seen.Min(i => AirExcess(plats[i], at, jump, stand / 2f));
+                            if (miss > 0f)
+                                Add("reach", Finding.Fail, float.IsPositiveInfinity(miss) ? $"{goal.name} isn't above any platform"
+                                    : $"{goal.name} is in the air and no jump from a reachable platform passes through it (the closest misses by {miss:0.##})", goal.name);
+                        }
                         else if (!seen.Contains(target))
                         {
                             float best = seen.Min(i => JumpExcess(plats[i], plats[target], jump));

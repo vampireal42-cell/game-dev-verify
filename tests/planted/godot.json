@@ -6,7 +6,7 @@
  {"exit": 1, "fails": {"focus_unreachable": 1, "font_size": 1, "offscreen": 1, "pseudo_offscreen": 1, "pseudo_text_cut": 1, "text_cut": 1}, "run": "ui res://examples/ui/ui.json", "warns": {"contrast": 1, "overlap": 1, "pseudo_overlap": 1}},
  {"exit": 1, "fails": {"credits": 1, "model_collision": 2, "model_mirrored": 1, "model_size": 2}, "run": "assets res://examples/assets/assets.json", "warns": {"credits_ai": 1, "model_collision": 1, "model_pivot": 1, "model_upright": 1, "texture_mipmaps": 1, "texture_size": 1}},
  {"exit": 1, "fails": {"peak": 1, "sound_bus": 1, "sound_missing": 1}, "run": "audio res://examples/audio/audio.json", "warns": {"loudness": 2, "sound_range": 2}},
- {"exit": 1, "fails": {"door_clearance": 1, "grade": 1, "reach": 2, "stuck": 1}, "run": "level2d res://examples/level2d/platformer.json", "warns": {}},
+ {"exit": 1, "fails": {"door_clearance": 1, "grade": 1, "reach": 4, "stuck": 1}, "run": "level2d res://examples/level2d/platformer.json", "warns": {}},
  {"exit": 1, "fails": {"tile_bounds": 1, "tile_invisible": 1}, "run": "tiles res://examples/tileset/tiles.json", "warns": {"tile_collision": 1, "tile_no_collision": 1}},
  {"exit": 1, "fails": {"physics_fell": 1}, "run": "physics res://examples/physics/physics.json", "warns": {"physics_jitter": 1, "physics_tunnel": 1}},
  {"exit": 1, "fails": {"save_lost_value": 1}, "run": "save res://examples/save/save.json", "warns": {}},

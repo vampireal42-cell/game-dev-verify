@@ -292,7 +292,27 @@ static func jump_excess(a: Dictionary, b: Dictionary, jump: Dictionary) -> float
 	var allowed: float = distance
 	if rise < 0.0:
 		allowed += minf(-rise / maxf(height, 1.0), 2.0) * distance * float(jump.get("fall_bonus", 0.5))
+	elif rise > 0.0 and rise <= height:
+		# Landing higher up happens on the way down: the arc (a parabola, its top `height` at half `distance`)
+		# is still `rise` up only until distance/2 × (1 + √(1 − rise/height)) along.
+		allowed = distance / 2.0 * (1.0 + sqrt(1.0 - rise / maxf(height, 1.0)))
 	return maxf(rise - height, gap - allowed)
+
+
+## Can a jump from platform `p` pass through `at` (a pickup in the air), for a body `body_height` tall? Taking
+## off anywhere on the platform, the feet get `height` up within distance/2 of its edge, then come down along
+## the arc; past the far end of the arc a fall reaches lower points. Returns how far it misses (<= 0: it can).
+static func air_excess(p: Dictionary, at: Vector2, jump: Dictionary, body_height: float) -> float:
+	var height: float = float(jump.get("height", 72.0))
+	var distance: float = maxf(float(jump.get("distance", 160.0)), 1.0)
+	var d: float = maxf(0.0, maxf(float(p["x0"]) - at.x, at.x - float(p["x1"])))
+	var up: float = float(p["y"]) - at.y - body_height  # how high the feet must get for the body to touch it
+	if up <= 0.0:
+		var below: float = -(float(p["y"]) - at.y)
+		var reach: float = distance + (minf(maxf(below, 0.0) / maxf(height, 1.0), 2.0) * distance * float(jump.get("fall_bonus", 0.5)) if below > 0.0 else 0.0)
+		return d - reach
+	var top: float = height if d <= distance / 2.0 else (4.0 * height * (d / distance) * (1.0 - d / distance) if d <= distance else -INF)
+	return up - top
 
 
 func _reach_jumps(level: Node2D, spec: Dictionary, jump: Dictionary, markers: Dictionary[String, Array]) -> void:
@@ -307,6 +327,7 @@ func _reach_jumps(level: Node2D, spec: Dictionary, jump: Dictionary, markers: Di
 	if start < 0:
 		findings.append(GVFinding.new("reach", GVFinding.FAIL, "layout", "%s isn't above any platform" % (froms[0] as Node).name))
 		return
+	var solids: Array[Rect2] = solid_rects(level)
 	var seen: Dictionary = {start: true}
 	var queue: Array[int] = [start]
 	while not queue.is_empty():
@@ -322,7 +343,13 @@ func _reach_jumps(level: Node2D, spec: Dictionary, jump: Dictionary, markers: Di
 			var goal := m as Node2D
 			var target: int = platform_under(platforms, goal.global_position, stand)
 			if target < 0:
-				findings.append(GVFinding.new("reach", GVFinding.FAIL, "layout", "%s isn't above any platform" % goal.name).on(str(level.get_path_to(goal))))
+				# In the air (a coin over a gap): reachable if a jump from a reached platform passes through it.
+				var miss: float = INF
+				var inside: bool = solids.any(func(r: Rect2) -> bool: return r.has_point(goal.global_position))
+				for i: int in seen if not inside else {}:
+					miss = minf(miss, air_excess(platforms[i], goal.global_position, jump, stand / 2.0))
+				if miss > 0.0:
+					findings.append(GVFinding.new("reach", GVFinding.FAIL, "layout", ("%s is in the air and no jump from a reachable platform passes through it (the closest misses by %.0f px)" % [goal.name, miss]) if miss < INF else ("%s isn't above any platform" % goal.name)).on(str(level.get_path_to(goal))))
 			elif not seen.has(target):
 				var best: float = INF
 				for i: int in seen:
