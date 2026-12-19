@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- A shorter README: what it is, the engines, why, pictures, quick start, the checks and skills in brief, install.
+  The full reference moved to docs/: every check (checks.md), every skill (skills.md), Unity (unity.md), Unreal
+  (unreal.md) and this repo's tests (testing.md). The release files are in docs/release/; the original build
+  plan (PLAN.md) and the pointer to Game-Dev-Forge (STUDIO.md) are gone (git history has them); the README
+  links Game-Dev-Forge instead.
+- The workflows and the CI templates use actions/checkout@v5 and actions/upload-artifact@v6, which run on
+  Node.js 24: no more deprecation warnings on the Actions page. (The Unity template's actions/cache stays v4.)
 - Every run says how long it took (`load took 2.8 s`, on stderr) and keeps it in reports/gv/history.jsonl
   (`"seconds"`), on all three engines; in a batched Godot run, each check's own time. The dashboard's recent runs
   show each check's last time and say when it's well over its usual ("41.2 s, 2.6x its usual 15.8 s").

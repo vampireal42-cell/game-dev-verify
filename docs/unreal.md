@@ -1,0 +1,62 @@
+# Game-Dev-Verify on Unreal
+
+Unreal Engine 5 has its own command and skill too. The checks are editor Python in a content-only
+plugin, so there is nothing to compile:
+
+```bash
+game-dev-verify/bin/gv-unreal.sh install /path/to/unreal/project  # plugin, tools/gv-unreal.sh, gvx-* skills
+cd /path/to/unreal/project                                        # close the Unreal editor on it first
+tools/gv-unreal.sh load       # every asset, Blueprint and map: deleted references, missing parents, empty meshes
+tools/gv-unreal.sh input      # Enhanced Input: unmapped actions, shared keys, no gamepad, no rebinding
+tools/gv-unreal.sh assets verify/assets.json    # mesh scale (made in metres?), pivots, textures, pixel art, credits
+tools/gv-unreal.sh level verify/level.json      # navigation reach to every goal, doors each body fits through
+tools/gv-unreal.sh audio verify/audio.json      # loudness, clipping, sound classes, sounds heard everywhere
+tools/gv-unreal.sh physics verify/physics.json  # bodies falling out of the world, overlapping, tunnelling
+tools/gv-unreal.sh shots verify/shots.json      # screenshots against baselines (needs a GPU)
+tools/gv-unreal.sh anim verify/anim.json        # animations on the wrong skeleton; each character's sequences frame by frame: feet, pops, loops, held items
+tools/gv-unreal.sh fit verify/anim.json         # where each held item should sit in the hand over every frame, as a socket transform
+tools/gv-unreal.sh coop verify/coop.json        # a listen server and clients in the editor: steps, what each peer sees, desync, lag
+tools/gv-unreal.sh ui verify/ui.json            # UMG at several screen sizes: off screen, cut text, contrast, focus
+tools/gv-unreal.sh save verify/save.json        # the game's save and load, round trip: values that don't come back
+tools/gv-unreal.sh monkey verify/monkey.json    # random input presses: Blueprint runtime errors, falling out
+tools/gv-unreal.sh bot verify/bot.json          # walks to each goal with the real controls
+tools/gv-unreal.sh test       # the project's automation tests (Project.Maps.PIE plays each map)
+tools/gv-unreal.sh export     # default map, cook list, data files not staged, game modules that need the editor
+tools/gv-unreal.sh health     # redirectors left by renames, assets nothing refers to
+tools/gv-unreal.sh data verify/data.json        # data tables, data assets and Blueprint defaults against rules
+tools/gv-unreal.sh handheld   # every UI check at 1280x800, actions with no gamepad button, text fields
+tools/gv-unreal.sh rpc        # Server RPCs without validation or taking object pointers (C++)
+tools/gv-unreal.sh pieces verify/pieces.json    # kit meshes: collision vs mesh, z-fighting, who fits through
+tools/gv-unreal.sh sheet verify/sheet.json      # front, side and top views with bounds, bones and points
+tools/gv-unreal.sh brief verify/brief.md        # each line of the design brief: built, broken, missing or unchecked
+tools/gv-unreal.sh changed    # load only what changed since HEAD (or a ref) and what refers to it
+tools/gv-unreal.sh map        # PROJECT_MAP.md: maps, Blueprints, widgets, input, C++ classes for agents
+tools/gv-unreal.sh all        # load, then every check with a config in verify/, in one editor
+tools/gv-unreal.sh init action-3d   # starter configs in verify/ (or topdown-3d); then measure fills them in
+tools/gv-unreal.sh measure    # the player's size and speeds, markers, cameras, rigs, widgets, input, save events
+```
+
+| Skill | When |
+|---|---|
+| `gvx-verify` | After any change to an Unreal project: load everything, input, assets, level reach and doors, audio, physics, screenshots, animation, UI, save and load, colours, translations, the automation tests. |
+| `gvx-perf` | Unreal: frame time and hitches in play, map load time and memory, a long soak for actors that pile up. |
+| `gvx-setup` | Installs into an Unreal project and sets up the checks: a preset, then real numbers from `gv-unreal measure` (the player's capsule and speeds, markers, cameras, rigs, widgets, input, save events), then a short interview. |
+| `gvx-playtest` | Plays an Unreal game by itself: random input, a bot that walks to each goal, replays, determinism. |
+
+Each run starts the editor headless (about 15 to 60 s); `tools/gv-unreal.sh warm` keeps one open for the checks
+that follow (1 to 10 s a check, play checks longer; `stop` closes it, or it quits after 5 idle minutes). Use it for
+checks with no edits in between: an editor that's open doesn't see assets changed on disk by another. [unreal/Example](../unreal/Example) is a small
+project with a bug of each kind planted. Tested on Unreal 5.9.
+
+**In the open editor, through Unreal MCP (Unreal 5.9).** Unreal 5.9 has an MCP server built in.
+The plugin registers its checks with it as a toolset (`run_check`, `list_checks`, `read_report`), so
+Claude can run them in the editor you have open: no closing it, about 1 to 15 s a check. Start the
+server in the editor (Edit > Project Settings > Plugins > Unreal MCP > Auto Start Server, or the
+console command `ModelContextProtocol.StartServer`), then connect Claude Code to it:
+
+```bash
+claude mcp add --transport http unreal-editor http://127.0.0.1:8000/mcp
+```
+
+The toolset refuses while you're playing in the editor, and, for checks that open other maps, while a
+map has unsaved changes.

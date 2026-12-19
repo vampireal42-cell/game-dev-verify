@@ -11,7 +11,7 @@ What the owner does, in order. Steps marked *owner* need the GitHub account; the
    `git tag -a v1.0.0 -m "Game-Dev-Verify 1.0.0"` then `git push origin v1.0.0`.
 4. *owner* **Make the repository public** (Settings > General > Danger Zone > Change visibility).
 5. *owner* **Create the GitHub release** from the tag (Releases > Draft a new release): title
-   "Game-Dev-Verify 1.0.0", body from [release-notes-1.0.0.md](release-notes-1.0.0.md).
+   "Game-Dev-Verify 1.0.0", body from [notes-1.0.0.md](notes-1.0.0.md).
 6. *owner* **Polish the repository page:**
    - Settings > General > Social preview: upload `docs/images/social.png`.
    - About (the cog beside it): description "AI agents can write your game. They can't see it. Checks that look

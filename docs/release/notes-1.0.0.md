@@ -30,7 +30,7 @@ bug, exactly, with no false alarms:
 Frame-by-frame animation and held items, grip fit, co-op smoke runs (Unity: real built players over Netcode
 for GameObjects; Unreal: a listen server and clients in the editor), lag, jitter and loss, goal effects in the
 bot, the design brief, 2D levels, tiles and 2D animation on Unity, the packaged build measured, and Unreal's
-checks inside the open editor through Unreal MCP. Full list: [CHANGELOG.md](../CHANGELOG.md).
+checks inside the open editor through Unreal MCP. Full list: [CHANGELOG.md](../../CHANGELOG.md).
 
 ## Get it
 

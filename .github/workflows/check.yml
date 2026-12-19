@@ -22,7 +22,7 @@ jobs:
     env:
       GV_TIMEOUT: "900"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Get Godot ${{ matrix.godot }} (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -52,7 +52,7 @@ jobs:
           bash bin/gv.sh dashboard
       - name: Reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: reports-${{ runner.os }}-godot-${{ matrix.godot }}
           path: reports/gv/

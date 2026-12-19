@@ -19,7 +19,7 @@ jobs:
       GV_TIMEOUT: "1800"
       # UNREAL: C:\Program Files\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           lfs: true
       - name: Load everything
@@ -50,7 +50,7 @@ jobs:
         run: tools/gv-unreal.sh dashboard
       - name: Reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: game-dev-verify-reports
           path: reports/gv/

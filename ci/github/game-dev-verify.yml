@@ -11,7 +11,7 @@ jobs:
       GODOT_VERSION: "4.7.2"
       GV_TIMEOUT: "900"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Get Godot
         run: |
           curl -sSL -o godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
@@ -33,7 +33,7 @@ jobs:
         run: bash tools/gv.sh dashboard
       - name: Reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: game-dev-verify-reports
           path: reports/gv/

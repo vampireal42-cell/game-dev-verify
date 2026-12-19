@@ -125,9 +125,9 @@ class SkillTests(unittest.TestCase):
                 self.assertIn(preset, presets, "%s mentions preset %s" % (name, preset))
 
     def test_every_skill_is_listed_and_routed(self):
-        readme = read(os.path.join(ROOT, "README.md"))
+        readme = read(os.path.join(ROOT, "docs", "skills.md")) + read(os.path.join(ROOT, "docs", "unity.md")) + read(os.path.join(ROOT, "docs", "unreal.md"))
         for name in self.skills:
-            self.assertIn("`%s`" % name, readme, "README's skill table doesn't list %s" % name)
+            self.assertIn("`%s`" % name, readme, "docs/skills.md (or unity.md, unreal.md) doesn't list %s" % name)
             # Each engine's skills are routed by its own verify skill.
             router = self.skills[name[:4] + "verify" if name.startswith(("gvu-", "gvx-")) else "gv-verify"]
             if name not in ("gv-verify", "gv-setup", "gv-flaky", "gvu-verify", "gvx-verify"):
