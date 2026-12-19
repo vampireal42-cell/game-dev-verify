@@ -150,6 +150,22 @@ class Runs(unittest.TestCase):
 
 
 class Install(unittest.TestCase):
+    def test_the_build_probe_autoload_is_added_once(self):
+        folder = tempfile.mkdtemp()
+        try:
+            for start in ('config_version=5\n', 'config_version=5\n\n[autoload]\n\nGame="*res://game.gd"\n'):
+                path = os.path.join(folder, "project.godot")
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(start)
+                self.assertTrue(gv.add_build_probe(path))
+                self.assertFalse(gv.add_build_probe(path), "a second install adds nothing")
+                text = open(path, encoding="utf-8").read()
+                self.assertEqual(text.count("[autoload]"), 1)
+                self.assertEqual(text.count("GVBuildProbe="), 1)
+                self.assertEqual(text.count('Game="*res://game.gd"'), start.count("Game="))
+        finally:
+            shutil.rmtree(folder)
+
     def test_old_addon_folder_is_replaced(self):
         project = tempfile.mkdtemp()
         try:

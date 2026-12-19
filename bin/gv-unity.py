@@ -38,6 +38,10 @@ usage: gv-unity [--project DIR] COMMAND [args]
   a11y CONFIG            colours colour-blind players can't tell apart, subtitle timing, colour-blind views of
                          screenshots (the shared core's check, as on Godot)
   l10n [CONFIG]          translations: missing, unknown keys, placeholders, text too long to fit (default: Assets/**/*.po)
+  build [CONFIG] [--seconds N] [--scene NAME]
+                         the built player (builds/**/*.exe) run and measured: startup, frame time with rendering,
+                         memory and its growth, crashes, errors in its log (needs a build made after this package
+                         was in the project: its probe ships in the build and wakes only for this)
   warm [--idle S]        start an editor that stays open for the checks that follow (one editor start instead of
                          one per check); it quits after S seconds with none (default 300), or on: stop
   stop                   quit the warm editor
@@ -487,6 +491,51 @@ def cmd_init(project, preset):
     return 0
 
 
+def cmd_build(project, args):
+    """The built player run and measured (core/build_run.py; the probe is Runtime/BuildProbe.cs)."""
+    import build_run
+    config = {}
+    if args and not args[0].startswith("-"):
+        config = json.load(open(os.path.join(project, args[0]), encoding="utf-8"))
+    config.update(build_run.config_args(args))
+    exe = build_run.find_exe(project, config)
+    if not exe:
+        print("BUILD NOT RUN: no build found (set \"exe\" in the config, or build one into builds/: File > Build Profiles)")
+        return 2
+    c = dict(build_run.DEFAULTS, **config)
+    folder = os.path.join(project, "reports", "gv")
+    os.makedirs(folder, exist_ok=True)
+    out = os.path.join(folder, "build_probe.json")
+    player_log = out + ".player.log"
+    base = [exe, "-logFile", player_log, "-gv-probe", out, "-gv-seed", str(c["seed"])] + (
+        ["-gv-inputs"] if c["inputs"] else []) + (["-gv-scene", c["scene"]] if c.get("scene") else [])
+    cmd = base + ["-gv-seconds", str(c["seconds"]), "-gv-warmup", str(c["warmup"])]
+    limit = float(c["warmup"]) + float(c["seconds"]) + float(c["startup_s"]) + 60
+    note = build_run.prime(project, exe, base + ["-gv-seconds", "0", "-gv-warmup", "0"], out, limit, cwd=os.path.dirname(exe))
+    print("running %s for %.0f s (+%.0f s warmup)..." % (os.path.relpath(exe, project), float(c["seconds"]), float(c["warmup"])), flush=True)
+    if os.path.exists(player_log):
+        os.remove(player_log)
+    ran = build_run.run(cmd, out, limit, cwd=os.path.dirname(exe))
+    if os.path.exists(player_log):
+        ran["text"] += open(player_log, encoding="utf-8", errors="replace").read()
+        ran["log"] = player_log
+    probe = {}
+    if os.path.exists(out):
+        try:
+            data = json.load(open(out, encoding="utf-8"))
+            probe = {"frames_ms": data.get("frames_ms", []), "error": data.get("error", ""), "presses": data.get("presses")}
+        except ValueError:
+            probe = {"error": "the probe's file is unreadable"}
+    elif not ran["hung"]:
+        probe = {"error": "no probe output: was the build made after the Game-Dev-Verify package (with its Runtime "
+                          "probe) was in the project?"}
+    res = build_run.analyze(config, ran, probe, r"^([A-Za-z0-9_.]*Exception: |Crash!!!|ERROR: |Error: )",
+                            os.path.relpath(exe, project).replace(os.sep, "/"), note)
+    rc = build_run.finish(project, config, res)
+    import postrun as post
+    return post.main([project, str(rc)])
+
+
 def cmd_demo(args=()):
     example = os.path.join(os.path.dirname(HERE), "unity", "Example")
     if not os.path.isdir(example):
@@ -559,6 +608,10 @@ def main(argv):
         return gv.cmd_dashboard(project)
     if command == "stop":
         return cmd_stop(project)
+    if command == "build":
+        rc = cmd_build(project, args)
+        gv.record_history(project, command, args, rc)
+        return rc
     if command == "warm":
         unity, note = find_unity(project)
         if not unity:

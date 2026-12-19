@@ -1,0 +1,14 @@
+{
+  "name": "GameDevVerify.Runtime",
+  "rootNamespace": "GameDevVerify",
+  "references": ["Unity.InputSystem"],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [{"name": "com.unity.inputsystem", "expression": "1.0.0", "define": "GV_INPUTSYSTEM"}],
+  "noEngineReferences": false
+}

@@ -38,6 +38,8 @@ Usage: gv [--project DIR] <command> [args...]
   shots CONFIG           screenshot regression against baselines (windowed; --accept NAME|all)
   replay CONFIG          replay recorded input; fail if the route changed (--record NAME, --update)
   handheld [CONFIG]      a 1280x800 handheld: UI scaling, black bars, every action on a gamepad, screens at that size
+  build [CONFIG]         the exported game (builds/**/*.exe) run and measured: startup, frame time with
+                         rendering, memory and its growth, crashes, error lines (+ --seconds, --scene)
   startup [CONFIG]       load time, memory and texture memory per scene, loaded cold; the biggest files
   monkey CONFIG          random presses of the game's own actions from a seed: errors, NaN, leaving the world
   determinism CONFIG     the same seed and input twice: where the runs split
@@ -307,6 +309,61 @@ def usage():
     return 2
 
 
+PROBE_LINE = 'GVBuildProbe="*res://addons/game_dev_verify/build/gv_build_probe.gd"'
+
+
+def add_build_probe(settings):
+    """The build probe's autoload in project.godot, so exported builds carry it. Returns True when added."""
+    text = open(settings, encoding="utf-8").read()
+    if "GVBuildProbe=" in text:
+        return False
+    if re.search(r"^\[autoload\]\s*$", text, re.M):
+        text = re.sub(r"^\[autoload\]\s*\n", lambda m: m.group(0) + "\n" + PROBE_LINE + "\n", text, count=1, flags=re.M)
+    else:
+        text = text.rstrip("\n") + "\n\n[autoload]\n\n" + PROBE_LINE + "\n"
+    open(settings, "w", encoding="utf-8", newline="\n").write(text)
+    return True
+
+
+def cmd_build(project, args):
+    """gv build [CONFIG] [--seconds N] [--scene res://...]: the exported game run and measured (core/build_run.py)."""
+    import build_run
+    config = {}
+    if args and not args[0].startswith("-"):
+        path = args[0][len("res://"):] if args[0].startswith("res://") else args[0]
+        config = json.load(open(os.path.join(project, path), encoding="utf-8"))
+    config.update(build_run.config_args(args))
+    exe = build_run.find_exe(project, config)
+    if not exe:
+        print("BUILD NOT RUN: no build found (set \"exe\" in the config, or export one into builds/: Project > Export)")
+        return 2
+    if "GVBuildProbe=" not in open(os.path.join(project, "project.godot"), encoding="utf-8").read():
+        print("BUILD NOT RUN: the build probe isn't in project.godot: run gv install on the project, then export again")
+        return 2
+    c = dict(build_run.DEFAULTS, **config)
+    folder = os.path.join(project, "reports", "gv")
+    os.makedirs(folder, exist_ok=True)
+    out = os.path.join(folder, "build_probe.json")
+    cmd = [exe, "--", "--gv-probe", out, "--gv-seconds", str(c["seconds"]), "--gv-warmup", str(c["warmup"]),
+           "--gv-seed", str(c["seed"])] + (["--gv-inputs"] if c["inputs"] else []) + (["--gv-scene", c["scene"]] if c.get("scene") else [])
+    limit = float(c["warmup"]) + float(c["seconds"]) + float(c["startup_s"]) + 60
+    print("running %s for %.0f s (+%.0f s warmup)..." % (os.path.relpath(exe, project), float(c["seconds"]), float(c["warmup"])), flush=True)
+    short = cmd[:cmd.index("--gv-seconds")] + ["--gv-seconds", "0", "--gv-warmup", "0"]
+    note = build_run.prime(project, exe, short, out, limit, cwd=os.path.dirname(exe))
+    ran = build_run.run(cmd, out, limit, cwd=os.path.dirname(exe))
+    probe = {}
+    if os.path.exists(out):
+        try:
+            data = json.load(open(out, encoding="utf-8"))
+            probe = {"frames_ms": data.get("frames_ms", []), "error": data.get("error", ""), "presses": data.get("presses")}
+        except ValueError:
+            probe = {"error": "the probe's file is unreadable"}
+    elif "GVBuildProbe" not in ran["text"] and not ran["hung"]:
+        probe = {"error": "no probe output: was the build exported after gv install added GVBuildProbe?"}
+    res = build_run.analyze(config, ran, probe, r"^\s*(SCRIPT ERROR|ERROR|USER ERROR):", os.path.relpath(exe, project).replace(os.sep, "/"), note)
+    return build_run.finish(project, config, res)
+
+
 def cmd_install(target):
     if not target or not os.path.isfile(os.path.join(target, "project.godot")):
         print("usage: gv install PROJECT_DIR   (a folder with a project.godot)", file=sys.stderr)
@@ -328,6 +385,8 @@ def cmd_install(target):
     os.makedirs(os.path.join(target, "tools"), exist_ok=True)
     shutil.copytree(os.path.join(REPO, "addons", "game_dev_verify"), addon)
     print("copied addons/game_dev_verify")
+    if add_build_probe(os.path.join(target, "project.godot")):
+        print("project.godot: autoload GVBuildProbe (does nothing unless gv build starts the exported game)")
     for name in ("gv.py", "gv.sh", "gv.cmd"):
         src, dst = os.path.join(HERE, name), os.path.join(target, "tools", name)
         if not os.path.exists(src):
@@ -575,6 +634,8 @@ def dispatch(project, command, args):
         return cmd_check(runner, project, args)
     if command == "all":
         return cmd_all(runner, project, args)
+    if command == "build":
+        return cmd_build(project, args)
     if command in CORE_TOOLS:
         if CORE_TOOLS[command] == "required" and not args:
             print("usage: gv %s CONFIG" % command, file=sys.stderr)

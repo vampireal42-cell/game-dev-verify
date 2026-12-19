@@ -22,8 +22,8 @@ do to make them pass.
 | Engine | State |
 |---|---|
 | Godot 4.7+ | All 39 checks, in daily use and tried on six real open-source games ([docs/real-games.md](docs/real-games.md)) |
-| Unity 6 | Early: load, level, physics, input, UI, animation, save, screenshots, assets, audio, random play, bot, replays, determinism, perf, soak, startup, colours, translations. Run in the editor in batch mode, not on a build |
-| Unreal 5.9 | Early: the same set, Blueprint and C++ projects (C++ is built first). Run in the editor, not on a cooked build |
+| Unity 6 | Early: load, level, physics, input, UI, animation, save, screenshots, assets, audio, random play, bot, replays, determinism, perf, soak, startup, colours, translations in the editor in batch mode; the built player measured (`build`) |
+| Unreal 5.9 | Early: the same set, Blueprint and C++ projects (C++ is built first), in the editor; a packaged build measured (`build`) |
 
 Reports, the dashboard, known findings and the rules are the same on all three ([docs/engines.md](docs/engines.md)).
 
@@ -165,6 +165,7 @@ changed.
 | Co-op smoke | `gv.sh coop CONFIG` | A real host and clients on this machine, stepped in sync, with lag, loss, leavers and late joiners; `same` keys catch desync. |
 | Save/load | `gv.sh save CONFIG` | The game's own save, a fresh load, and every value and persist node compared. |
 | Export | `gv.sh export [CONFIG]` | Presets, templates, files the export drops (excluded, or data the code opens that isn't shipped); `--build` exports for real. |
+| The real build | `gv.sh build [CONFIG]` | The exported game, started as a player would: time to its first frames, time per frame with rendering (vsync off), memory and its growth over the run, crashes, hangs and error lines. `--seconds 600` makes it a soak of the build. Also `gv-unity build`, and `gv-unreal build` (on a Development package it makes from the same cooked content). |
 | Load time | `gv.sh startup [CONFIG]` | Each scene loaded cold: load and ready time, memory, estimated texture memory, the biggest files it pulls in. |
 | Perf probe | `gv.sh perf CONFIG` | Average and worst frame, what switching each thing off saves, the costliest scripts, hitches along a camera tour. |
 | Soak | `gv.sh soak CONFIG` | Minutes of one scene: orphan nodes, objects, memory and late hitches. |
@@ -243,8 +244,10 @@ points at.
 - Fix art. The grip fit can say that a rig's arms are too short for a rifle's foregrip, or that two clips
   hold it 30° apart, but the fix is a new clip or a different model.
 - Know your game's rules without you. Sizes and limits come from you, once, in the configs.
-- On Unity and Unreal, measure a shipped build: perf, startup and soak run in the editor (Unity's batch mode
-  doesn't render, so the GPU isn't measured), good for comparing scenes and catching regressions.
+- Measure an Unreal Shipping build: Shipping has no profiler or log, so `gv-unreal build` measures a Development
+  package of the same cooked content. A packaged Unreal game also gets no random presses (game-dev-verify has no
+  code inside it); Godot and Unity builds do. perf, startup and soak on Unity and Unreal still run in the editor,
+  for comparing scenes; `build` is the one that measures what players get.
 - Promise there are no false alarms on your game. Real games found about a dozen in game-dev-verify, now
   fixed ([docs/real-games.md](docs/real-games.md)); if a finding is wrong, it's a bug: please report it.
 

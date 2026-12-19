@@ -38,6 +38,12 @@ usage: gv-unreal [--project DIR] COMMAND [args]
   l10n [CONFIG]          translations: missing, unknown keys, placeholders, text too long to fit (default: Content/Localization/**/*.po)
   measure                find what setup needs: maps, characters (capsule size, speeds), markers and cameras per
                          map, rigs, widgets, input actions, save games and save/load events, sound and art folders
+  build [CONFIG] [--seconds N] [--make]
+                         a packaged Development build (builds/gv-measure/, made when missing or older than the
+                         content; --make always remakes it) run and
+                         measured: startup (to the first map loaded), frame, game, render and GPU time from Unreal's
+                         own CSV profiler, memory and its growth, crashes, errors in its log. Shipping builds have no
+                         profiler or log, so the measuring build is Development, from the same cooked content
   warm [--idle S]        start an editor that stays open for the checks that follow (one editor start instead of
                          one per check); it quits after S seconds with none (default 300), or on: stop. Use it for a
                          run of checks with no edits in between, e.g. a gate
@@ -675,6 +681,174 @@ def cmd_init(project, preset):
     return 0
 
 
+def make_measure_build(project, timeout):
+    """A Development build of the project, cooked and packaged into builds/gv-measure/. Returns (ok, message)."""
+    unreal, note = find_unreal(project)
+    if not unreal:
+        return False, note
+    root = os.path.abspath(os.path.join(os.path.dirname(unreal), "..", "..", ".."))
+    uat = os.path.join(root, "Engine", "Build", "BatchFiles", "RunUAT.bat" if os.name == "nt" else "RunUAT.sh")
+    log = os.path.join(project, "Saved", "Logs", "gv-unreal-measure-build.log")
+    os.makedirs(os.path.dirname(log), exist_ok=True)
+    print("  cooking and packaging a Development build into builds/gv-measure (minutes)...", flush=True)
+    with open(log, "w", encoding="utf-8", errors="replace") as fh:
+        try:
+            rc = subprocess.run([uat, "BuildCookRun", "-project=" + uproject(project), "-noP4", "-platform=Win64",
+                                 "-clientconfig=Development", "-cook", "-stage", "-pak", "-archive",
+                                 "-archivedirectory=" + os.path.join(project, "builds", "gv-measure"), "-unattended", "-utf8output"],
+                                stdout=fh, stderr=subprocess.STDOUT, timeout=timeout).returncode
+        except subprocess.TimeoutExpired:
+            return False, "the Development build ran past %d s (log: %s)" % (timeout, log)
+    return (rc == 0), ("" if rc == 0 else "the Development build failed (exit %d; log: %s)" % (rc, log))
+
+
+def measure_stale(project):
+    """True when builds/gv-measure has no build, or one older than the project's content, config or code."""
+    exe = measure_exe(project, {})
+    if not exe:
+        return True
+    newest = 0.0
+    for folder in ("Content", "Config", "Source"):
+        for f in glob.glob(os.path.join(project, folder, "**", "*"), recursive=True):
+            if os.path.isfile(f):
+                newest = max(newest, os.path.getmtime(f))
+    return newest > os.path.getmtime(exe)
+
+
+def measure_exe(project, config):
+    """The game to measure: the config's exe, else the Development build's launcher in builds/gv-measure."""
+    if config.get("exe"):
+        path = config["exe"] if os.path.isabs(config["exe"]) else os.path.join(project, config["exe"])
+        return path if os.path.isfile(path) else None
+    name = os.path.splitext(os.path.basename(uproject(project) or ""))[0]
+    # The launcher named after the game (its real process, counted by the check, is a child of it).
+    found = glob.glob(os.path.join(project, "builds", "gv-measure", "*", name + ".exe")) + \
+        glob.glob(os.path.join(project, "builds", "gv-measure", name + ".exe"))
+    return max(found, key=os.path.getmtime) if found else None
+
+
+def read_csv_frames(path):
+    """Frame times (ms) from an Unreal CSV profile: (frames, {column: [values]}) for FrameTime, GameThreadTime,
+    RenderThreadTime, GPUTime."""
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        lines = fh.read().split("\n")
+    head = lines[0].split(",") if lines else []
+    want = [c for c in ("FrameTime", "GameThreadTime", "RenderThreadTime", "GPUTime") if c in head]
+    cols = {c: [] for c in want}
+    for line in lines[1:]:
+        row = line.split(",")
+        if len(row) != len(head):  # the metadata row at the end, or a partial one
+            continue
+        try:
+            values = {c: float(row[head.index(c)]) for c in want}
+        except ValueError:
+            continue
+        for c in want:
+            cols[c].append(values[c])
+    return cols.get("FrameTime", []), cols
+
+
+def cmd_build(project, args):
+    """The packaged game run and measured (core/build_run.py), with Unreal's CSV profiler as its probe."""
+    import build_run
+    config = {}
+    if args and not args[0].startswith("-"):
+        config = json.load(open(os.path.join(project, args[0]), encoding="utf-8"))
+    config.update(build_run.config_args(args))
+    if not config.get("exe") and ("--make" in args or measure_stale(project)):
+        ok, why = make_measure_build(project, 7200)
+        if not ok:
+            print("BUILD NOT RUN: " + why)
+            return 2
+    exe = measure_exe(project, config)
+    if not exe:
+        print("BUILD NOT RUN: the Development build has no game binary under builds/gv-measure")
+        return 2
+    c = dict(build_run.DEFAULTS, **config)
+    folder = os.path.join(project, "reports", "gv")
+    os.makedirs(folder, exist_ok=True)
+    out = os.path.join(folder, "build_probe.json")
+    game_log = out + ".game.log"
+    build_root = os.path.join(project, "builds", "gv-measure")
+    map_arg = [c["scene"]] if c.get("scene") else []
+
+    def command(frames):
+        return [exe] + map_arg + ["-windowed", "-resx=1280", "-resy=720", "-unattended", "-abslog=" + game_log,
+                                  "-csvCaptureFrames=%d" % frames, "-ExitAfterCsvProfiling",
+                                  "-ExecCmds=r.VSync 0, t.MaxFPS 0, t.IdleWhenNotForeground 0"]
+
+    def fresh(cmd):  # each run starts with no log, so "loaded" is this run's
+        if os.path.exists(game_log):
+            os.remove(game_log)
+        return cmd
+
+    def loaded():
+        try:
+            with open(game_log, encoding="utf-8", errors="replace") as fh:
+                return "LogLoad: Took" in fh.read()
+        except OSError:
+            return False
+
+    def newest_csv(since):
+        found = [f for f in glob.glob(os.path.join(build_root, "**", "Profiling", "CSV", "*.csv"), recursive=True)
+                 if os.path.getmtime(f) >= since]
+        return max(found, key=os.path.getmtime) if found else None
+
+    limit = float(c["warmup"]) + float(c["seconds"]) + float(c["startup_s"]) + 120
+    # A first, short run: past Windows checking a new program, and the frame rate, to know how many frames
+    # the asked seconds take (the profiler counts frames, not seconds).
+    note = build_run.prime(project, exe, fresh(command(120)), out, limit, cwd=os.path.dirname(exe))
+    since = time.time()
+    build_run.run(fresh(command(300)), out, limit, cwd=os.path.dirname(exe), first_seen=loaded)
+    calib = newest_csv(since)
+    fps = 60.0
+    if calib:
+        frames, _ = read_csv_frames(calib)
+        if frames:
+            mid = sorted(frames[len(frames) // 3:])
+            fps = max(10.0, 1000.0 / mid[len(mid) // 2]) if mid and mid[len(mid) // 2] > 0 else 60.0
+    want = int(fps * (float(c["warmup"]) + float(c["seconds"]))) + 30
+    print("running %s for about %.0f s (+%.0f s warmup; %d frames at the %.0f a second it ran)..." % (
+        os.path.relpath(exe, project), float(c["seconds"]), float(c["warmup"]), want, fps), flush=True)
+    since = time.time()
+    ran = build_run.run(fresh(command(want)), out, limit, cwd=os.path.dirname(exe), first_seen=loaded)
+    if os.path.exists(game_log):
+        ran["text"] += open(game_log, encoding="utf-8", errors="replace").read()
+        ran["log"] = game_log
+    probe = {}
+    csv_path = newest_csv(since)
+    if csv_path:
+        frames, cols = read_csv_frames(csv_path)
+        t, kept, start = 0.0, [], None
+        for i, f in enumerate(frames):  # leave out the warmup (the first row is the engine's whole start: not a frame)
+            if i == 0:
+                continue
+            t += f / 1000.0
+            if t >= float(c["warmup"]):
+                start = i if start is None else start
+                kept.append(f)
+        probe = {"frames_ms": kept}
+        parts = []
+        for col, label in (("GameThreadTime", "game thread"), ("RenderThreadTime", "render thread"), ("GPUTime", "GPU")):
+            v = cols.get(col, [])[start or 0:]
+            if v:
+                parts.append("%s %.1f ms" % (label, build_run.percentile(v, 50)))
+        if parts:
+            probe["split"] = "median " + ", ".join(parts)
+    elif not ran["hung"]:
+        probe = {"error": "Unreal wrote no CSV profile (is it a Development build? Shipping has no profiler)"}
+    res = build_run.analyze(config, ran, probe, r"Log\w+: Error: |Fatal error|Unhandled Exception",
+                            os.path.relpath(exe, project).replace(os.sep, "/"), note)
+    if probe.get("split"):
+        res["lines"].append(probe["split"])
+    if c["inputs"]:
+        res["lines"].append("no random presses: a packaged Unreal game has no probe of game-dev-verify's in it, so it "
+                            "runs on its own (idle, or its own attract mode)")
+    rc = build_run.finish(project, config, res)
+    import postrun as post
+    return post.main([project, str(rc)])
+
+
 def cmd_demo(args=()):
     example = os.path.join(os.path.dirname(HERE), "unreal", "Example")
     if not os.path.isdir(example):
@@ -740,6 +914,10 @@ def main(argv):
         return cmd_init(project, args[0] if args else "")
     if command == "stop":
         return cmd_stop(project)
+    if command == "build":
+        rc = cmd_build(project, args)
+        gv.record_history(project, command, args, rc)
+        return rc
     if command not in COMMANDS and command != "warm":
         print("unknown command '%s' (gv-unreal help)" % command, file=sys.stderr)
         return 2

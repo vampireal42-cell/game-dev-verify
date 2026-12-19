@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- `build` on all three engines: the exported game started as a player would and measured from outside and
+  inside: seconds to its first frames, time per frame with rendering and vsync off, hitches, memory (the
+  process's private memory, sampled) and its growth, crashes, hangs, error lines; `--seconds 600` is a soak of
+  the build. Godot: an autoload probe (GVBuildProbe, added by `gv install`) that removes itself unless the game
+  is started with `-- --gv-probe`. Unity: Runtime/BuildProbe.cs, created only with `-gv-probe`. Both press the
+  game's controls at random while measuring. Unreal: its own CSV profiler on a Development package of the same
+  cooked content (Shipping has no profiler), with the game/render/GPU split. A new build's first launch (slow
+  while Windows checks it) runs once first and isn't counted.
+
 - Planted-bug suites for all three engines: each demo now compares every run with tests/planted/ENGINE.json
   (exit code, failures and warnings by code, exactly) and fails on a planted bug missed or a finding nobody
   planted (`demo --record` rewrites the list). Godot's runs in CI. The Unity example gained traps from real
