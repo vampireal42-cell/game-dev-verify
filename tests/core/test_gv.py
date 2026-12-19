@@ -27,6 +27,8 @@ class Calls(unittest.TestCase):
         return gv.main(["--project", self.project] + list(argv))
 
     def test_a_soak_isnt_stopped_before_it_can_finish(self):
+        saved = os.environ.pop("GV_TIMEOUT", None)  # a nightly run sets one; this is about the default
+        self.addCleanup(lambda: saved is None or os.environ.__setitem__("GV_TIMEOUT", saved))
         os.makedirs(os.path.join(self.project, "verify"))
         with open(os.path.join(self.project, "verify", "soak.json"), "w", encoding="utf-8") as fh:
             json.dump({"seconds": 900, "warmup": 60}, fh)

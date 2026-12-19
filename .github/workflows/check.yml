@@ -5,6 +5,8 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: "17 2 * * *"   # nightly, so a new Godot or runner image breaking it shows up without a push
 jobs:
   check:
     runs-on: ${{ matrix.os }}

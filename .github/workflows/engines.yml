@@ -1,0 +1,29 @@
+# Unity and Unreal every night, on a machine of yours that has both editors (GitHub's free machines have neither).
+# Skipped until you set it up, so nothing waits for a runner that isn't there:
+#   1. Register the machine as a self-hosted runner with the label gv-engines (repo Settings > Actions > Runners).
+#   2. Set the repository variable GV_ENGINES_RUNNER to true (Settings > Secrets and variables > Actions > Variables).
+# The machine must be on at the scheduled time, and no editor may have the example projects open.
+# No runner? bin/nightly.py does the same from Windows Task Scheduler.
+name: engines
+on:
+  schedule:
+    - cron: "43 2 * * *"
+  workflow_dispatch:
+jobs:
+  engines:
+    if: vars.GV_ENGINES_RUNNER == 'true'
+    runs-on: [self-hosted, Windows, gv-engines]
+    timeout-minutes: 240
+    env:
+      GV_TIMEOUT: "1500"
+    steps:
+      - uses: actions/checkout@v4
+      - name: All three engines (bin/nightly.py)
+        run: python bin/nightly.py --skip-godot
+      - name: Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-engines
+          path: reports/nightly/
+          if-no-files-found: ignore
