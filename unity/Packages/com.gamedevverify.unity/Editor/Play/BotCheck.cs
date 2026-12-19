@@ -183,7 +183,7 @@ namespace GameDevVerify
         static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0, v.z);
 
         /// <summary>The watched value now, as JSON: a number, a bool, a string or null (object or member gone).</summary>
-        static object Watch(Dictionary<string, object> w)
+        public static object Watch(Dictionary<string, object> w)
         {
             var go = GameObject.Find(w.TryGetValue("object", out var o) ? o as string ?? "" : "");
             string prop = w.TryGetValue("property", out var pv) ? pv as string ?? "" : "";

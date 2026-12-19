@@ -27,6 +27,8 @@ namespace GameDevVerify
         public float KillY = -50f;
         public bool StopOnError = true;
         public List<string> Track = new List<string>();
+        /// <summary>Values sampled with each snapshot ({"object", "property"}, as the bot's effects): a replay's "watch".</summary>
+        public List<Dictionary<string, object>> Watch = new List<Dictionary<string, object>>();
         public List<PlayEvent> Events = new List<PlayEvent>();
         /// <summary>Called each frame after the inputs are queued (the bot steers here); null for a fixed list.</summary>
         public Action<PlaySession> Steer;
@@ -206,6 +208,7 @@ namespace GameDevVerify
         public int Frame;
         public readonly List<Dictionary<string, object>> Errors = new List<Dictionary<string, object>>();
         public readonly Dictionary<string, object> Snapshots = new Dictionary<string, object>();
+        public readonly Dictionary<string, object> Watched = new Dictionary<string, object>();
         public readonly List<Dictionary<string, object>> Problems = new List<Dictionary<string, object>>();
         public readonly List<PlayEvent> Played = new List<PlayEvent>();
         /// <summary>Set by a steering check when it has nothing left to do; Extra goes into the run's data.</summary>
@@ -332,7 +335,13 @@ namespace GameDevVerify
                 Plan.Steer?.Invoke(this);
                 Flush();
                 var snap = Snapshot();
-                if (Frame % Plan.Every == 0) Snapshots[Frame.ToString()] = snap;
+                if (Frame % Plan.Every == 0)
+                {
+                    Snapshots[Frame.ToString()] = snap;
+                    if (Plan.Watch.Count > 0)
+                        Watched[Frame.ToString()] = Plan.Watch.ToDictionary(
+                            w => (w.TryGetValue("object", out var o) ? o : "") + ":" + (w.TryGetValue("property", out var pr) ? pr : ""), w => BotCheck.Watch(w));
+                }
                 foreach (var kv in snap)
                 {
                     var p = (List<object>)kv.Value;
@@ -366,7 +375,7 @@ namespace GameDevVerify
             var data = new Dictionary<string, object>
             {
                 ["scene"] = Plan.Scene, ["seed"] = Plan.Seed, ["frames"] = Frame, ["errors"] = Errors.Cast<object>().ToList(),
-                ["problems"] = Problems.Cast<object>().ToList(), ["snapshots"] = Snapshots, ["end"] = Snapshot(),
+                ["problems"] = Problems.Cast<object>().ToList(), ["snapshots"] = Snapshots, ["watched"] = Watched, ["end"] = Snapshot(),
                 ["events"] = Played.Select(e => (object)e.ToJson()).ToList(), ["extra"] = Extra,
             };
             Application.logMessageReceived -= OnLog;

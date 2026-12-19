@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Unity replays take `"watch"`: values sampled with each snapshot of the route (`{"object", "property"}`, as the
+  bot's effects: position, active, or Component.member), saved as `"watched"` beside the route. Game-Dev-Forge's
+  playtests read a session's goals and falls from it.
 - Godot's `level2d` tested its body against everything, the player included, so a spawn point where the player
   already stands read as "inside solid geometry". The level's moving bodies (CharacterBody2D, RigidBody2D) are
   left out now: only the level can trap a body.

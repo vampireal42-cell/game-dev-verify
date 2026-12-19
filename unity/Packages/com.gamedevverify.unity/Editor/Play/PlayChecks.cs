@@ -249,6 +249,7 @@ namespace GameDevVerify
             p.Frames = Convert.ToInt32(doc["frames"]) + 1;
             p.StopOnError = false;
             p.Events = Gv.Objects(doc, "events").Select(PlayEvent.FromJson).ToList();
+            p.Watch = Gv.Objects(doc, "watch");
             return p;
         }
 
@@ -268,6 +269,7 @@ namespace GameDevVerify
                     // A hand-written or new replay: where it ends now, and the route there, become what later
                     // runs are compared with.
                     var doc = new Dictionary<string, object>(replays[i].doc) { ["end"] = run["end"], ["route"] = run["snapshots"] };
+                    if (run.TryGetValue("watched", out var watched) && watched is Dictionary<string, object> wd && wd.Count > 0) doc["watched"] = wd;
                     if (!string.IsNullOrEmpty(name)) File.WriteAllText(Path.Combine(Gv.Project, name), Json.Write(doc));
                     r.Findings.Add(new Finding("replay_new_end", Finding.Warn, "", $"{name}: no recorded end yet, so this run's end and route were saved into it: later runs are compared with them"));
                     continue;
