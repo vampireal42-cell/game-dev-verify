@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Unity and Unreal catch up with Godot, third part: `rpc` (core/rpc_audit.py: Netcode for GameObjects and Mirror
+  RPCs any client may call that never ask who sent them, object parameters, BinaryFormatter and Json.NET type
+  names; Unreal C++ Server RPCs without WithValidation or taking object pointers), `pieces` (kit prefabs and
+  meshes before you build with them: the engine runs the structure and physics probes, core/pieces.py the
+  z-fighting search, Godot's rules for both) and `sheet` (front, side and top views rendered by the engine,
+  the bounds, bones, points and sizes drawn by core/sheet.py). Unreal's empty levels for a check get a name of
+  their own: new_level to a name an earlier run saved failed, and `startup`, `ui` and now `pieces` would have
+  measured the map that was open instead. The planted suites now hold 22 runs on each engine.
+
 - Unity and Unreal catch up with Godot, second part: `export` (Unity: the build list, scenes loaded by name that
   aren't in it, Resources paths, StreamingAssets files, UnityEditor code outside an Editor folder; Unreal: the
   default map, the cook list, data files that aren't staged, game modules that depend on editor modules),

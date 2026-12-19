@@ -5,9 +5,9 @@ import unreal
 
 from gv_unreal import common
 
-CHECKS = ("input", "assets", "level", "audio", "shots", "physics", "anim", "ui", "save", "measure", "startup", "data")
+CHECKS = ("input", "assets", "level", "audio", "shots", "physics", "anim", "ui", "save", "measure", "startup", "data", "pieces", "sheet")
 # Checks that need the editor running (ticks, physics, navigation): they call common.done() themselves.
-EDITOR = ("level", "shots", "physics", "ui", "save", "monkey", "determinism", "replay", "bot", "perf", "soak")
+EDITOR = ("level", "shots", "sheet", "physics", "ui", "save", "monkey", "determinism", "replay", "bot", "perf", "soak")
 PLAY = ("monkey", "determinism", "replay", "bot")
 # Played on fixed 1/60 s frames: the play checks, and physics (a probe ball passes a thick wall on one slow frame).
 FIXED_STEP = PLAY + ("physics", "perf", "soak")

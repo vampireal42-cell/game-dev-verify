@@ -1,0 +1,6 @@
+{
+  "subjects": [
+    {"scene": "Assets/Art/Models/barrel.obj"},
+    {"scene": "Assets/Prefabs/Crate.prefab", "points": {"origin": "Crate", "handle": "Handle"}}
+  ]
+}

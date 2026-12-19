@@ -83,7 +83,7 @@ def run(argv):
             continue
         best, memory = None, 0.0
         for _ in range(max(1, cfg.get("repeats", 2))):
-            level_editor.new_level("/Temp/GvStartupEmpty")
+            common.new_temp_level("GvStartupEmpty")
             unreal.SystemLibrary.collect_garbage()
             before = memory_mb()
             t0 = time.perf_counter()

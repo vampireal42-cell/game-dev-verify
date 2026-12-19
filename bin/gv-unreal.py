@@ -55,6 +55,9 @@ usage: gv-unreal [--project DIR] COMMAND [args]
   health [CONFIG] [--changed REF --owner NAME]
                          redirectors left by renames, assets nothing refers to; files changed outside an owner's folders
   export [CONFIG]        what a build would drop or break: default map, cook list, data files not staged, game modules that need the editor
+  rpc [CONFIG]           network trust: Server RPCs without WithValidation, Server RPCs taking object pointers (C++; Blueprint events aren't read)
+  pieces CONFIG          kit meshes and Blueprints before you build with them: collision vs mesh, z-fighting, who fits through, walls that stop, walkable tops, climbs
+  sheet CONFIG           front, side and top views of meshes with bounds, size, bones and named points (needs a GPU)
   handheld [CONFIG]      a PC handheld (Steam Deck): every ui check at 1280x800, actions with no gamepad
                          button, UI that doesn't scale, text fields that need the on-screen keyboard
   changed [REF]          load only what changed since REF (default HEAD: uncommitted work) and what depends on it
@@ -84,11 +87,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gv  # noqa: E402  (bin/gv.py: history, post-run, dashboard, stopping a process tree; it adds core/ to the path)
 
-COMMANDS = {"load", "test", "input", "assets", "level", "audio", "shots", "physics", "anim", "ui", "save", "measure", "monkey", "determinism", "replay", "bot", "perf", "soak", "startup", "data"}
+COMMANDS = {"load", "test", "input", "assets", "level", "audio", "shots", "physics", "anim", "ui", "save", "measure", "monkey", "determinism", "replay", "bot", "perf", "soak", "startup", "data", "pieces", "sheet"}
 # Checks that need the editor running (navigation builds over ticks, physics): started with -ExecCmds "py ..."
 # instead of as a commandlet, and stopped when they log GV|done.
-EDITOR_CHECKS = {"level", "shots", "physics", "ui", "save", "monkey", "determinism", "replay", "bot", "perf", "soak"}
-GRAPHICS_CHECKS = {"shots"}
+EDITOR_CHECKS = {"pieces", "sheet", "level", "shots", "physics", "ui", "save", "monkey", "determinism", "replay", "bot", "perf", "soak"}
+GRAPHICS_CHECKS = {"shots", "sheet"}
 # Played one fixed 1/60 s frame at a time, as fast as the machine goes, so runs repeat exactly.
 PLAY_CHECKS = {"monkey", "determinism", "replay", "bot", "perf", "soak"}  # these render: a GPU, offscreen
 # Also on fixed 1/60 s frames: physics, whose probe balls would pass a thick wall on one slow frame.
@@ -359,6 +362,10 @@ def run_warm(project, command, args, timeout):
         time.sleep(0.3)
     if command == "shots" and args and not args[0].startswith("-"):
         return core_module("shots").main([project] + list(args))
+    if command == "pieces" and args and not args[0].startswith("-"):
+        return core_module("pieces").main(project, args[0])
+    if command == "sheet":  # Unreal rendered the views; the marks and the report are the core's
+        return core_module("sheet").main(project, args[0] if args and not args[0].startswith("-") else None)
     marker = os.path.join(project, "reports", "gv", ".last")
     if not os.path.exists(marker):
         print("%s NOT RUN: %s" % (command.upper(), data.get("error") or "the check wrote no report (log: %s)" % log))
@@ -558,6 +565,11 @@ def cmd_check(unreal, project, command, args, timeout):
             print("SHOTS NOT RUN: %s (Unreal exit %d; log: %s)" % (explain(rc, text) or "Unreal rendered nothing", rc, log))
             return 2
         return core_module("shots").main([project] + list(args))
+    if command == "pieces" and args and not args[0].startswith("-"):
+        # Unreal probed the pieces; the z-fighting search and the report are the core's.
+        return core_module("pieces").main(project, args[0])
+    if command == "sheet":  # Unreal rendered the views; the marks and the report are the core's
+        return core_module("sheet").main(project, args[0] if args and not args[0].startswith("-") else None)
     if not os.path.exists(marker):
         print("%s NOT RUN: %s (Unreal exit %d; log: %s)" % (command.upper(), explain(rc, text) or "the check didn't finish", rc, log))
         return 2
@@ -720,7 +732,7 @@ def cmd_install(target):
     return 0
 
 
-DEMO = ["load", "export", "health", "data verify/data.json", "handheld", "input", "assets verify/assets.json", "level verify/level.json", "audio verify/audio.json", "physics verify/physics.json", "shots verify/shots.json", "anim verify/anim.json", "ui verify/ui.json", "save verify/save.json", "monkey verify/monkey.json", "determinism verify/determinism.json", "replay verify/replay.json", "bot verify/bot.json", "test"]
+DEMO = ["load", "export", "health", "rpc", "data verify/data.json", "pieces verify/pieces.json", "sheet verify/sheet.json", "handheld", "input", "assets verify/assets.json", "level verify/level.json", "audio verify/audio.json", "physics verify/physics.json", "shots verify/shots.json", "anim verify/anim.json", "ui verify/ui.json", "save verify/save.json", "monkey verify/monkey.json", "determinism verify/determinism.json", "replay verify/replay.json", "bot verify/bot.json", "test"]
 
 
 def presets_dir():
@@ -924,7 +936,7 @@ def cmd_build(project, args):
 
 def cmd_all(project, args):
     """Every check with a config in verify/, after load, in one warm editor; a table at the end."""
-    known = (COMMANDS - {"shots"}) | {"a11y", "l10n", "shots", "build"}
+    known = (COMMANDS - {"shots"}) | {"a11y", "l10n", "shots", "build", "export", "health", "data", "rpc", "handheld", "pieces", "sheet"}
     opened = not warm_pid(project) and main(["--project", project, "warm"]) == 0
     try:
         return gv.run_all(project, known, args, lambda spec: main(["--project", project] + spec))
@@ -1031,6 +1043,12 @@ def main(argv):
     if command == "health":  # read from the project's files: no editor
         import health_check
         rc = health_check.main(project, "unreal", list(args))
+        gv.record_history(project, command, args, rc)
+        import postrun as post
+        return post.main([project, str(rc)])
+    if command == "rpc":  # read from the project's code: no editor
+        import rpc_audit
+        rc = rpc_audit.main(project, "unreal", args[0] if args and not args[0].startswith("-") else None)
         gv.record_history(project, command, args, rc)
         import postrun as post
         return post.main([project, str(rc)])

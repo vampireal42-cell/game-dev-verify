@@ -55,6 +55,9 @@ usage: gv-unity [--project DIR] COMMAND [args]
   health [CONFIG] [--changed REF --owner NAME]
                          UnityEvents calling methods that are gone, Find("...") of objects no scene has, unused files; files changed outside an owner's folders
   export [CONFIG]        what a build would drop or break: build list, scenes loaded by name, Resources, StreamingAssets, editor code in the game
+  rpc [CONFIG]           network trust: [Rpc]/[ServerRpc]/Mirror [Command] any client can call with no sender check, object parameters, BinaryFormatter
+  pieces CONFIG          kit prefabs before you build with them: collision vs mesh, z-fighting, who fits through, walls that stop, walkable tops, climbs
+  sheet CONFIG           front, side and top views of prefabs and models with bounds, size, bones and named points (needs a GPU)
   handheld [CONFIG]      a PC handheld (Steam Deck): every ui check at 1280x800, actions with no gamepad
                          button, UI that doesn't scale, text fields that need the on-screen keyboard
   changed [REF]          load only what changed since REF (default HEAD: uncommitted work) and what depends on it
@@ -89,7 +92,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gv  # noqa: E402  (bin/gv.py: history, post-run, dashboard, stopping a process tree; it adds core/ to the path)
 
-COMMANDS = {"load", "physics", "ui", "input", "level", "anim", "save", "shots", "assets", "audio", "monkey", "determinism", "replay", "bot", "measure", "perf", "soak", "startup"}  # run inside Unity by GameDevVerify.Gv.Run
+COMMANDS = {"load", "physics", "ui", "input", "level", "anim", "save", "shots", "assets", "audio", "monkey", "determinism", "replay", "bot", "measure", "perf", "soak", "startup", "pieces", "sheet"}  # run inside Unity by GameDevVerify.Gv.Run
 SHOW = re.compile(r"error CS\d+|Aborting batchmode|another Unity instance is running|No valid Unity Editor license|executeMethod class")
 
 
@@ -366,7 +369,13 @@ def cmd_check(unity, project, command, args, timeout):
     if rest and not rest[0].startswith("-"):
         rest = ["--config", rest[0]] + rest[1:]
     rc, text = run_unity(unity, project, ["-executeMethod", "GameDevVerify.Gv.Run", "-gv", command] + rest, timeout, log,
-                         graphics=command == "shots")
+                         graphics=command in ("shots", "sheet"))
+    if command == "sheet" and rc == 0:
+        import sheet as core_sheet  # Unity rendered the views; the marks and the report are the core's
+        return core_sheet.main(project, args[0] if args and not args[0].startswith("-") else None)
+    if command == "pieces" and rc == 0 and args and not args[0].startswith("-"):
+        import pieces as core_pieces  # Unity probed the pieces; the z-fighting search and the report are the core's
+        return core_pieces.main(project, args[0])
     if command in ("shots", "audio") and rc in (0, 1) and args and not args[0].startswith("-"):
         # Unity rendered the pictures or handed over the samples; comparing and measuring are the core's,
         # shared by every engine.
@@ -527,7 +536,7 @@ def cmd_install(target):
     return 0
 
 
-DEMO = ["load", "export", "health", "data verify/data.json", "handheld", "level verify/level.json", "physics verify/physics.json", "ui verify/ui.json", "input", "anim", "save verify/save.json", "shots verify/shots.json", "assets verify/assets.json",
+DEMO = ["load", "export", "health", "rpc", "data verify/data.json", "pieces verify/pieces.json", "sheet verify/sheet.json", "handheld", "level verify/level.json", "physics verify/physics.json", "ui verify/ui.json", "input", "anim", "save verify/save.json", "shots verify/shots.json", "assets verify/assets.json",
         "audio verify/audio.json", "monkey verify/monkey.json", "determinism verify/determinism.json",
         "replay verify/replay.json", "bot verify/bot.json", "test"]
 
@@ -611,7 +620,7 @@ def cmd_build(project, args):
 
 def cmd_all(project, args):
     """Every check with a config in verify/, after load, in one warm editor; a table at the end."""
-    known = (COMMANDS - {"shots"}) | {"a11y", "l10n", "shots", "build"}
+    known = (COMMANDS - {"shots"}) | {"a11y", "l10n", "shots", "build", "export", "health", "data", "rpc", "handheld", "pieces", "sheet"}
     opened = not warm_pid(project) and main(["--project", project, "warm"]) == 0
     try:
         return gv.run_all(project, known, args, lambda spec: main(["--project", project] + spec))
@@ -732,6 +741,12 @@ def main(argv):
     if command == "health":  # read from the project's files: no editor
         import health_check
         rc = health_check.main(project, "unity", list(args))
+        gv.record_history(project, command, args, rc)
+        import postrun as post
+        return post.main([project, str(rc)])
+    if command == "rpc":  # read from the project's code: no editor
+        import rpc_audit
+        rc = rpc_audit.main(project, "unity", args[0] if args and not args[0].startswith("-") else None)
         gv.record_history(project, command, args, rc)
         import postrun as post
         return post.main([project, str(rc)])

@@ -212,6 +212,12 @@ async def run(check, config="", options="", timeout=900.0, warm=False):
     if check == "shots" and config:
         with contextlib.redirect_stdout(io.StringIO()):
             common.core("shots").main([project, config] + [a for a in options.split() if a])
+    if check == "pieces" and config:  # the editor probed; the z-fighting search and the report are the core's
+        with contextlib.redirect_stdout(io.StringIO()):
+            common.core("pieces").main(project, config)
+    if check == "sheet":  # the editor rendered the views; the marks and the report are the core's
+        with contextlib.redirect_stdout(io.StringIO()):
+            common.core("sheet").main(project, config or None)
     code, data = verdict(project, check)
     if data is None:
         return {"check": check, "exit": 2, "error": "the check wrote no report: see the Output Log (GV| lines)"}

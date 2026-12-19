@@ -353,7 +353,7 @@ class UI:
                 if m:
                     levels.load_level(m)
                 else:
-                    levels.new_level("/Temp/GV_UI")
+                    common.new_temp_level("GV_UI")
                 levels.editor_request_begin_play()
                 self.stage, self.waited = "starting", 0
                 return

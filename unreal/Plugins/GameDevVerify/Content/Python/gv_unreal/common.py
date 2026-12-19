@@ -68,6 +68,28 @@ def config(argv):
         return json.load(fh)
 
 
+_TEMP_LEVELS = [0]
+
+
+def new_temp_level(name):
+    """Opens a new empty level of the check's own. Unreal saves a new level's map under Saved/, and new_level to a
+    name that exists fails (the editor then stays on the map it had, and the check would measure that): each level
+    gets a name of its own, and the maps earlier runs left go first."""
+    import glob as _glob
+    mine = "%s_%d_" % (name, os.getpid())
+    for old in _glob.glob(os.path.join(project(), "Saved", name + "*.umap")):
+        if mine not in os.path.basename(old):
+            try:
+                os.remove(old)
+            except OSError:
+                pass
+    _TEMP_LEVELS[0] += 1
+    path = "/Temp/%s%d" % (mine, _TEMP_LEVELS[0])
+    if not unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).new_level(path):
+        raise RuntimeError("could not open an empty level (%s)" % path)
+    return path
+
+
 def set_by_name(obj, name, value):
     """The Set ... Property By Name functions Blueprints use: they write a property the editor won't let
     set_editor_property touch (a variable not editable on instances)."""

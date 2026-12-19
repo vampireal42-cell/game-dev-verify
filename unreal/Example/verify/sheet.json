@@ -1,0 +1,7 @@
+{
+  "subjects": [
+    {"scene": "/Game/Anim/hero/SkeletalMeshes/hero", "clip": "/Game/Anim/hero/SkeletalMeshes/heroWave", "time": 0.5,
+     "points": {"hand": "Arm", "grip": "Grip"}},
+    {"scene": "/Game/Kit/SM_Kit_Crate"}
+  ]
+}

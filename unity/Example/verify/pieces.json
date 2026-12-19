@@ -1,0 +1,13 @@
+{
+  "pieces": ["Assets/Kit"],
+  "bodies": {"small": [0.3, 1.0], "large": [0.75, 1.95]},
+  "must_fit": ["small"],
+  "rules": {
+    "Kit_Doorway": {"passes": [[0, 0, -1], [0, 0, 1]]},
+    "Kit_Arch": {"passes": [[0, 0, -1], [0, 0, 1]], "blocks": [[-1.5, 0, -1], [-1.5, 0, 1]],
+                 "climb": {"from": [0, 0, -1.5], "to": [0, 0, 1.5]}},
+    "Kit_Wall": {"run": 4.0},
+    "Kit_Crate": {"top": {"rect": [-0.4, -0.4, 0.4, 0.4], "low": 1.0, "high": 1.0},
+                  "climb": {"from": [-1.5, 0, 0], "to": [0, 1, 0]}}
+  }
+}

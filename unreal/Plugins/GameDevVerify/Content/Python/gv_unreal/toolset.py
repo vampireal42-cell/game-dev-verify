@@ -28,6 +28,8 @@ ABOUT = {
     "startup": "each map opened after an empty one: load time, memory, ~texture memory, the biggest files",
     "perf": "time per frame in play (offscreen rendering included) with random inputs: budget, hitches",
     "soak": "a long play: actors that keep climbing (spawned, never destroyed), memory or frame time growing late",
+    "pieces": "kit meshes and Blueprints alone: collision box vs mesh, z-fighting, who fits through, walls, tops, climbs",
+    "sheet": "front, side and top views of meshes with bounds, size, bones and named points, in one picture",
 }
 
 

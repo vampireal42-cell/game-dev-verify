@@ -30,6 +30,8 @@ namespace GameDevVerify
                 ["audio"] = AudioCheck.Run,
                 ["measure"] = MeasureCheck.Run,
                 ["startup"] = StartupCheck.Run,
+                ["pieces"] = PiecesCheck.Run,
+                ["sheet"] = SheetCheck.Run,
             };
 
         /// <summary>Checks in other assemblies (compiled only when their package is there) add themselves here.</summary>
