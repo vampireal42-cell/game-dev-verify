@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `coop` on Unreal: the co-op smoke test, with Godot's config (steps, expectations, "same" keys compared with the
+  host's, lag, jitter and loss). The map plays in the editor as a listen server and N clients in one process over the
+  real net driver; a Python adapter in the project (verify/coop_adapter.py) does each step's action and reports
+  what each peer sees. The step judge is core/coop_steps.py, ready for Unity. The example plays L_Coop: a box that
+  replicates with its movement, and a host-only tag the smoke catches as a desync. Bandwidth budgets stay Godot's:
+  Unreal's Python can't read a connection's traffic. Unity's coop needs Netcode for GameObjects in the project.
+
 - `fit` on Unity and Unreal (Godot's grip fit; the search is core/grip_fit.py, numpy): where each held item should
   sit in the hand so that over every sampled frame its grip stays in the hand, it stays out of the body and the
   floor, its support point stays at the other hand and aimed items point where the character faces. The placement

@@ -1,0 +1,70 @@
+{
+  "scene": "/Game/Maps/L_Coop",
+  "adapter": "verify/coop_adapter.py",
+  "clients": 2,
+  "connect_timeout": 30,
+  "step_timeout": 15,
+  "total_timeout": 120,
+  "steps": [
+    {
+      "name": "everyone connected",
+      "expect": [
+        {
+          "on": "all",
+          "key": "players",
+          "op": "==",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "name": "spawn",
+      "do": {
+        "host": "spawn"
+      },
+      "wait": 1.0,
+      "expect": [
+        {
+          "on": "all",
+          "key": "boxes",
+          "op": "==",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "move",
+      "do": {
+        "host": "move"
+      },
+      "wait": 2.0,
+      "expect": [
+        {
+          "on": "clients",
+          "key": "box_x",
+          "op": "==",
+          "value": [
+            5.0
+          ]
+        },
+        {
+          "on": "clients",
+          "key": "net.rtt_ms",
+          "op": ">=",
+          "value": 80
+        }
+      ],
+      "same": [
+        {
+          "key": "box_x",
+          "tolerance": 0.05
+        }
+      ]
+    }
+  ],
+  "network": {
+    "latency_ms": 120,
+    "jitter_ms": 20,
+    "loss": 0.02
+  }
+}

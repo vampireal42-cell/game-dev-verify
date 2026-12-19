@@ -28,6 +28,7 @@ import anim2d  # noqa: E402
 import brief  # noqa: E402
 import anim_frames  # noqa: E402
 import grip_fit  # noqa: E402
+import coop_steps  # noqa: E402
 import rpc_audit  # noqa: E402
 
 UNITY = os.path.join(ROOT, "unity", "Example")
@@ -401,6 +402,26 @@ class GripFit(unittest.TestCase):
         self.assertEqual(len(grip_fit.axis_rotations()), 24)
         R = grip_fit.rot_axis([0, 1, 0], math.pi / 2)
         self.assertEqual(grip_fit.euler_deg(R), [0.0, 90.0, 0.0])
+
+
+class CoopSteps(unittest.TestCase):
+    LABELS = ["host", "client1", "client2"]
+
+    def test_expect_and_same(self):
+        step = {"expect": [{"on": "all", "key": "players", "op": "==", "value": 3}, {"on": "clients", "key": "net.rtt_ms", "op": ">=", "value": 80}],
+                "same": [{"key": "boxes", "tolerance": 0.05}, "painted"]}
+        states = {"host": {"players": 3, "boxes": [5.0], "painted": 1},
+                  "client1": {"players": 3, "boxes": [5.02], "painted": 1, "net": {"rtt_ms": 120}},
+                  "client2": {"players": 2, "boxes": [4.0], "painted": 0, "net": {"rtt_ms": 20}}}
+        problems = coop_steps.judge(step, states, self.LABELS)["problems"]
+        self.assertEqual([coop_steps.finding(p) for p in problems], ["coop_expect", "coop_expect", "coop_desync", "coop_desync"])
+        self.assertTrue(all("client2" in p for p in problems))
+
+    def test_missing_peer_and_actions(self):
+        problems = coop_steps.judge({}, {"host": {}}, self.LABELS)["problems"]
+        self.assertEqual([coop_steps.finding(p) for p in problems], ["coop_peer", "coop_peer"])
+        self.assertEqual(coop_steps.actions({"do": {"all": "move", "client2": "jump", "host": "spawn"}}, self.LABELS),
+                         {"host": "spawn", "client1": "move", "client2": "jump"})
 
 
 class Handheld(unittest.TestCase):

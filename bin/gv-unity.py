@@ -644,7 +644,7 @@ def cmd_build(project, args):
 
 def cmd_all(project, args):
     """Every check with a config in verify/, after load, in one warm editor; a table at the end."""
-    known = (COMMANDS - {"shots"}) | {"a11y", "l10n", "shots", "build", "export", "health", "data", "rpc", "handheld", "pieces", "sheet", "level2d", "tiles", "anim2d"}
+    known = (COMMANDS - {"shots"}) | {"a11y", "l10n", "shots", "build", "export", "health", "data", "rpc", "handheld", "pieces", "sheet", "level2d", "tiles", "anim2d", "brief"}
     opened = not warm_pid(project) and main(["--project", project, "warm"]) == 0
     try:
         return gv.run_all(project, known, args, lambda spec: main(["--project", project] + spec))
