@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Unity and Unreal catch up with Godot, first part: `map` (PROJECT_MAP.md for agents, read from the project's
+  files: classes with their fields, events and methods, input actions, scenes or maps and what's in them,
+  tags and layers, Blueprints, widgets, data assets, C++ classes), `again`, `all` (load, then every check
+  with a config, in one warm editor), `scenarios` (the project's tests N times, each failure retried once,
+  every outcome to a history) and `flaky` (Godot's rules, ported to core/flaky.py), and `import` (Unity: open
+  the project once to import what a pull brought; Unreal: nothing to do, and it says why).
+
 - `build` on all three engines: the exported game started as a player would and measured from outside and
   inside: seconds to its first frames, time per frame with rendering and vsync off, hitches, memory (the
   process's private memory, sampled) and its growth, crashes, hangs, error lines; `--seconds 600` is a soak of

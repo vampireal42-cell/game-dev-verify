@@ -279,6 +279,60 @@ def python_cmd():
     return [sys.executable, "-I"]
 
 
+def last_run(project, want=""):
+    """The last run in reports/gv/history.jsonl (of WANT, when given), or None: what `again` repeats."""
+    found = None
+    try:
+        with open(os.path.join(project, "reports", "gv", "history.jsonl"), encoding="utf-8") as fh:
+            for line in fh:
+                try:
+                    run = json.loads(line)
+                except ValueError:
+                    continue
+                if not want or run.get("command") == want:
+                    found = run
+    except OSError:
+        pass
+    return found
+
+
+def again_args(project, args, tool):
+    """The command line `again` runs ([command, args...]), or None after saying why."""
+    want = args[0] if args else ""
+    found = last_run(project, want)
+    if not found:
+        print("nothing to run again%s (no run in reports/gv/history.jsonl)" % (" for " + want if want else ""), file=sys.stderr)
+        return None
+    again = [found["command"]] + found.get("args", "").split() + list(args[1:])
+    print("again: %s %s" % (tool, " ".join(again)), flush=True)
+    return again
+
+
+def run_all(project, known, args, run_one, first=("load",)):
+    """`all` for an engine: FIRST, then every check with a config in verify/ (verify/ui.json runs ui ...), each
+    through RUN_ONE([command, args...]) -> exit code; a table at the end. --skip a,b / --only a,b."""
+    skip = set(args[args.index("--skip") + 1].split(",")) if "--skip" in args else set()
+    only = set(args[args.index("--only") + 1].split(",")) if "--only" in args else set()
+    extra = [a for a in ("--new", "--accept-known") if a in args]
+    verify = os.path.join(project, "verify")
+    configs = sorted(f[:-5] for f in os.listdir(verify) if f.endswith(".json")) if os.path.isdir(verify) else []
+    specs = [[c] for c in first if c not in configs]
+    specs += [[c, "verify/%s.json" % c] for c in configs if c in known]
+    specs = [s for s in specs if s[0] not in skip and (not only or s[0] in only)]
+    if not specs:
+        print("no configs in verify/ for any check (init PRESET writes them)", file=sys.stderr)
+        return 2
+    rows = []
+    for spec in specs:
+        print("== %s ==" % " ".join(spec), flush=True)
+        rows.append((spec[0], run_one(spec + extra)))
+    print("")
+    for name, rc in rows:
+        print("%-12s %s" % (name, {0: "passed", 1: "FAILED"}.get(rc, "NOT RUN")))
+    codes = [rc for _, rc in rows]
+    return 1 if 1 in codes else (2 if any(c not in (0, 1) for c in codes) else 0)
+
+
 def record_history(project, command, args, rc):
     if command in ("", "dashboard", "import", "again", "demo", "help", "-h", "--help", "init", "install", "install-hook"):
         return
@@ -455,25 +509,8 @@ def cmd_install_hook(project):
 
 
 def cmd_again(project, args):
-    want = args[0] if args else ""
-    found = None
-    try:
-        with open(os.path.join(project, "reports", "gv", "history.jsonl"), encoding="utf-8") as fh:
-            for line in fh:
-                try:
-                    run = json.loads(line)
-                except ValueError:
-                    continue
-                if not want or run.get("command") == want:
-                    found = run
-    except OSError:
-        pass
-    if not found:
-        print("nothing to run again%s (no run in reports/gv/history.jsonl)" % (" for " + want if want else ""), file=sys.stderr)
-        return 2
-    again = [found["command"]] + found.get("args", "").split() + args[1:]
-    print("again: gv %s" % " ".join(again), flush=True)
-    return main(["--project", project] + again)
+    again = again_args(project, args, "gv")
+    return main(["--project", project] + again) if again else 2
 
 
 def cmd_demo(project, args=()):

@@ -42,6 +42,15 @@ usage: gv-unity [--project DIR] COMMAND [args]
                          the built player (builds/**/*.exe) run and measured: startup, frame time with rendering,
                          memory and its growth, crashes, errors in its log (needs a build made after this package
                          was in the project: its probe ships in the build and wakes only for this)
+  import                 open the project once (batch mode): imports what changed after a pull, compiles, quits
+  scenarios [--repeat N] [--playmode]
+                         the tests N times, each failure retried once; every outcome to a history flaky reads
+  flaky [--only NAME]    from that history: proven flaky (passed only on the retry, or both on one commit),
+                         fixed or flaky, failing, stable; fewer than 3 runs is only suspected
+  all [--skip a,b] [--only a,b]
+                         load, then every check with a config in verify/, in one warm editor; a table at the end
+  again [COMMAND]        run the last check (or COMMAND's last run) again, as it ran: fix, then again
+  map                    PROJECT_MAP.md for agents: classes, fields, events, input actions, scenes or maps, assets
   warm [--idle S]        start an editor that stays open for the checks that follow (one editor start instead of
                          one per check); it quits after S seconds with none (default 300), or on: stop
   stop                   quit the warm editor
@@ -393,6 +402,62 @@ def cmd_test(unity, project, args, timeout):
     return report(project, "test", read_nunit(xml, platform))
 
 
+def test_outcomes(path):
+    """[(test, "pass"|"fail", detail)] from Unity's NUnit 3 results (skipped tests left out)."""
+    root = ET.parse(path).getroot()
+    out = []
+    for case in root.iter("test-case"):
+        result = case.get("result", "")
+        if result == "Passed":
+            out.append((case.get("fullname", ""), "pass", ""))
+        elif result == "Failed":
+            msg = (case.findtext("failure/message") or "").strip().splitlines()
+            out.append((case.get("fullname", ""), "fail", msg[0] if msg else "failed"))
+    return out
+
+
+def cmd_scenarios(unity, project, args, timeout):
+    """The project's tests run --repeat N times (default 1), each failure run once more: a pass then is
+    pass-on-retry. Every test's outcome goes to Library/gv_history/results.tsv, which `flaky` reads."""
+    import flaky
+    repeat = int(args[args.index("--repeat") + 1]) if "--repeat" in args else 1
+    platform = "PlayMode" if "--playmode" in args else "EditMode"
+    history = os.path.join(project, "Library", "gv_history", "results.tsv")
+    xml = os.path.join(project, "reports", "gv", "unity_tests.xml")
+    log = os.path.join(project, "Logs", "gv-unity-test.log")
+    os.makedirs(os.path.dirname(xml), exist_ok=True)
+    worst = 0
+    for i in range(repeat):
+        if os.path.exists(xml):
+            os.remove(xml)
+        rc, text = run_unity(unity, project, ["-runTests", "-testPlatform", platform, "-testResults", xml], timeout, log)
+        if not os.path.exists(xml):
+            print("SCENARIOS NOT RUN: %s (Unity exit %d; log: %s)" % (explain(rc, text) or "no test results were written", rc, log))
+            return 2
+        results = test_outcomes(xml)
+        failed = [t for t, o, _ in results if o == "fail"]
+        retried = {}
+        if failed:
+            os.remove(xml)
+            run_unity(unity, project, ["-runTests", "-testPlatform", platform, "-testResults", xml,
+                                       "-testFilter", ";".join(failed)], timeout, log)
+            if os.path.exists(xml):
+                retried = {t: o for t, o, _ in test_outcomes(xml)}
+        rows = [{"test": t, "outcome": ("pass-on-retry" if o == "fail" and retried.get(t) == "pass" else o), "detail": d}
+                for t, o, d in results]
+        flaky.append(history, flaky.new_run_id(), flaky.commit(project), rows)
+        bad = [r for r in rows if r["outcome"] != "pass"]
+        print("run %d of %d: %d test(s), %d passed first time, %d only on the retry, %d failed" % (
+            i + 1, repeat, len(rows), len(rows) - len(bad), sum(1 for r in bad if r["outcome"] == "pass-on-retry"),
+            sum(1 for r in bad if r["outcome"] == "fail")))
+        for r in bad:
+            print("  %s %s%s" % (r["outcome"], r["test"], (": " + r["detail"]) if r["detail"] else ""))
+        worst = max(worst, 1 if bad else 0)
+    print("history: %s (gv-unity flaky reads it)" % history)
+    print("SCENARIOS %s" % ("FAILED" if worst else "PASSED"))
+    return worst
+
+
 def read_nunit(path, platform):
     """Unity's NUnit 3 results as a report: one finding per failed test."""
     root = ET.parse(path).getroot()
@@ -536,6 +601,17 @@ def cmd_build(project, args):
     return post.main([project, str(rc)])
 
 
+def cmd_all(project, args):
+    """Every check with a config in verify/, after load, in one warm editor; a table at the end."""
+    known = (COMMANDS - {"shots"}) | {"a11y", "l10n", "shots", "build"}
+    opened = not warm_pid(project) and main(["--project", project, "warm"]) == 0
+    try:
+        return gv.run_all(project, known, args, lambda spec: main(["--project", project] + spec))
+    finally:
+        if opened:
+            main(["--project", project, "stop"])
+
+
 def cmd_demo(args=()):
     example = os.path.join(os.path.dirname(HERE), "unity", "Example")
     if not os.path.isdir(example):
@@ -608,6 +684,18 @@ def main(argv):
         return gv.cmd_dashboard(project)
     if command == "stop":
         return cmd_stop(project)
+    if command == "flaky":
+        import flaky
+        only = args[args.index("--only") + 1] if "--only" in args else ""
+        return flaky.report(project, os.path.join(project, "Library", "gv_history", "results.tsv"), only)
+    if command == "map":
+        import project_map
+        return project_map.write(project, project_map.unity_map(project))
+    if command == "again":
+        again = gv.again_args(project, args, "gv-unity")
+        return main(["--project", project] + again) if again else 2
+    if command == "all":
+        return cmd_all(project, args)
     if command == "build":
         rc = cmd_build(project, args)
         gv.record_history(project, command, args, rc)
@@ -618,7 +706,7 @@ def main(argv):
             print(note, file=sys.stderr)
             return 2
         return cmd_warm(unity, project, args, int(os.environ.get("GV_TIMEOUT", "900")))
-    if command not in COMMANDS and command != "test":
+    if command not in COMMANDS and command not in ("test", "scenarios", "import"):
         print("unknown command '%s' (gv-unity help)" % command, file=sys.stderr)
         return 2
     marker = os.path.join(project, "reports", "gv", ".last")
@@ -632,7 +720,13 @@ def main(argv):
         print("  " + note)
     timeout = int(os.environ.get("GV_TIMEOUT", "900"))
     try:
-        rc = cmd_test(unity, project, args, timeout) if command == "test" else cmd_check(unity, project, command, args, timeout)
+        if command == "import":  # open the project once: Unity imports what changed (after a pull), compiles, quits
+            log = os.path.join(project, "Logs", "gv-unity-import.log")
+            rc, text = run_unity(unity, project, ["-quit"], timeout, log)
+            print("IMPORT %s" % ("done" if rc == 0 else "NOT RUN: %s (log: %s)" % (explain(rc, text) or "Unity exit %d" % rc, log)))
+            return 0 if rc == 0 else 2
+        rc = cmd_test(unity, project, args, timeout) if command == "test" else (
+            cmd_scenarios(unity, project, args, timeout) if command == "scenarios" else cmd_check(unity, project, command, args, timeout))
     except KeyboardInterrupt:
         rc = 130
     known = [a for a in args if a in ("--accept-known", "--new")]

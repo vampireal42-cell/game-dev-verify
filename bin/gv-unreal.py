@@ -44,6 +44,13 @@ usage: gv-unreal [--project DIR] COMMAND [args]
                          measured: startup (to the first map loaded), frame, game, render and GPU time from Unreal's
                          own CSV profiler, memory and its growth, crashes, errors in its log. Shipping builds have no
                          profiler or log, so the measuring build is Development, from the same cooked content
+  scenarios [--repeat N] [--filter NAME]
+                         the automation tests N times, each failure retried once; every outcome to a history
+  flaky [--only NAME]    from that history: proven flaky, fixed or flaky, failing, stable (3 runs to be sure)
+  all [--skip a,b] [--only a,b]
+                         load, then every check with a config in verify/, in one warm editor; a table at the end
+  again [COMMAND]        run the last check (or COMMAND's last run) again, as it ran: fix, then again
+  map                    PROJECT_MAP.md for agents: classes, fields, events, input actions, scenes or maps, assets
   warm [--idle S]        start an editor that stays open for the checks that follow (one editor start instead of
                          one per check); it quits after S seconds with none (default 300), or on: stop. Use it for a
                          run of checks with no edits in between, e.g. a gate
@@ -573,6 +580,63 @@ def cmd_test(unreal, project, args, timeout):
     return report(project, "test", read_tests(index, flt))
 
 
+def run_tests(unreal, project, flt, timeout):
+    """[(test, "pass"|"fail", detail)] of one automation run matching FLT, or (None, why)."""
+    import shutil
+    folder = os.path.join(project, "reports", "gv", "unreal_tests")
+    if os.path.isdir(folder):
+        shutil.rmtree(folder)
+    os.makedirs(folder)
+    log = os.path.join(project, "Saved", "Logs", "gv-unreal-test.log")
+    rc, text = run_unreal(unreal, project, ["-ExecCmds=Automation RunTests %s;Quit" % flt, "-TestExit=Automation Test Queue Empty",
+                                            "-ReportExportPath=" + folder.replace("\\", "/")], timeout, log)
+    index = os.path.join(folder, "index.json")
+    if not os.path.exists(index):
+        return None, explain(rc, text) or "no test report was written (log: %s)" % log
+    out = []
+    for t in json.load(open(index, encoding="utf-8-sig")).get("tests", []):
+        name = t.get("fullTestPath") or t.get("testDisplayName", "?")
+        if t.get("state") == "Success":
+            out.append((name, "pass", ""))
+        elif t.get("state") == "Fail":
+            errors = [e.get("event", {}).get("message", "") for e in t.get("entries", []) if e.get("event", {}).get("type") == "Error"]
+            out.append((name, "fail", (errors[0] if errors else "failed")[:300]))
+    return out, ""
+
+
+def cmd_scenarios(unreal, project, args, timeout):
+    """The automation tests (--filter, default Project.) run --repeat N times, each failure run once more: a pass
+    then is pass-on-retry. Every outcome goes to Saved/gv_history/results.tsv, which `flaky` reads."""
+    import flaky
+    repeat = int(args[args.index("--repeat") + 1]) if "--repeat" in args else 1
+    flt = args[args.index("--filter") + 1] if "--filter" in args[:-1] else "Project."
+    history = os.path.join(project, "Saved", "gv_history", "results.tsv")
+    worst = 0
+    for i in range(repeat):
+        results, why = run_tests(unreal, project, flt, timeout)
+        if results is None:
+            print("SCENARIOS NOT RUN: " + why)
+            return 2
+        failed = [t for t, o, _ in results if o == "fail"]
+        retried = {}
+        if failed:
+            again, _ = run_tests(unreal, project, "+".join(failed), timeout)
+            retried = {t: o for t, o, _ in (again or [])}
+        rows = [{"test": t, "outcome": ("pass-on-retry" if o == "fail" and retried.get(t) == "pass" else o), "detail": d}
+                for t, o, d in results]
+        flaky.append(history, flaky.new_run_id(), flaky.commit(project), rows)
+        bad = [r for r in rows if r["outcome"] != "pass"]
+        print("run %d of %d: %d test(s), %d passed first time, %d only on the retry, %d failed" % (
+            i + 1, repeat, len(rows), len(rows) - len(bad), sum(1 for r in bad if r["outcome"] == "pass-on-retry"),
+            sum(1 for r in bad if r["outcome"] == "fail")))
+        for r in bad:
+            print("  %s %s%s" % (r["outcome"], r["test"], (": " + r["detail"]) if r["detail"] else ""))
+        worst = max(worst, 1 if bad else 0)
+    print("history: %s (gv-unreal flaky reads it)" % history)
+    print("SCENARIOS %s" % ("FAILED" if worst else "PASSED"))
+    return worst
+
+
 def read_tests(index, flt):
     data = json.load(open(index, encoding="utf-8-sig"))
     found, lines = [], []
@@ -849,6 +913,17 @@ def cmd_build(project, args):
     return post.main([project, str(rc)])
 
 
+def cmd_all(project, args):
+    """Every check with a config in verify/, after load, in one warm editor; a table at the end."""
+    known = (COMMANDS - {"shots"}) | {"a11y", "l10n", "shots", "build"}
+    opened = not warm_pid(project) and main(["--project", project, "warm"]) == 0
+    try:
+        return gv.run_all(project, known, args, lambda spec: main(["--project", project] + spec))
+    finally:
+        if opened:
+            main(["--project", project, "stop"])
+
+
 def cmd_demo(args=()):
     example = os.path.join(os.path.dirname(HERE), "unreal", "Example")
     if not os.path.isdir(example):
@@ -914,11 +989,27 @@ def main(argv):
         return cmd_init(project, args[0] if args else "")
     if command == "stop":
         return cmd_stop(project)
+    if command == "import":
+        print("IMPORT: nothing to do on Unreal: assets are imported in the editor and saved as .uasset files, which "
+              "git carries; after a pull, gv-unreal load opens every one (a C++ project's code is built first)")
+        return 0
+    if command == "flaky":
+        import flaky
+        only = args[args.index("--only") + 1] if "--only" in args else ""
+        return flaky.report(project, os.path.join(project, "Saved", "gv_history", "results.tsv"), only)
+    if command == "map":
+        import project_map
+        return project_map.write(project, project_map.unreal_map(project))
+    if command == "again":
+        again = gv.again_args(project, args, "gv-unreal")
+        return main(["--project", project] + again) if again else 2
+    if command == "all":
+        return cmd_all(project, args)
     if command == "build":
         rc = cmd_build(project, args)
         gv.record_history(project, command, args, rc)
         return rc
-    if command not in COMMANDS and command != "warm":
+    if command not in COMMANDS and command not in ("warm", "scenarios"):
         print("unknown command '%s' (gv-unreal help)" % command, file=sys.stderr)
         return 2
     if not uproject(project):
@@ -938,7 +1029,7 @@ def main(argv):
         print("a warm editor is already open on this project")
         return 0
     warm = warm_pid(project)
-    own = command in GRAPHICS_CHECKS or command == "test"  # needs an editor of its own (rendering, the test runner)
+    own = command in GRAPHICS_CHECKS or command in ("test", "scenarios")  # needs an editor of its own (rendering, the test runner)
     if warm and not own:
         rc = run_warm(project, command, args, timeout)
         return finish(project, command, args, rc)
@@ -981,6 +1072,8 @@ def main_cold(unreal, project, command, args, timeout):
             rc = cmd_load(unreal, project, args, timeout)
         elif command == "test":
             rc = cmd_test(unreal, project, args, timeout)
+        elif command == "scenarios":
+            rc = cmd_scenarios(unreal, project, args, timeout)
         else:
             rc = cmd_check(unreal, project, command, args, timeout)
     except KeyboardInterrupt:
