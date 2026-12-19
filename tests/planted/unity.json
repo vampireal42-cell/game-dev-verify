@@ -10,6 +10,7 @@
  {"exit": 1, "fails": {"door_clearance": 1, "reach": 1}, "run": "level2d verify/topdown2d.json", "warns": {}},
  {"exit": 1, "fails": {"tile_invisible": 1}, "run": "tiles verify/tiles.json", "warns": {"tile_collision": 1, "tile_no_collision": 1}},
  {"exit": 1, "fails": {"foot_sink": 1}, "run": "anim2d verify/anim2d.json", "warns": {"frame_baseline": 1, "loop": 1, "pop": 1}},
+ {"exit": 1, "fails": {"brief_broken": 4, "brief_missing": 1}, "run": "brief verify/brief.md", "warns": {}},
  {"exit": 1, "fails": {"focus_unreachable": 2, "font_size": 1, "handheld_no_gamepad": 1, "offscreen": 2, "pseudo_offscreen": 2, "pseudo_text_cut": 1, "text_cut": 1}, "run": "handheld", "warns": {"contrast": 1, "overlap": 1, "pseudo_overlap": 1}},
  {"exit": 1, "fails": {"door_clearance": 1, "reach": 1, "stuck": 1}, "run": "level verify/level.json", "warns": {"budget": 1}},
  {"exit": 1, "fails": {"physics_explosion": 1, "physics_fell": 1, "physics_tunnel": 1}, "run": "physics verify/physics.json", "warns": {}},

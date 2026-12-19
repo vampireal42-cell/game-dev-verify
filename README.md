@@ -22,7 +22,7 @@ do to make them pass.
 | Engine | State |
 |---|---|
 | Godot 4.7+ | All 39 checks, in daily use and tried on six real open-source games ([docs/real-games.md](docs/real-games.md)) |
-| Unity 6 | Early: load, level, physics, input, UI, animation, save, screenshots, assets, audio, random play, bot, replays, determinism, perf, soak, startup, colours, translations in the editor in batch mode; export, health, data, handheld, changed, rpc, kit pieces, render sheets, 2D levels, tiles and 2D animation, the project map and flaky-test history; the built player measured (`build`) |
+| Unity 6 | Early: load, level, physics, input, UI, animation, save, screenshots, assets, audio, random play, bot, replays, determinism, perf, soak, startup, colours, translations in the editor in batch mode; export, health, data, handheld, changed, rpc, kit pieces, render sheets, 2D levels, tiles and 2D animation, the design brief, the project map and flaky-test history; the built player measured (`build`) |
 | Unreal 5.9 | Early: the same set but the 2D checks, Blueprint and C++ projects (C++ is built first), in the editor; a packaged build measured (`build`). No 2D checks: Paper2D, Unreal's 2D plugin, gets little development and few Unreal games use it; 2.5D games made of 3D meshes are covered by level, physics and anim |
 
 Reports, the dashboard, known findings and the rules are the same on all three ([docs/engines.md](docs/engines.md)).
@@ -299,6 +299,7 @@ tools/gv-unity.sh sheet verify/sheet.json       # front, side and top views with
 tools/gv-unity.sh level2d verify/level2d.json   # 2D: platformer jump chains or top-down paths, doors, spawns in walls
 tools/gv-unity.sh tiles verify/tiles.json       # Tile collision against the drawn pixels: invisible walls, gaps
 tools/gv-unity.sh anim2d verify/anim2d.json     # 2D clips: feet sinking or floating, pops, loops, sprite frames that jump
+tools/gv-unity.sh brief verify/brief.md         # each line of the design brief: built, broken, missing or unchecked
 tools/gv-unity.sh changed     # load only what changed since HEAD (or a ref) and what depends on it
 tools/gv-unity.sh scenarios --repeat 5          # the tests 5 times, failures retried; then flaky sorts them
 tools/gv-unity.sh map         # PROJECT_MAP.md: real class, field, action and scene names for agents
@@ -345,6 +346,7 @@ tools/gv-unreal.sh handheld   # every UI check at 1280x800, actions with no game
 tools/gv-unreal.sh rpc        # Server RPCs without validation or taking object pointers (C++)
 tools/gv-unreal.sh pieces verify/pieces.json    # kit meshes: collision vs mesh, z-fighting, who fits through
 tools/gv-unreal.sh sheet verify/sheet.json      # front, side and top views with bounds, bones and points
+tools/gv-unreal.sh brief verify/brief.md        # each line of the design brief: built, broken, missing or unchecked
 tools/gv-unreal.sh changed    # load only what changed since HEAD (or a ref) and what refers to it
 tools/gv-unreal.sh map        # PROJECT_MAP.md: maps, Blueprints, widgets, input, C++ classes for agents
 tools/gv-unreal.sh all        # load, then every check with a config in verify/, in one editor
@@ -405,7 +407,7 @@ finding code, exactly. A planted bug it no longer finds fails the suite, and so 
 false alarm). Some example parts are clean on purpose, or are traps from real games (a mouse-only action, a
 fullscreen key with no gamepad button), so a false alarm shows up there too. After a change that should change
 what a demo finds, `demo --record` rewrites the file; read its diff before committing it. Godot: 23 runs, 60
-planted failures (run on every push). Unity: 26 runs, 78. Unreal: 22 runs, 51.
+planted failures (run on every push). Unity: 27 runs, 83. Unreal: 23 runs, 55.
 
 ## Using it with an agent studio
 

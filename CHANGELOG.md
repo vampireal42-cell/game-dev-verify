@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `brief` on Unity and Unreal (core/brief.py, Godot's tags and grades): each line of a design brief graded built,
+  broken (the finding quoted), missing or unchecked from the check its tag names, each check run once in one warm
+  editor; `exists` finds files, GameObjects in scenes and prefabs (Unity) and names inside assets (Unreal). The
+  dashboard shows the graded brief as it does Godot's.
+
 - Unity gains Godot's 2D checks: `level2d` (platformer jump chains to every goal, top-down paths on a grid walked
   with the body's circle, door clearance, spawns inside walls, budgets; solid from Collider2Ds and colliding tile
   cells), `tiles` (each Tile's collision against its sprite's pixels, read by core/tiles.py) and `anim2d` (bone

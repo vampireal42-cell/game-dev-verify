@@ -6,6 +6,7 @@
  {"exit": 1, "fails": {"data_range": 1, "data_required": 1}, "run": "data verify/data.json", "warns": {}},
  {"exit": 1, "fails": {"piece_climb": 1, "piece_collision_box": 1, "piece_passes": 1, "piece_zfight": 1}, "run": "pieces verify/pieces.json", "warns": {}},
  {"exit": 0, "fails": {}, "run": "sheet verify/sheet.json", "warns": {"setup": 1}},
+ {"exit": 1, "fails": {"brief_broken": 3, "brief_missing": 1}, "run": "brief verify/brief.md", "warns": {}},
  {"exit": 1, "fails": {"contrast": 1, "focus_unreachable": 1, "font_size": 1, "handheld_no_gamepad": 1, "offscreen": 1, "text_cut": 1}, "run": "handheld", "warns": {"focus_start": 1}},
  {"exit": 1, "fails": {"input_unbound": 1}, "run": "input", "warns": {"input_no_gamepad": 1, "input_no_remap": 1, "input_shared": 1}},
  {"exit": 1, "fails": {"credits_missing": 1, "model_pivot": 1, "model_size": 2, "model_upright": 1, "texture_pixel_art": 1}, "run": "assets verify/assets.json", "warns": {"credits_ai_blank": 1, "texture_grid": 1, "texture_size": 1}},

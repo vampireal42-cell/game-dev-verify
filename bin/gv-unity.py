@@ -61,6 +61,7 @@ usage: gv-unity [--project DIR] COMMAND [args]
   level2d CONFIG         a 2D level: platformer jump chains or top-down paths to every goal, doors, spawns in walls
   tiles [CONFIG]         Tile assets: collision against the drawn pixels (invisible walls, empty space, no collision)
   anim2d CONFIG          2D character clips: feet sinking or floating, pops, loops, held items, sprite frames that jump
+  brief FILE.md [--seconds S]  each line of a design brief graded built, broken, missing or unchecked from the check its tag names
   handheld [CONFIG]      a PC handheld (Steam Deck): every ui check at 1280x800, actions with no gamepad
                          button, UI that doesn't scale, text fields that need the on-screen keyboard
   changed [REF]          load only what changed since REF (default HEAD: uncommitted work) and what depends on it
@@ -542,7 +543,7 @@ def cmd_install(target):
     return 0
 
 
-DEMO = ["load", "export", "health", "rpc", "data verify/data.json", "pieces verify/pieces.json", "sheet verify/sheet.json", "level2d verify/level2d.json", "level2d verify/topdown2d.json", "tiles verify/tiles.json", "anim2d verify/anim2d.json", "handheld", "level verify/level.json", "physics verify/physics.json", "ui verify/ui.json", "input", "anim", "save verify/save.json", "shots verify/shots.json", "assets verify/assets.json",
+DEMO = ["load", "export", "health", "rpc", "data verify/data.json", "pieces verify/pieces.json", "sheet verify/sheet.json", "level2d verify/level2d.json", "level2d verify/topdown2d.json", "tiles verify/tiles.json", "anim2d verify/anim2d.json", "brief verify/brief.md", "handheld", "level verify/level.json", "physics verify/physics.json", "ui verify/ui.json", "input", "anim", "save verify/save.json", "shots verify/shots.json", "assets verify/assets.json",
         "audio verify/audio.json", "monkey verify/monkey.json", "determinism verify/determinism.json",
         "replay verify/replay.json", "bot verify/bot.json", "test"]
 
@@ -630,6 +631,22 @@ def cmd_all(project, args):
     opened = not warm_pid(project) and main(["--project", project, "warm"]) == 0
     try:
         return gv.run_all(project, known, args, lambda spec: main(["--project", project] + spec))
+    finally:
+        if opened:
+            main(["--project", project, "stop"])
+
+
+def cmd_brief(project, args):
+    """Grades a design brief from the checks its lines name, each run once, in one warm editor (core/brief.py)."""
+    files = [a for a in args if not a.startswith("-")]
+    if not files:
+        print("usage: gv-unity brief verify/brief.md [--seconds 300]", file=sys.stderr)
+        return 2
+    seconds = int(args[args.index("--seconds") + 1]) if "--seconds" in args[:-1] else 300
+    import brief
+    opened = not warm_pid(project) and main(["--project", project, "warm"]) == 0
+    try:
+        return brief.main(project, "unity", files[0], lambda argv: main(["--project", project] + list(argv)), seconds)
     finally:
         if opened:
             main(["--project", project, "stop"])
@@ -770,6 +787,11 @@ def main(argv):
         return main(["--project", project] + again) if again else 2
     if command == "all":
         return cmd_all(project, args)
+    if command == "brief":
+        rc = cmd_brief(project, args)
+        gv.record_history(project, command, args, rc)
+        import postrun as post
+        return post.main([project, str(rc)])
     if command == "build":
         rc = cmd_build(project, args)
         gv.record_history(project, command, args, rc)

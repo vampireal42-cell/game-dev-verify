@@ -58,6 +58,7 @@ usage: gv-unreal [--project DIR] COMMAND [args]
   rpc [CONFIG]           network trust: Server RPCs without WithValidation, Server RPCs taking object pointers (C++; Blueprint events aren't read)
   pieces CONFIG          kit meshes and Blueprints before you build with them: collision vs mesh, z-fighting, who fits through, walls that stop, walkable tops, climbs
   sheet CONFIG           front, side and top views of meshes with bounds, size, bones and named points (needs a GPU)
+  brief FILE.md [--seconds S]  each line of a design brief graded built, broken, missing or unchecked from the check its tag names
   handheld [CONFIG]      a PC handheld (Steam Deck): every ui check at 1280x800, actions with no gamepad
                          button, UI that doesn't scale, text fields that need the on-screen keyboard
   changed [REF]          load only what changed since REF (default HEAD: uncommitted work) and what depends on it
@@ -732,7 +733,7 @@ def cmd_install(target):
     return 0
 
 
-DEMO = ["load", "export", "health", "rpc", "data verify/data.json", "pieces verify/pieces.json", "sheet verify/sheet.json", "handheld", "input", "assets verify/assets.json", "level verify/level.json", "audio verify/audio.json", "physics verify/physics.json", "shots verify/shots.json", "anim verify/anim.json", "ui verify/ui.json", "save verify/save.json", "monkey verify/monkey.json", "determinism verify/determinism.json", "replay verify/replay.json", "bot verify/bot.json", "test"]
+DEMO = ["load", "export", "health", "rpc", "data verify/data.json", "pieces verify/pieces.json", "sheet verify/sheet.json", "brief verify/brief.md", "handheld", "input", "assets verify/assets.json", "level verify/level.json", "audio verify/audio.json", "physics verify/physics.json", "shots verify/shots.json", "anim verify/anim.json", "ui verify/ui.json", "save verify/save.json", "monkey verify/monkey.json", "determinism verify/determinism.json", "replay verify/replay.json", "bot verify/bot.json", "test"]
 
 
 def presets_dir():
@@ -945,6 +946,22 @@ def cmd_all(project, args):
             main(["--project", project, "stop"])
 
 
+def cmd_brief(project, args):
+    """Grades a design brief from the checks its lines name, each run once, in one warm editor (core/brief.py)."""
+    files = [a for a in args if not a.startswith("-")]
+    if not files:
+        print("usage: gv-unreal brief verify/brief.md [--seconds 300]", file=sys.stderr)
+        return 2
+    seconds = int(args[args.index("--seconds") + 1]) if "--seconds" in args[:-1] else 300
+    import brief
+    opened = not warm_pid(project) and main(["--project", project, "warm"]) == 0
+    try:
+        return brief.main(project, "unreal", files[0], lambda argv: main(["--project", project] + list(argv)), seconds)
+    finally:
+        if opened:
+            main(["--project", project, "stop"])
+
+
 def cmd_demo(args=()):
     example = os.path.join(os.path.dirname(HERE), "unreal", "Example")
     if not os.path.isdir(example):
@@ -1066,6 +1083,11 @@ def main(argv):
         return main(["--project", project] + again) if again else 2
     if command == "all":
         return cmd_all(project, args)
+    if command == "brief":
+        rc = cmd_brief(project, args)
+        gv.record_history(project, command, args, rc)
+        import postrun as post
+        return post.main([project, str(rc)])
     if command == "build":
         rc = cmd_build(project, args)
         gv.record_history(project, command, args, rc)
