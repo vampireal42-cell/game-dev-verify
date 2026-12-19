@@ -16,6 +16,10 @@ namespace GameDevVerify
     ///   bot_error    an error logged while it played                                        FAIL
     ///   bot_missing  no goal or no body found                                               FAIL
     /// A stuck bot hasn't proven the goal can't be reached: check the level with gv-unity level (reach).
+    /// "effects": {"Goal_Door": [{"object": "Door", "property": "position.y", "equals": 3}], "Coin": [{"object": "Player",
+    /// "property": "PlayerScore.coins"}]}, "effect_seconds": 1: what reaching a goal should change. Read when the bot
+    /// sets off for the goal and effect_seconds after it arrives; unchanged (or not "equals") is bot_no_effect, FAIL.
+    /// property: position, position.x/y/z, active, or Component.member (a field or property, by reflection).
     /// The route is saved as a replay in reports/gv/bot/.
     /// Config: {"scene": ..., "body": "Player", "goals": ["Goal_"] (names, or prefixes ending in _), "reach": 1.0,
     ///          "move": "&lt;Gamepad&gt;/leftStick", "jump": "&lt;Gamepad&gt;/buttonSouth", "camera_relative": false,
@@ -51,6 +55,10 @@ namespace GameDevVerify
             Vector3[] corners = new Vector3[0];
             var recent = new Queue<Vector3>();
             bool jumping = false;
+            var effects = Gv.Object(c, "effects");
+            List<Dictionary<string, object>> watches = new List<Dictionary<string, object>>(), pending = null;
+            List<object> baseline = new List<object>();
+            int legOf = -1, pendingUntil = 0;
             Vector2 lastStick = new Vector2(9, 9);
             p.Steer = s =>
             {
@@ -72,7 +80,28 @@ namespace GameDevVerify
                     s.Done = true;
                     return;
                 }
+                if (pending != null)
+                {
+                    if (s.Frame < pendingUntil) return;
+                    var checks = new List<object>();
+                    for (int i = 0; i < pending.Count; i++)
+                        checks.Add(new Dictionary<string, object> { ["watch"] = pending[i], ["before"] = baseline[i], ["after"] = Watch(pending[i]) });
+                    ((Dictionary<string, object>)results[results.Count - 1])["effects"] = checks;
+                    pending = null;
+                    at++;
+                }
+                if (at >= goals.Count)
+                {
+                    s.Done = true;
+                    return;
+                }
                 var goal = goals[at];
+                if (legOf != at)
+                {
+                    legOf = at;
+                    watches = Gv.Objects(effects, goal.name);
+                    baseline = watches.Select(Watch).ToList();
+                }
                 Vector3 pos = player.transform.position;
                 float dist = Vector3.Distance(Flat(pos), Flat(goal.position)) + Mathf.Max(0, goal.position.y - pos.y - climb);
                 void Next(string outcome)
@@ -83,7 +112,14 @@ namespace GameDevVerify
                         ["left"] = (double)dist,
                     });
                     s.Extra["goals"] = results;
-                    at++;
+                    if (outcome == "reached" && watches.Count > 0)
+                    {
+                        pending = watches;
+                        pendingUntil = s.Frame + (int)(Gv.Number(c, "effect_seconds", 1.0) * 60);
+                        s.Set(move, new List<object> { 0.0, 0.0 });
+                        lastStick = Vector2.zero;
+                    }
+                    else at++;
                     best = float.MaxValue;
                     bestFrame = s.Frame;
                     lastPathFrame = -100;
@@ -146,6 +182,43 @@ namespace GameDevVerify
 
         static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0, v.z);
 
+        /// <summary>The watched value now, as JSON: a number, a bool, a string or null (object or member gone).</summary>
+        static object Watch(Dictionary<string, object> w)
+        {
+            var go = GameObject.Find(w.TryGetValue("object", out var o) ? o as string ?? "" : "");
+            string prop = w.TryGetValue("property", out var pv) ? pv as string ?? "" : "";
+            if (go == null) return null;
+            var t = go.transform;
+            switch (prop)
+            {
+                case "active": return go.activeInHierarchy;
+                case "position": return new List<object> { Math.Round(t.position.x, 3), Math.Round(t.position.y, 3), Math.Round(t.position.z, 3) };
+                case "position.x": return Math.Round(t.position.x, 3);
+                case "position.y": return Math.Round(t.position.y, 3);
+                case "position.z": return Math.Round(t.position.z, 3);
+            }
+            int dot = prop.IndexOf('.');
+            if (dot < 0) return null;
+            var comp = go.GetComponents<Component>().FirstOrDefault(k => k != null && k.GetType().Name == prop.Substring(0, dot));
+            if (comp == null) return null;
+            string member = prop.Substring(dot + 1);
+            const System.Reflection.BindingFlags all = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            object v = comp.GetType().GetField(member, all)?.GetValue(comp) ?? comp.GetType().GetProperty(member, all)?.GetValue(comp);
+            if (v is float f) return Math.Round(f, 4);
+            if (v is double d) return Math.Round(d, 4);
+            if (v is int i) return (double)i;
+            if (v is bool b) return b;
+            return v?.ToString();
+        }
+
+        static bool Same(object a, object b)
+        {
+            if (a is double x && b is double y) return Math.Abs(x - y) < 1e-4;
+            if (a is List<object> la && b is List<object> lb) return la.Count == lb.Count && la.Zip(lb, Same).All(k => k);
+            if (a != null && b != null && (a is double || b is double)) return double.TryParse(a.ToString(), out var p) && double.TryParse(b.ToString(), out var q) && Math.Abs(p - q) < 1e-4;
+            return Equals(a, b);
+        }
+
         public Result Finish(List<Dictionary<string, object>> runs)
         {
             var r = new Result();
@@ -170,6 +243,18 @@ namespace GameDevVerify
                 if ((string)g["outcome"] == "stuck")
                     r.Findings.Add(new Finding("bot_stuck", Finding.Fail, "layout",
                         $"{g["goal"]}: the bot got no closer for {Gv.Number(c, "stuck_seconds", 4):0} s; it stopped at ({pos.x:0.#}, {pos.y:0.#}, {pos.z:0.#}), {Convert.ToDouble(g["left"]):0.#} m away (blocked, or no way there? check gv-unity level)").On(g["goal"] as string));
+                foreach (var fx in g.TryGetValue("effects", out var ev) && ev is List<object> el ? el.OfType<Dictionary<string, object>>() : Enumerable.Empty<Dictionary<string, object>>())
+                {
+                    var w = (Dictionary<string, object>)fx["watch"];
+                    string label = $"{w["object"]}.{w["property"]}";
+                    if (w.TryGetValue("equals", out var want))
+                    {
+                        if (!Same(fx["after"], want is long l ? (double)l : want))
+                            r.Findings.Add(new Finding("bot_no_effect", Finding.Fail, "gameplay", $"reached {g["goal"]}, but {label} is {Json.Write(fx["after"]).Trim()}, wanted {Json.Write(want).Trim()}").On(g["goal"] as string));
+                    }
+                    else if (Same(fx["before"], fx["after"]))
+                        r.Findings.Add(new Finding("bot_no_effect", Finding.Fail, "gameplay", $"reached {g["goal"]}, but {label} didn't change (still {Json.Write(fx["after"]).Trim()} {Gv.Number(c, "effect_seconds", 1.0):0.#} s later): the goal does nothing").On(g["goal"] as string));
+                }
             }
             if (goals.Count == 0 || Convert.ToInt32(run["frames"]) >= (int)(Gv.Number(c, "timeout_seconds", 60) * 60))
             {

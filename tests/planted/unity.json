@@ -25,6 +25,6 @@
  {"exit": 1, "fails": {"monkey_error": 3}, "run": "monkey verify/monkey.json", "warns": {}},
  {"exit": 1, "fails": {"determinism_split": 1}, "run": "determinism verify/determinism.json", "warns": {}},
  {"exit": 1, "fails": {"replay_diverged": 1}, "run": "replay verify/replay.json", "warns": {}},
- {"exit": 1, "fails": {"bot_stuck": 1}, "run": "bot verify/bot.json", "warns": {}},
+ {"exit": 1, "fails": {"bot_no_effect": 1, "bot_stuck": 1}, "run": "bot verify/bot.json", "warns": {}},
  {"exit": 1, "fails": {"test_failed": 1}, "run": "test", "warns": {}}
 ]

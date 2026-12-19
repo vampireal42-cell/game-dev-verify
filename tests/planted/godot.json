@@ -20,6 +20,6 @@
  {"exit": 0, "fails": {}, "run": "replay res://examples/replay/replay.json", "warns": {}},
  {"exit": 1, "fails": {"monkey_error": 2}, "run": "monkey res://examples/play/monkey.json", "warns": {}},
  {"exit": 1, "fails": {"determinism_split": 1}, "run": "determinism res://examples/play/determinism.json", "warns": {}},
- {"exit": 1, "fails": {"bot_stuck": 1}, "run": "bot res://examples/play/bot.json", "warns": {}},
+ {"exit": 1, "fails": {"bot_no_effect": 1, "bot_stuck": 1}, "run": "bot res://examples/play/bot.json", "warns": {}},
  {"exit": 1, "fails": {"brief_broken": 4, "brief_missing": 1}, "run": "brief res://examples/brief/brief.md", "warns": {"frame_baseline": 1}}
 ]

@@ -36,7 +36,7 @@ EXPECTED = {
     "monkey verify/monkey.json": [("monkey_error", "Runner.cs:37")],
     "determinism verify/determinism.json": [("determinism_split", "Leaf")],
     "replay verify/replay.json": [("replay_diverged", "Player ends")],
-    "bot verify/bot.json": [("bot_stuck", "Goal_B_Pen")],
+    "bot verify/bot.json": [("bot_stuck", "Goal_B_Pen"), ("bot_no_effect", "GoalLamp.visits")],
     "test": [("test_failed", "NoisyStartsWithAPositiveSpeed")],
 }
 # Clean things that must stay clean.
@@ -50,7 +50,6 @@ NOT_EXPECTED = {
     "assets verify/assets.json": ["crate.obj has", "crate.obj is", "bark.png"],
     "audio verify/audio.json": ["door_open.wav", "Door"],
     "determinism verify/determinism.json": ["Crate is"],
-    "bot verify/bot.json": ["Goal_A_Corner"],
     "save verify/save.json": ["GameState.health", "Player:position", "Chest_1", "Chest_2"],
 }
 

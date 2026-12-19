@@ -409,8 +409,16 @@ ends by comparing every run with [tests/planted/](tests/planted/): its exit code
 finding code, exactly. A planted bug it no longer finds fails the suite, and so does a finding nobody planted (a
 false alarm). Some example parts are clean on purpose, or are traps from real games (a mouse-only action, a
 fullscreen key with no gamepad button), so a false alarm shows up there too. After a change that should change
-what a demo finds, `demo --record` rewrites the file; read its diff before committing it. Godot: 23 runs, 60
-planted failures (run on every push). Unity: 28 runs, 87. Unreal: 26 runs, 61.
+what a demo finds, `demo --record` rewrites the file; read its diff before committing it. Godot: 23 runs, 61
+planted failures (run on every push). Unity: 28 runs, 88. Unreal: 27 runs, 62.
+
+**Nightly.** Godot's suite runs on GitHub's free machines on every push and every night
+([.github/workflows/check.yml](.github/workflows/check.yml)). Unity and Unreal need a machine with the editors:
+`python bin/nightly.py` runs every engine's tests and planted-bug suite under time limits and writes
+`reports/nightly/<date>.md`. Run it from Windows Task Scheduler, or register the machine as a self-hosted GitHub
+runner labelled `gv-engines` and set the repository variable `GV_ENGINES_RUNNER` to `true` to turn on
+[.github/workflows/engines.yml](.github/workflows/engines.yml). The machine has to be on, with the example projects
+closed in the editors.
 
 ## Using it with an agent studio
 

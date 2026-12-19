@@ -15,7 +15,13 @@ extends GVTool
 ##                          "jump": "jump"} (3d: up is forward, down is back),
 ##              "camera_relative": false (3d: the controls move relative to the active camera),
 ##              "reach": 24 (px in 2D, m in 3D: this close counts as reached; default 24 px / 0.75 m),
-##              "seconds_per_goal": 20, "stuck_seconds": 3, "seed": 1}]}
+##              "seconds_per_goal": 20, "stuck_seconds": 3, "seed": 1,
+##              "effects": {"Coin": [{"node": "Player", "property": "coins"}],
+##                          "Goal_Door": [{"node": "Door", "property": "position:y", "equals": 3.0}]},
+##              "effect_seconds": 1.0}]}
+## Effects: what reaching a goal should change, not only that the bot got there. Each watched property is read
+## when the bot sets off for the goal and again effect_seconds after it arrives: unchanged (or not "equals")
+## is bot_no_effect, FAIL.
 
 
 func tool_name() -> String:
@@ -95,6 +101,10 @@ func _run(packed: PackedScene, spec: Dictionary, name: String) -> Dictionary:
 		var history: Array[Variant] = []
 		var path: PackedVector3Array = _nav_path(player, goal, mode)
 		var waypoint: int = 0
+		var watches: Array = (spec.get("effects", {}) as Dictionary).get(goal_path, []) as Array
+		var before: Array = []
+		for w: Variant in watches:
+			before.append(_watch(tree, w as Dictionary))
 		while drv.frame - started < per_goal:
 			player = GVPlay.node(tree, player_path)
 			if player == null:
@@ -148,6 +158,18 @@ func _run(packed: PackedScene, spec: Dictionary, name: String) -> Dictionary:
 		goals_out.append({"goal": goal_path, "reached": reached, "collected": collected, "seconds": snappedf(seconds, 0.01), "closest": snappedf(best, 0.01)})
 		if reached:
 			parts.append("%s %.1f s%s" % [goal_path.get_file(), seconds, " (gone when touched: picked up, or the level moved on)" if collected else ""])
+			if not watches.is_empty():
+				for _k: int in roundi(float(spec.get("effect_seconds", 1.0)) * fps):
+					await drv.step(tree)
+				for i: int in watches.size():
+					var w: Dictionary = watches[i] as Dictionary
+					var after: Variant = _watch(tree, w)
+					var label: String = "%s.%s" % [w.get("node", ""), w.get("property", "")]
+					if w.has("equals"):
+						if not _same(after, w["equals"]):
+							problems.append(GVFinding.new("bot_no_effect", GVFinding.FAIL, "gameplay", "%s: reached %s, but %s is %s, wanted %s" % [name, goal_path, label, after, w["equals"]]).on(goal_path))
+					elif _same(after, before[i]):
+						problems.append(GVFinding.new("bot_no_effect", GVFinding.FAIL, "gameplay", "%s: reached %s, but %s didn't change (still %s %.1f s later): the goal does nothing" % [name, goal_path, label, after, float(spec.get("effect_seconds", 1.0))]).on(goal_path))
 			continue
 		parts.append("%s NOT reached" % goal_path.get_file())
 		var unit: String = "m" if mode == "3d" else "px"
@@ -165,6 +187,20 @@ func _run(packed: PackedScene, spec: Dictionary, name: String) -> Dictionary:
 	GVReport.write_json(replay, drv.as_replay(str(spec.get("scene", "")), run_seed, [player_path]))
 	return {"findings": problems, "goals": goals_out, "replay": replay,
 		"summary": ", ".join(parts) + " (route: %s)" % ProjectSettings.globalize_path(replay)}
+
+
+## The watched value: the node's property (a NodePath property like "position:y"), or null when the node is gone.
+func _watch(tree: SceneTree, w: Dictionary) -> Variant:
+	var node: Node = GVPlay.node(tree, str(w.get("node", "")))
+	if node == null:
+		return null
+	return node.get_indexed(NodePath(str(w.get("property", ""))))
+
+
+static func _same(a: Variant, b: Variant) -> bool:
+	if typeof(a) in [TYPE_INT, TYPE_FLOAT] and typeof(b) in [TYPE_INT, TYPE_FLOAT]:
+		return absf(float(a) - float(b)) < 0.0001
+	return a == b
 
 
 ## Actions to hold to move from `pos` toward `aim`.

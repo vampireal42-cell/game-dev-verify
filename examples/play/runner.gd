@@ -6,6 +6,7 @@ extends CharacterBody2D
 @export var jump_velocity: float = -420.0
 @export var gravity: float = 980.0
 var _trail: Node2D
+var coins: int = 0
 
 
 func _physics_process(delta: float) -> void:

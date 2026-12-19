@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Nightly runs: Godot's GitHub check also runs every night; `bin/nightly.py` runs every engine's tests and
+  planted-bug suite with time limits and writes reports/nightly/<date>.md; `.github/workflows/engines.yml` runs it
+  on a self-hosted runner with the editors, skipped until the repository variable GV_ENGINES_RUNNER is true.
+
+- `bot` checks what a goal does, not only that it can be reached, on all three engines: a run's `effects` names
+  per goal what should change (Godot: a node property; Unity: position, active or Component.member; Unreal:
+  location, hidden or Component.property), read when the bot sets off and `effect_seconds` after it arrives.
+  Unchanged, or not the `equals` value, is `bot_no_effect` (FAIL). Each example plants one: a coin counter the
+  flag never raises (Godot), a lamp that lights but never counts the visit (Unity), a lamp that never changes
+  beside a crate that does get pushed (Unreal, the L_Effects map).
+
 - `coop` on Unreal: the co-op smoke test, with Godot's config (steps, expectations, "same" keys compared with the
   host's, lag, jitter and loss). The map plays in the editor as a listen server and N clients in one process over the
   real net driver; a Python adapter in the project (verify/coop_adapter.py) does each step's action and reports

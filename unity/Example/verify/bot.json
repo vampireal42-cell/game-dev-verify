@@ -1,11 +1,32 @@
 {
   "scene": "Assets/Scenes/Runner.unity",
   "body": "Player",
-  "goals": ["Goal_"],
+  "goals": [
+    "Goal_"
+  ],
   "reach": 1.0,
   "move": "<Gamepad>/leftStick",
   "jump": "<Gamepad>/buttonSouth",
   "stuck_seconds": 4,
   "timeout_seconds": 60,
-  "agent": {"radius": 0.5, "height": 1.0, "climb": 0.25, "slope": 45}
+  "agent": {
+    "radius": 0.5,
+    "height": 1.0,
+    "climb": 0.25,
+    "slope": 45
+  },
+  "effects": {
+    "Goal_A_Corner": [
+      {
+        "object": "Goal_A_Corner",
+        "property": "GoalLamp.lit",
+        "equals": true
+      },
+      {
+        "object": "Goal_A_Corner",
+        "property": "GoalLamp.visits"
+      }
+    ]
+  },
+  "effect_seconds": 1.0
 }

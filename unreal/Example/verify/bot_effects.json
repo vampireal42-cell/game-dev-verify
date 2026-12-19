@@ -1,0 +1,24 @@
+{
+  "scene": "/Game/Maps/L_Effects",
+  "goals": [
+    "Goal_A_Corner"
+  ],
+  "reach": 1.0,
+  "move": "/Game/Input/IA_Move",
+  "jump": "/Game/Input/IA_Jump",
+  "stuck_seconds": 4,
+  "timeout_seconds": 60,
+  "effects": {
+    "Goal_A_Corner": [
+      {
+        "actor": "Crate_Push",
+        "property": "location"
+      },
+      {
+        "actor": "Lamp_A",
+        "property": "PointLightComponent.intensity"
+      }
+    ]
+  },
+  "effect_seconds": 1.0
+}

@@ -5,6 +5,11 @@ injected as if a player pressed them, one game frame at a time (1/60 s each).
   determinism CONFIG   the same inputs twice: the first frame and actor where the runs differ
   replay CONFIG|FILE   recorded inputs played again: errors, and actors that end somewhere else
   bot CONFIG           heads for each goal along the navigation mesh with the move action, jumping when blocked
+                       "effects": {"Goal_Door": [{"actor": "Door", "property": "location.z", "equals": 3.0}],
+                                   "Goal_Lamp": [{"actor": "Lamp", "property": "PointLightComponent.intensity"}]},
+                       "effect_seconds": 1: what reaching a goal should change. Read when the bot sets off and
+                       effect_seconds after it arrives; unchanged (or not "equals") is bot_no_effect, FAIL.
+                       property: location, location.x/y/z (metres), hidden, a Component.property, or the actor's own
 gv-unreal starts the editor with -UseFixedTimeStep -FPS=60 for these, so a run repeats exactly.
 Replays (verify/replays/*.json, reports/gv/monkey/*.json): {"scene": "/Game/Maps/L_Play", "seed": 1, "frames": 300,
   "events": [{"frame": 5, "action": "/Game/Input/IA_Move", "value": [1, 0]}, ...], "end": {"Player": [x, y, z]}, "route": {"10": {"Player": [x, y, z]}, ...}}  (end and route saved by the first run)
@@ -432,6 +437,37 @@ def replay(argv):
 
 
 # -- bot --------------------------------------------------------------------------------------------------
+def watch(w, wt):
+    """A watched value in the play world: an actor's location (metres), hidden flag, a component's or its own property."""
+    label, prop = wt.get("actor", ""), str(wt.get("property", ""))
+    actor = next((a for a in unreal.GameplayStatics.get_all_actors_of_class(w, unreal.Actor) if a.get_actor_label() == label), None)
+    if actor is None:
+        return None
+    if prop.startswith("location"):
+        m = metres(actor.get_actor_location())
+        return m if prop == "location" else m["xyz".index(prop[-1])]
+    try:
+        if prop == "hidden":
+            return bool(actor.get_editor_property("hidden"))
+        if "." in prop:
+            comp_name, field = prop.split(".", 1)
+            comp = next((c for c in actor.get_components_by_class(unreal.ActorComponent) if c.get_class().get_name() == comp_name or c.get_name() == comp_name), None)
+            v = comp.get_editor_property(field) if comp else None
+        else:
+            v = actor.get_editor_property(prop)
+    except Exception:  # noqa: BLE001 - a name the actor doesn't have reads as nothing
+        return None
+    return round(v, 4) if isinstance(v, float) else v if isinstance(v, (bool, int, str)) or v is None else str(v)
+
+
+def same(a, b):
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool):
+        return abs(float(a) - float(b)) < 1e-3
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(same(x, y) for x, y in zip(a, b))
+    return a == b
+
+
 def bot(argv):
     cfg = common.config(argv)
     scene = cfg.get("scene", "")
@@ -440,7 +476,8 @@ def bot(argv):
     stuck_frames = int(cfg.get("stuck_seconds", 4) * FPS)
     timeout = int(cfg.get("timeout_seconds", 60) * FPS)
     prefixes = cfg.get("goals", ["Goal_"])
-    state = {"goals": None, "i": 0, "best": None, "since": 0, "results": [], "jump_until": 0}
+    state = {"goals": None, "i": 0, "best": None, "since": 0, "results": [], "jump_until": 0, "leg": -1, "pending": None}
+    effects, effect_frames = cfg.get("effects", {}), int(cfg.get("effect_seconds", 1.0) * FPS)
 
     def prepare():
         unreal.SystemLibrary.execute_console_command(unreal.EditorLevelLibrary.get_editor_world(), "RebuildNavigation")
@@ -456,14 +493,29 @@ def bot(argv):
             if not state["goals"]:
                 state["results"].append(("", "missing", "no goal actors labelled %s" % prefixes))
                 return False
+        if state["pending"] is not None:
+            label, watches, before, until = state["pending"]
+            if run.frame < until:
+                return True
+            state["results"].append((label, "effects", [(wt, b, watch(w, wt)) for wt, b in zip(watches, before)]))
+            state["pending"] = None
+            state["i"] += 1
         if state["i"] >= len(state["goals"]):
             return False
         pawn = unreal.GameplayStatics.get_player_pawn(w, 0)
         goal = state["goals"][state["i"]]
+        if state["leg"] != state["i"]:
+            state["leg"] = state["i"]
+            state["watches"] = effects.get(goal.get_actor_label(), [])
+            state["before"] = [watch(w, wt) for wt in state["watches"]]
         here, there = pawn.get_actor_location(), goal.get_actor_location()
         dist = math.hypot(there.x - here.x, there.y - here.y)
         if dist <= reach:
             state["results"].append((goal.get_actor_label(), "reached", run.frame))
+            if state["watches"]:
+                state["pending"] = (goal.get_actor_label(), state["watches"], state["before"], run.frame + effect_frames)
+                run.events.append({"frame": run.frame + 1, "action": move, "value": [0, 0]})
+                return True
             state["i"] += 1
             state["best"], state["since"] = None, run.frame
             return True
@@ -514,6 +566,15 @@ def bot(argv):
                 found.append(common.finding("bot_stuck", "fail", "layout", "%s: the bot got no closer to %s for %s s: stuck at %s, %.1f m away (check the level: gv-unreal level reach)" % (
                     name, label, cfg.get("stuck_seconds", 4), where, left), label))
                 lines.append("%-24s stuck at %s, %.1f m away" % (label, where, left))
+            elif what == "effects":
+                for wt, before, after in info:
+                    name_ = "%s.%s" % (wt.get("actor", ""), wt.get("property", ""))
+                    if "equals" in wt:
+                        if not same(after, wt["equals"]):
+                            found.append(common.finding("bot_no_effect", "fail", "gameplay", "%s: reached %s, but %s is %s, wanted %s" % (name, label, name_, after, wt["equals"]), label))
+                    elif same(before, after):
+                        found.append(common.finding("bot_no_effect", "fail", "gameplay", "%s: reached %s, but %s didn't change (still %s %s s later): the goal does nothing" % (
+                            name, label, name_, after, cfg.get("effect_seconds", 1.0)), label))
             elif what == "timeout":
                 found.append(common.finding("bot_timeout", "fail", "layout", "%s: %s not reached in %s s" % (name, label, cfg.get("timeout_seconds", 60)), label))
             else:
@@ -522,7 +583,8 @@ def bot(argv):
         file = os.path.join(common.project(), "reports", "gv", "bot", "%s.json" % name)
         save_json(file, run.replay())
         lines.append("route saved as a replay: %s" % os.path.relpath(file, common.project()).replace("\\", "/"))
-        finish("bot", max(1, len(state["results"])), found, lines, "Looked at %d goal(s)." % len(state["results"]), cfg)
+        goals = len([x for x in state["results"] if x[1] != "effects"])
+        finish("bot", max(1, goals), found, lines, "Looked at %d goal(s)." % goals, cfg)
 
     Player([r], done).start()
 

@@ -7,4 +7,5 @@ extends Node2D
 func _physics_process(_delta: float) -> void:
 	var player := get_parent().get_node_or_null("Player") as Node2D
 	if player != null and player.global_position.distance_to(global_position) < radius:
+		player.set("coins", int(player.get("coins")) + 1)
 		queue_free()
