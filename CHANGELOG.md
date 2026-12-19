@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Unity gains Godot's 2D checks: `level2d` (platformer jump chains to every goal, top-down paths on a grid walked
+  with the body's circle, door clearance, spawns inside walls, budgets; solid from Collider2Ds and colliding tile
+  cells), `tiles` (each Tile's collision against its sprite's pixels, read by core/tiles.py) and `anim2d` (bone
+  clips sampled with SampleAnimation: feet sinking or floating, pops, loops, held items; sprite-swap frames read
+  by core/anim2d.py: frame sizes, baselines, empty frames). They need the Physics 2D and Tilemap built-in packages
+  and say so when they're off. Unreal has no 2D checks, on purpose: Paper2D gets little development and few
+  Unreal games use it; 2.5D games made of 3D meshes are covered by level, physics and anim. Unity's planted suite
+  now holds 26 runs.
+
 - Unity and Unreal catch up with Godot, third part: `rpc` (core/rpc_audit.py: Netcode for GameObjects and Mirror
   RPCs any client may call that never ask who sent them, object parameters, BinaryFormatter and Json.NET type
   names; Unreal C++ Server RPCs without WithValidation or taking object pointers), `pieces` (kit prefabs and

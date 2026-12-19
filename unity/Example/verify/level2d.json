@@ -1,0 +1,14 @@
+{
+  "scene": "Assets/Scenes/Platformer2D.unity",
+  "mode": "platformer",
+  "bodies": {"player": [0.3, 1.0]},
+  "must_fit": ["player"],
+  "markers": {"spawn": "Spawn_", "door": "Door_", "goal": "Goal_"},
+  "checks": {
+    "reach": {"from": "spawn", "to": ["goal"]},
+    "jumps": {"height": 2, "distance": 4, "fall_bonus": 0.5},
+    "door_clearance": {"markers": "door", "depth": 1},
+    "stuck": {"markers": ["spawn", "goal"]},
+    "budget": {"nodes": 500, "lights": 4}
+  }
+}

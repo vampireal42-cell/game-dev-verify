@@ -2,13 +2,26 @@
   "name": "GameDevVerify.Editor",
   "rootNamespace": "GameDevVerify",
   "references": [],
-  "includePlatforms": ["Editor"],
+  "includePlatforms": [
+    "Editor"
+  ],
   "excludePlatforms": [],
   "allowUnsafeCode": false,
   "overrideReferences": false,
   "precompiledReferences": [],
   "autoReferenced": false,
   "defineConstraints": [],
-  "versionDefines": [],
+  "versionDefines": [
+    {
+      "name": "com.unity.modules.physics2d",
+      "expression": "1.0.0",
+      "define": "GV_PHYSICS2D"
+    },
+    {
+      "name": "com.unity.modules.tilemap",
+      "expression": "1.0.0",
+      "define": "GV_TILEMAP"
+    }
+  ],
   "noEngineReferences": false
 }

@@ -1,0 +1,9 @@
+{
+  "scene": "Assets/Prefabs/Hero2D.prefab",
+  "skeleton": "Rig",
+  "fps": 30,
+  "floor_y": 0,
+  "feet": ["FootL", "FootR"],
+  "airborne": ["Jump2D"],
+  "held": [{"item": "Sword", "grip": "Grip", "hand": "Hand", "max_gap": 0.05}]
+}

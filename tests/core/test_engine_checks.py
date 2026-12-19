@@ -22,6 +22,8 @@ import health_check  # noqa: E402
 import pieces  # noqa: E402
 import png  # noqa: E402
 import sheet  # noqa: E402
+import tiles  # noqa: E402
+import anim2d  # noqa: E402
 import rpc_audit  # noqa: E402
 
 UNITY = os.path.join(ROOT, "unity", "Example")
@@ -221,6 +223,51 @@ class Sheet(unittest.TestCase):
             self.assertEqual(px(32, 40), sheet.CYAN)    # the bone up the middle
             self.assertEqual(px(32, 16), sheet.RED)     # the point at the top: y = 1 m -> 16 px
             self.assertFalse(os.path.exists(view))       # the bare view is folded into the sheet
+
+
+def picture(path, w, h, drawn):
+    """A w x h PNG with the pixels where drawn(x, y) is true opaque."""
+    png.write(path, w, h, [bytearray(b"".join(b"\xff\xff\xff\xff" if drawn(x, y) else b"\x00\x00\x00\x00" for x in range(w))) for y in range(h)])
+    return path
+
+
+class Tiles(unittest.TestCase):
+    def test_godots_rules(self):
+        with tempfile.TemporaryDirectory() as root:
+            full = tiles.Pictures().get(picture(os.path.join(root, "a.png"), 16, 16, lambda x, y: True))
+            half = tiles.Pictures().get(picture(os.path.join(root, "b.png"), 16, 16, lambda x, y: y >= 8))
+            square = [[[-8, -8], [8, -8], [8, 8], [-8, 8]]]
+            low = [[[-8, 0], [8, 0], [8, 8], [-8, 8]]]
+            def grade(pic, shapes):
+                return sorted(f["check"] for f in tiles.grade({"name": "t", "path": "p", "rect": [0, 0, 16, 16], "shapes": shapes}, pic, {})[0])
+            self.assertEqual(grade(full, square), [])
+            self.assertEqual(grade(half, low), [])                 # collision where it's drawn
+            self.assertEqual(grade(half, square), ["tile_collision"])
+            self.assertEqual(grade(full, []), ["tile_no_collision"])
+            self.assertEqual(grade(full, [[[-8, -8], [8, -8], [8, 12], [-8, 12]]]), ["tile_bounds"])
+
+    def test_invisible_wall(self):
+        with tempfile.TemporaryDirectory() as root:
+            empty = tiles.Pictures().get(picture(os.path.join(root, "c.png"), 16, 16, lambda x, y: False))
+            found, _ = tiles.grade({"name": "t", "path": "p", "rect": [0, 0, 16, 16], "shapes": [[[-8, -8], [8, -8], [8, 8], [-8, 8]]]}, empty, {})
+            self.assertEqual([f["check"] for f in found], ["tile_invisible"])
+
+
+class Anim2D(unittest.TestCase):
+    def test_feet_measured_from_the_pivot(self):
+        with tempfile.TemporaryDirectory() as root:
+            a = picture(os.path.join(root, "a.png"), 8, 12, lambda x, y: y <= 11)
+            b = picture(os.path.join(root, "b.png"), 8, 12, lambda x, y: y <= 9)   # feet two rows up
+            c = picture(os.path.join(root, "c.png"), 8, 14, lambda x, y: y <= 13)  # taller, pivot moved with it
+            frame = lambda p, h: {"texture": p, "rect": [0, 0, 8, h], "pivot_y": h}  # noqa: E731
+            pics = tiles.Pictures()
+            found, _, n = anim2d.grade_sprite({"label": "run", "frames": [frame(a, 12), frame(b, 12)]}, pics, {})
+            self.assertEqual([f["check"] for f in found], ["frame_baseline"])
+            self.assertEqual(n, 2)
+            found, _, _ = anim2d.grade_sprite({"label": "run", "frames": [frame(a, 12), frame(c, 14)]}, pics, {})
+            self.assertEqual([f["check"] for f in found], ["frame_size"])  # sizes differ, feet stay on the pivot
+            found, _, _ = anim2d.grade_sprite({"label": "run", "frames": [frame(a, 12), None]}, pics, {})
+            self.assertEqual([f["check"] for f in found], ["frame_empty"])
 
 
 class Handheld(unittest.TestCase):

@@ -32,6 +32,13 @@ namespace GameDevVerify
                 ["startup"] = StartupCheck.Run,
                 ["pieces"] = PiecesCheck.Run,
                 ["sheet"] = SheetCheck.Run,
+                ["anim2d"] = AnimCheck2D.Run,
+#if GV_PHYSICS2D
+                ["level2d"] = LevelCheck2D.Run,
+#endif
+#if GV_TILEMAP
+                ["tiles"] = TilesCheck.Run,
+#endif
             };
 
         /// <summary>Checks in other assemblies (compiled only when their package is there) add themselves here.</summary>
@@ -88,6 +95,11 @@ namespace GameDevVerify
             if (args.Length > 0 && args[0] == "ui" && !Checks.ContainsKey("ui"))
             {
                 Print("UI NOT RUN: the ui check needs the uGUI package (com.unity.ugui) in the project");
+                return 2;
+            }
+            if (args.Length > 0 && (args[0] == "level2d" || args[0] == "tiles") && !Checks.ContainsKey(args[0]))
+            {
+                Print($"{args[0].ToUpperInvariant()} NOT RUN: it needs the {(args[0] == "tiles" ? "Tilemap" : "Physics 2D")} built-in package (Package Manager, Built-in)");
                 return 2;
             }
             var play = new[] { "monkey", "determinism", "replay", "bot", "perf", "soak" };

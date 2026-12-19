@@ -1,0 +1,11 @@
+{
+  "scene": "Assets/Scenes/TopDown2D.unity",
+  "mode": "topdown",
+  "bodies": {"player": [0.3, 0.6]},
+  "must_fit": ["player"],
+  "markers": {"spawn": "Spawn_", "door": "Door_", "goal": "Goal_"},
+  "checks": {
+    "reach": {"from": "spawn", "to": ["goal"]},
+    "door_clearance": {"markers": "door", "depth": 0.5}
+  }
+}

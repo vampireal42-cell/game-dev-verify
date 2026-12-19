@@ -58,6 +58,9 @@ usage: gv-unity [--project DIR] COMMAND [args]
   rpc [CONFIG]           network trust: [Rpc]/[ServerRpc]/Mirror [Command] any client can call with no sender check, object parameters, BinaryFormatter
   pieces CONFIG          kit prefabs before you build with them: collision vs mesh, z-fighting, who fits through, walls that stop, walkable tops, climbs
   sheet CONFIG           front, side and top views of prefabs and models with bounds, size, bones and named points (needs a GPU)
+  level2d CONFIG         a 2D level: platformer jump chains or top-down paths to every goal, doors, spawns in walls
+  tiles [CONFIG]         Tile assets: collision against the drawn pixels (invisible walls, empty space, no collision)
+  anim2d CONFIG          2D character clips: feet sinking or floating, pops, loops, held items, sprite frames that jump
   handheld [CONFIG]      a PC handheld (Steam Deck): every ui check at 1280x800, actions with no gamepad
                          button, UI that doesn't scale, text fields that need the on-screen keyboard
   changed [REF]          load only what changed since REF (default HEAD: uncommitted work) and what depends on it
@@ -92,7 +95,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gv  # noqa: E402  (bin/gv.py: history, post-run, dashboard, stopping a process tree; it adds core/ to the path)
 
-COMMANDS = {"load", "physics", "ui", "input", "level", "anim", "save", "shots", "assets", "audio", "monkey", "determinism", "replay", "bot", "measure", "perf", "soak", "startup", "pieces", "sheet"}  # run inside Unity by GameDevVerify.Gv.Run
+COMMANDS = {"load", "physics", "ui", "input", "level", "anim", "save", "shots", "assets", "audio", "monkey", "determinism", "replay", "bot", "measure", "perf", "soak", "startup", "pieces", "sheet", "level2d", "tiles", "anim2d"}  # run inside Unity by GameDevVerify.Gv.Run
 SHOW = re.compile(r"error CS\d+|Aborting batchmode|another Unity instance is running|No valid Unity Editor license|executeMethod class")
 
 
@@ -370,6 +373,9 @@ def cmd_check(unity, project, command, args, timeout):
         rest = ["--config", rest[0]] + rest[1:]
     rc, text = run_unity(unity, project, ["-executeMethod", "GameDevVerify.Gv.Run", "-gv", command] + rest, timeout, log,
                          graphics=command in ("shots", "sheet"))
+    if command in ("tiles", "anim2d") and rc == 0:  # Unity listed the tiles or frames; reading pixels is the core's
+        core = __import__(command)
+        return core.main(project, args[0] if args and not args[0].startswith("-") else None)
     if command == "sheet" and rc == 0:
         import sheet as core_sheet  # Unity rendered the views; the marks and the report are the core's
         return core_sheet.main(project, args[0] if args and not args[0].startswith("-") else None)
@@ -536,7 +542,7 @@ def cmd_install(target):
     return 0
 
 
-DEMO = ["load", "export", "health", "rpc", "data verify/data.json", "pieces verify/pieces.json", "sheet verify/sheet.json", "handheld", "level verify/level.json", "physics verify/physics.json", "ui verify/ui.json", "input", "anim", "save verify/save.json", "shots verify/shots.json", "assets verify/assets.json",
+DEMO = ["load", "export", "health", "rpc", "data verify/data.json", "pieces verify/pieces.json", "sheet verify/sheet.json", "level2d verify/level2d.json", "level2d verify/topdown2d.json", "tiles verify/tiles.json", "anim2d verify/anim2d.json", "handheld", "level verify/level.json", "physics verify/physics.json", "ui verify/ui.json", "input", "anim", "save verify/save.json", "shots verify/shots.json", "assets verify/assets.json",
         "audio verify/audio.json", "monkey verify/monkey.json", "determinism verify/determinism.json",
         "replay verify/replay.json", "bot verify/bot.json", "test"]
 
@@ -620,7 +626,7 @@ def cmd_build(project, args):
 
 def cmd_all(project, args):
     """Every check with a config in verify/, after load, in one warm editor; a table at the end."""
-    known = (COMMANDS - {"shots"}) | {"a11y", "l10n", "shots", "build", "export", "health", "data", "rpc", "handheld", "pieces", "sheet"}
+    known = (COMMANDS - {"shots"}) | {"a11y", "l10n", "shots", "build", "export", "health", "data", "rpc", "handheld", "pieces", "sheet", "level2d", "tiles", "anim2d"}
     opened = not warm_pid(project) and main(["--project", project, "warm"]) == 0
     try:
         return gv.run_all(project, known, args, lambda spec: main(["--project", project] + spec))
