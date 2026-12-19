@@ -2,5 +2,6 @@
   "presets": "res://examples/export/export_presets.cfg",
   "main_scene": "res://examples/export/main.tscn",
   "scan": ["res://examples/export"],
-  "skip": []
+  "skip": [],
+  "templates": false
 }

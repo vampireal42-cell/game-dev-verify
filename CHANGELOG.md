@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- CI was red on every run: Linux runners have no Godot export templates, so the export example warned
+  `export_no_templates` there and nowhere else; and Godot 4.8 ships its macOS build per chip, so the
+  `macos.universal` download was a 404. The export check takes `"templates": false` (a machine that checks the
+  export but never builds it), which the example uses; the workflow downloads the runner's chip, falling back
+  to universal for older Godot.
 - Unreal's bot has `"mode": "platformer"`: a side-on game along X (Z up, the hero plane-constrained), played
   as Godot's and Unity's platformer bots play theirs; distance counts height. New planted case:
   `verify/bot_side.json` on L_Platformer (BP_SideHero, BP_Hero locked to the X-Z plane; a pillar too tall:

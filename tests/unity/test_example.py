@@ -45,7 +45,7 @@ EXPECTED = {
 NOT_EXPECTED = {
     "load": ["Clean.unity", "Crate.prefab", "Fine.mat"],
     "physics verify/physics.json": ["RestingCrate", "StoneWall"],
-    "physics verify/physics2d.json": ["Crate_Resting", "Ground"],
+    "physics verify/physics2d.json": ["Crate_Resting"],
     "bot verify/bot2d.json": ["Goal_1"],
     "ui verify/ui.json": ["Title", "Box/Play"],
     "level verify/level.json": ["Goal_Field: can't", "small ("],

@@ -32,9 +32,13 @@ jobs:
           echo "GODOT=$RUNNER_TEMP/godot" >> "$GITHUB_ENV"
       - name: Get Godot ${{ matrix.godot }} (macOS)
         if: runner.os == 'macOS'
+        # From 4.8 the macOS build comes per chip (macos.arm64, macos.x86_64); before, one universal build.
         run: |
-          curl -sSfL -o godot.zip "https://github.com/godotengine/godot-builds/releases/download/${{ matrix.godot }}-stable/Godot_v${{ matrix.godot }}-stable_macos.universal.zip"
+          base="https://github.com/godotengine/godot-builds/releases/download/${{ matrix.godot }}-stable/Godot_v${{ matrix.godot }}-stable_macos"
+          arch=$([ "$(uname -m)" = "arm64" ] && echo arm64 || echo x86_64)
+          curl -sSfL -o godot.zip "$base.$arch.zip" || curl -sSfL -o godot.zip "$base.universal.zip"
           unzip -q godot.zip -d "$RUNNER_TEMP"
+          ls "$RUNNER_TEMP"
           echo "GODOT=$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
       - name: Check
         run: bash bin/gv.sh check

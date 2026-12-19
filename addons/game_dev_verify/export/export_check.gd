@@ -9,7 +9,8 @@ extends GVTool
 ##   export_failed       --build: the real export failed or wrote nothing                           FAIL
 ## Config (verify/export.json, all optional):
 ##   {"presets": "res://export_presets.cfg", "scan": ["res://"], "skip": ["res://addons"],
-##    "main_scene": "res://main.tscn" (default: the project's), "only": ["Windows Desktop"]}
+##    "main_scene": "res://main.tscn" (default: the project's), "only": ["Windows Desktop"],
+##    "templates": false (this machine checks the export, never builds it: no export_no_templates)}
 
 const DATA := "res://[A-Za-z0-9_\\-/\\. ]+\\.(?:json|txt|csv|cfg|ini|md|dat|bin|yaml|yml|xml|db)"
 
@@ -32,7 +33,7 @@ func run_tool() -> Dictionary:
 		findings.append(GVFinding.new("export_no_presets", GVFinding.FAIL, "build", "%s has no export presets: add one in Project > Export (it is safe to commit; keep credentials out)" % path))
 		return {"count": 1, "findings": findings, "lines": lines, "looked_at": "Looked at %s." % path}
 	var tpl: String = templates_dir()
-	if tpl.is_empty():
+	if tpl.is_empty() and bool(config.get("templates", true)):
 		findings.append(GVFinding.new("export_no_templates", GVFinding.WARN, "build", "no export templates for Godot %s on this machine (Editor > Manage Export Templates); CI needs them too" % version_dir()))
 	var main: String = str(config.get("main_scene", ProjectSettings.get_setting("application/run/main_scene", "")))
 	var deps: PackedStringArray = dependencies(main) if not main.is_empty() else PackedStringArray()
