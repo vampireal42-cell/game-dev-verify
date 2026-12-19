@@ -3,5 +3,8 @@
     "references": [
         "Unity.InputSystem"
     ],
-    "autoReferenced": true
+    "autoReferenced": true,
+    "defineConstraints": [
+        "!GV_COOP_BUILD"
+    ]
 }

@@ -1,0 +1,71 @@
+{
+  "scenes": [
+    "Assets/Scenes/Coop.unity"
+  ],
+  "clients": 2,
+  "connect_timeout": 60,
+  "step_timeout": 15,
+  "total_timeout": 180,
+  "steps": [
+    {
+      "name": "everyone connected",
+      "expect": [
+        {
+          "on": "host",
+          "key": "peers",
+          "op": "==",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "spawn",
+      "do": {
+        "host": "spawn"
+      },
+      "wait": 2.0,
+      "expect": [
+        {
+          "on": "all",
+          "key": "boxes",
+          "op": "==",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "move",
+      "do": {
+        "host": "move"
+      },
+      "wait": 2.0,
+      "expect": [
+        {
+          "on": "clients",
+          "key": "box_x",
+          "op": "==",
+          "value": [
+            5.0
+          ]
+        },
+        {
+          "on": "clients",
+          "key": "net.rtt_ms",
+          "op": ">=",
+          "value": 150
+        }
+      ],
+      "same": [
+        {
+          "key": "box_x",
+          "tolerance": 0.05
+        }
+      ]
+    }
+  ],
+  "network": {
+    "latency_ms": 120,
+    "jitter_ms": 20,
+    "loss": 0.02
+  }
+}

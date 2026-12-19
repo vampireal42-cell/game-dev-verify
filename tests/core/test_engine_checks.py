@@ -29,6 +29,7 @@ import brief  # noqa: E402
 import anim_frames  # noqa: E402
 import grip_fit  # noqa: E402
 import coop_steps  # noqa: E402
+import udp_relay  # noqa: E402
 import rpc_audit  # noqa: E402
 
 UNITY = os.path.join(ROOT, "unity", "Example")
@@ -422,6 +423,44 @@ class CoopSteps(unittest.TestCase):
         self.assertEqual([coop_steps.finding(p) for p in problems], ["coop_peer", "coop_peer"])
         self.assertEqual(coop_steps.actions({"do": {"all": "move", "client2": "jump", "host": "spawn"}}, self.LABELS),
                          {"host": "spawn", "client1": "move", "client2": "jump"})
+
+
+class UdpRelay(unittest.TestCase):
+    """An echo server behind the relay: packets come back, late by about twice the latency, and some are lost."""
+
+    def test_delays_and_drops(self):
+        import socket
+        import threading
+        import time
+        echo = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        echo.bind(("127.0.0.1", 0))
+        echo.settimeout(0.1)
+        stop = []
+
+        def serve():
+            while not stop:
+                try:
+                    data, addr = echo.recvfrom(1024)
+                    echo.sendto(data, addr)
+                except (socket.timeout, OSError):
+                    pass
+        threading.Thread(target=serve, daemon=True).start()
+        relay = udp_relay.Relay(echo.getsockname()[1], latency_ms=50).start()
+        c = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        c.settimeout(2)
+        t = time.time()
+        c.sendto(b"hi", ("127.0.0.1", relay.port))
+        self.assertEqual(c.recvfrom(1024)[0], b"hi")
+        self.assertGreater(time.time() - t, 0.09)
+        lossy = udp_relay.Relay(echo.getsockname()[1], loss=1.0).start()
+        c.settimeout(0.3)
+        c.sendto(b"gone", ("127.0.0.1", lossy.port))
+        self.assertRaises(socket.timeout, c.recvfrom, 1024)
+        for r in (relay, lossy):
+            r.stop()
+        stop.append(1)
+        echo.close()
+        c.close()
 
 
 class Handheld(unittest.TestCase):

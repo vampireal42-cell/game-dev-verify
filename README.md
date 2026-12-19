@@ -22,8 +22,8 @@ do to make them pass.
 | Engine | State |
 |---|---|
 | Godot 4.7+ | All 39 checks, in daily use and tried on six real open-source games ([docs/real-games.md](docs/real-games.md)) |
-| Unity 6 | Early: load, level, physics, input, UI, animation, save, screenshots, assets, audio, random play, bot, replays, determinism, perf, soak, startup, colours, translations in the editor in batch mode; export, health, data, handheld, changed, rpc, kit pieces, render sheets, 2D levels, tiles and 2D animation, grip fit, the design brief, the project map and flaky-test history; the built player measured (`build`) |
-| Unreal 5.9 | Early: the same set but the 2D checks, plus co-op smoke runs (a listen server and clients in the editor), Blueprint and C++ projects (C++ is built first), in the editor; a packaged build measured (`build`). No 2D checks: Paper2D, Unreal's 2D plugin, gets little development and few Unreal games use it; 2.5D games made of 3D meshes are covered by level, physics and anim |
+| Unity 6 | Early: load, level, physics, input, UI, animation, save, screenshots, assets, audio, random play, bot, replays, determinism, perf, soak, startup, colours, translations in the editor in batch mode; export, health, data, handheld, changed, rpc, kit pieces, render sheets, 2D levels, tiles and 2D animation, grip fit, co-op smoke runs, the design brief, the project map and flaky-test history; the built player measured (`build`) |
+| Unreal 5.9 | Early: the same set but the 2D checks; co-op smoke runs are a listen server and clients in the editor, Blueprint and C++ projects (C++ is built first), in the editor; a packaged build measured (`build`). No 2D checks: Paper2D, Unreal's 2D plugin, gets little development and few Unreal games use it; 2.5D games made of 3D meshes are covered by level, physics and anim |
 
 Reports, the dashboard, known findings and the rules are the same on all three ([docs/engines.md](docs/engines.md)).
 
@@ -289,6 +289,7 @@ tools/gv-unity.sh replay verify/replay.json     # play mode: recorded inputs aga
 tools/gv-unity.sh bot verify/bot.json           # play mode: walks to each goal with the real controls
 tools/gv-unity.sh anim verify/anim.json         # Animator states that never play, renamed bones, events; each character's clips frame by frame: feet, pops, loops, held items
 tools/gv-unity.sh fit verify/anim.json          # where each held item should sit in the hand over every frame; --write puts it in the prefab
+tools/gv-unity.sh coop verify/coop.json         # a host and clients, each a built player (Netcode for GameObjects): steps, desync, lag
 tools/gv-unity.sh test        # the project's Unity Test Framework tests (--playmode for PlayMode)
 tools/gv-unity.sh export      # build list, scenes loaded by name, Resources paths, editor code in the game
 tools/gv-unity.sh health      # UnityEvents calling methods that are gone, Find("...") of missing objects, unused files
@@ -410,7 +411,7 @@ finding code, exactly. A planted bug it no longer finds fails the suite, and so 
 false alarm). Some example parts are clean on purpose, or are traps from real games (a mouse-only action, a
 fullscreen key with no gamepad button), so a false alarm shows up there too. After a change that should change
 what a demo finds, `demo --record` rewrites the file; read its diff before committing it. Godot: 23 runs, 61
-planted failures (run on every push). Unity: 28 runs, 88. Unreal: 27 runs, 62.
+planted failures (run on every push). Unity: 30 runs, 90. Unreal: 27 runs, 62.
 
 **Nightly.** Godot's suite runs on GitHub's free machines on every push and every night
 ([.github/workflows/check.yml](.github/workflows/check.yml)). Unity and Unreal need a machine with the editors:

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- `coop` on Unity: a host and N clients, each a built player started headless, over Netcode for GameObjects and
+  Unity Transport. The peer (Runtime/Netcode/CoopPeer.cs, compiled only when Netcode is in the project) runs each
+  step's action through any MonoBehaviour with SmokeStep and SmokeState; steps and reports pass through files in a
+  run folder (core/coop_run.py), and lag, jitter and loss come from a UDP relay between each client and the host
+  (core/udp_relay.py). The player is built from the config's "scenes" with the define GV_COOP_BUILD, which a
+  project can use to leave scripts out (the example's main scripts carry a planted build-breaking bug). The Unity
+  example now has Netcode for GameObjects 3.3.1, a Coop scene and a box that replicates its movement but not its
+  paint, caught as a desync.
+
 - Nightly runs: Godot's GitHub check also runs every night; `bin/nightly.py` runs every engine's tests and
   planted-bug suite with time limits and writes reports/nightly/<date>.md; `.github/workflows/engines.yml` runs it
   on a self-hosted runner with the editors, skipped until the repository variable GV_ENGINES_RUNNER is true.
@@ -18,7 +27,7 @@
   real net driver; a Python adapter in the project (verify/coop_adapter.py) does each step's action and reports
   what each peer sees. The step judge is core/coop_steps.py, ready for Unity. The example plays L_Coop: a box that
   replicates with its movement, and a host-only tag the smoke catches as a desync. Bandwidth budgets stay Godot's:
-  Unreal's Python can't read a connection's traffic. Unity's coop needs Netcode for GameObjects in the project.
+  Unreal's Python can't read a connection's traffic. 
 
 - `fit` on Unity and Unreal (Godot's grip fit; the search is core/grip_fit.py, numpy): where each held item should
   sit in the hand so that over every sampled frame its grip stays in the hand, it stays out of the body and the

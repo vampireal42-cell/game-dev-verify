@@ -62,6 +62,7 @@ usage: gv-unity [--project DIR] COMMAND [args]
   tiles [CONFIG]         Tile assets: collision against the drawn pixels (invisible walls, empty space, no collision)
   anim2d CONFIG          2D character clips: feet sinking or floating, pops, loops, held items, sprite frames that jump
   fit CONFIG [--write]         where each held item should sit in the hand (the anim config's characters); --write puts it in the prefab
+  coop CONFIG [--build]        a host and N clients, each a built player (Netcode for GameObjects): steps, expectations, desync, lag
   brief FILE.md [--seconds S]  each line of a design brief graded built, broken, missing or unchecked from the check its tag names
   handheld [CONFIG]      a PC handheld (Steam Deck): every ui check at 1280x800, actions with no gamepad
                          button, UI that doesn't scale, text fields that need the on-screen keyboard
@@ -97,7 +98,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gv  # noqa: E402  (bin/gv.py: history, post-run, dashboard, stopping a process tree; it adds core/ to the path)
 
-COMMANDS = {"load", "physics", "ui", "input", "level", "anim", "save", "shots", "assets", "audio", "monkey", "determinism", "replay", "bot", "measure", "perf", "soak", "startup", "pieces", "sheet", "level2d", "tiles", "anim2d", "fit"}  # run inside Unity by GameDevVerify.Gv.Run
+COMMANDS = {"load", "physics", "ui", "input", "level", "anim", "save", "shots", "assets", "audio", "monkey", "determinism", "replay", "bot", "measure", "perf", "soak", "startup", "pieces", "sheet", "level2d", "tiles", "anim2d", "fit", "coopbuild"}  # run inside Unity by GameDevVerify.Gv.Run
 SHOW = re.compile(r"error CS\d+|Aborting batchmode|another Unity instance is running|No valid Unity Editor license|executeMethod class")
 
 
@@ -560,7 +561,7 @@ def cmd_install(target):
     return 0
 
 
-DEMO = ["load", "export", "health", "rpc", "data verify/data.json", "pieces verify/pieces.json", "sheet verify/sheet.json", "level2d verify/level2d.json", "level2d verify/topdown2d.json", "tiles verify/tiles.json", "anim2d verify/anim2d.json", "brief verify/brief.md", "handheld", "level verify/level.json", "physics verify/physics.json", "ui verify/ui.json", "input", "anim verify/anim.json", "fit verify/anim.json", "save verify/save.json", "shots verify/shots.json", "assets verify/assets.json",
+DEMO = ["load", "export", "health", "rpc", "data verify/data.json", "pieces verify/pieces.json", "sheet verify/sheet.json", "level2d verify/level2d.json", "level2d verify/topdown2d.json", "tiles verify/tiles.json", "anim2d verify/anim2d.json", "brief verify/brief.md", "handheld", "level verify/level.json", "physics verify/physics.json", "ui verify/ui.json", "input", "anim verify/anim.json", "fit verify/anim.json", "coop verify/coop.json", "coop verify/coop_net.json", "save verify/save.json", "shots verify/shots.json", "assets verify/assets.json",
         "audio verify/audio.json", "monkey verify/monkey.json", "determinism verify/determinism.json",
         "replay verify/replay.json", "bot verify/bot.json", "test"]
 
@@ -595,6 +596,29 @@ def cmd_init(project, preset):
         print("wrote verify/%s.json" % name)
     print("next: tools/gv-unity.sh measure, then fill in each file's _todo and REPLACE (the gvu-setup skill does this)")
     return 0
+
+
+def cmd_coop(project, args):
+    """The co-op smoke test: a host and N clients, each a built player (core/coop_run.py; the peer is
+    Runtime/Netcode/CoopPeer.cs). Builds the player from the config's "scenes" first when there's none yet, or
+    with --build."""
+    files = [a for a in args if not a.startswith("-")]
+    if not files:
+        print("usage: gv-unity coop verify/coop.json [--build]", file=sys.stderr)
+        return 2
+    cfg = json.load(open(os.path.join(project, files[0]), encoding="utf-8"))
+    ext = {"win32": ".exe", "darwin": ".app"}.get(sys.platform, ".x86_64")
+    exe = os.path.join(project, cfg.get("exe") or os.path.join("builds", "gv-coop", "Coop" + ext))
+    if "--build" in args or not os.path.exists(exe):
+        print("building the player for the co-op smoke (%s)..." % os.path.relpath(exe, project), flush=True)
+        rc = main(["--project", project, "coopbuild", files[0], "--exe", exe])
+        if rc != 0 or not os.path.exists(exe):
+            print("COOP NOT RUN: the player didn't build (see above)")
+            return 2
+    if sys.platform == "darwin":
+        exe = os.path.join(exe, "Contents", "MacOS", os.path.splitext(os.path.basename(exe))[0])
+    import coop_run
+    return coop_run.run(project, cfg, exe)
 
 
 def cmd_build(project, args):
@@ -644,7 +668,7 @@ def cmd_build(project, args):
 
 def cmd_all(project, args):
     """Every check with a config in verify/, after load, in one warm editor; a table at the end."""
-    known = (COMMANDS - {"shots"}) | {"a11y", "l10n", "shots", "build", "export", "health", "data", "rpc", "handheld", "pieces", "sheet", "level2d", "tiles", "anim2d", "brief"}
+    known = (COMMANDS - {"shots"}) | {"a11y", "l10n", "shots", "build", "export", "health", "data", "rpc", "handheld", "pieces", "sheet", "level2d", "tiles", "anim2d", "brief", "coop"}
     opened = not warm_pid(project) and main(["--project", project, "warm"]) == 0
     try:
         return gv.run_all(project, known, args, lambda spec: main(["--project", project] + spec))
@@ -806,6 +830,11 @@ def main(argv):
         return cmd_all(project, args)
     if command == "brief":
         rc = cmd_brief(project, args)
+        gv.record_history(project, command, args, rc)
+        import postrun as post
+        return post.main([project, str(rc)])
+    if command == "coop":
+        rc = cmd_coop(project, args)
         gv.record_history(project, command, args, rc)
         import postrun as post
         return post.main([project, str(rc)])

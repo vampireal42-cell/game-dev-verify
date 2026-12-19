@@ -35,6 +35,7 @@ namespace GameDevVerify
                 ["anim2d"] = AnimCheck2D.Run,
                 ["fit"] = FitCheck.Run,
                 ["fitapply"] = FitCheck.Apply,
+                ["coopbuild"] = CoopBuild.Run,
 #if GV_PHYSICS2D
                 ["level2d"] = LevelCheck2D.Run,
 #endif

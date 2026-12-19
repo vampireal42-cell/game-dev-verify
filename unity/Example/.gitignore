@@ -7,3 +7,4 @@ obj/
 reports/
 *.csproj
 *.sln
+builds/
