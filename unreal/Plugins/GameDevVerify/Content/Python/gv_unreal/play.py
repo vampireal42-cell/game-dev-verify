@@ -444,6 +444,57 @@ def replay(argv):
 
 
 # -- bot --------------------------------------------------------------------------------------------------
+def steer_platformer(run, w, pawn, here, there, reach, move, jump, state, stuck_frames):
+    dx = there.x - here.x
+    d = (1 if dx > 0 else -1) if abs(dx) > reach * 0.3 else 0
+    since = run.frame - state["since"]
+    half = max(1, stuck_frames // 2)
+    if state["escape"] == 0 and since >= half and since % half == 0:
+        state["escape"], state["escape_dir"] = 24, -state["escape_dir"]
+    if state["escape"] > 0:
+        d = state["escape_dir"] if d == 0 else -d
+        state["escape"] -= 1
+    value = [float(d), 0.0]
+    last = next((e for e in reversed(run.events) if e["action"] == move), None)
+    if last is None or last["value"] != value:
+        run.events.append({"frame": run.frame + 1, "action": move, "value": value})
+    state["recent"] = (state["recent"] + [here])[-12:]
+    blocked = len(state["recent"]) == 12 and math.hypot(state["recent"][0].x - here.x, state["recent"][0].z - here.z) < reach * 0.1
+    if state["jumping"]:
+        if run.frame >= state["jump_until"]:
+            run.events.append({"frame": run.frame + 1, "action": jump, "value": 0})
+            state["jumping"] = False
+        return
+    moving = pawn.get_movement_component() if hasattr(pawn, "get_movement_component") else None
+    on_ground = moving.is_moving_on_ground() if isinstance(moving, unreal.CharacterMovementComponent) else True
+    wants_up = there.z > here.z + reach and abs(dx) < reach * 4
+    if on_ground and (blocked or wants_up or (d != 0 and gap_ahead(w, pawn, here, d, reach))):
+        run.events.append({"frame": run.frame + 1, "action": jump, "value": 1})
+        state["jumping"], state["jump_until"] = True, run.frame + 18
+
+
+def gap_ahead(w, pawn, here, d, reach):
+    """No floor a step ahead (a trace down from in front of the pawn, from its middle to well below its feet)."""
+    half = 90.0
+    cap = pawn.get_component_by_class(unreal.CapsuleComponent)
+    if cap:
+        half = cap.get_scaled_capsule_half_height()
+        radius = cap.get_scaled_capsule_radius()
+    else:
+        radius = 40.0
+    start = unreal.Vector(here.x + d * (radius + reach * 1.5), here.y, here.z)
+    end = unreal.Vector(start.x, start.y, here.z - half - reach * 6)
+    hit = unreal.SystemLibrary.line_trace_single(w, start, end, unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, False, [pawn],
+                                                 unreal.DrawDebugTrace.NONE, True)
+    if hit is None:  # Unreal's Python returns the HitResult, or None when nothing was hit
+        return True
+    try:
+        return not hit.to_tuple()[0]  # blocking_hit
+    except Exception:  # noqa: BLE001 - another engine version's shape: a result means a hit
+        return False
+
+
+
 def watch(w, wt):
     """A watched value in the play world: an actor's location (metres), hidden flag, a component's or its own property.
     "actor" is a label in the Outliner, or "Player" (the player's pawn) or "GameMode" (made at play, with no label).
@@ -507,11 +558,18 @@ def bot(argv):
     stuck_frames = int(cfg.get("stuck_seconds", 4) * FPS)
     timeout = int(cfg.get("timeout_seconds", 60) * FPS)
     prefixes = cfg.get("goals", ["Goal_"])
-    state = {"goals": None, "i": 0, "best": None, "since": 0, "results": [], "jump_until": 0, "leg": -1, "pending": None}
+    state = {"goals": None, "i": 0, "best": None, "since": 0, "results": [], "jump_until": 0, "leg": -1, "pending": None,
+             "escape": 0, "escape_dir": 1, "recent": [], "jumping": False}
+    # "mode": "platformer": a side-on game along X (Z up; Y locked, as a plane-constrained Character). Distance
+    # counts height; the bot pushes the stick along X toward the goal and holds jump (0.3 s) when it's on the
+    # ground and blocked, the goal is above and near, or there's no floor a step ahead; with no progress for half
+    # the stuck time it backs off. Godot's and Unity's platformer bots, in Unreal.
+    platformer = cfg.get("mode") == "platformer"
     effects, effect_frames = cfg.get("effects", {}), int(cfg.get("effect_seconds", 1.0) * FPS)
 
     def prepare():
-        unreal.SystemLibrary.execute_console_command(unreal.EditorLevelLibrary.get_editor_world(), "RebuildNavigation")
+        if not platformer:
+            unreal.SystemLibrary.execute_console_command(unreal.EditorLevelLibrary.get_editor_world(), "RebuildNavigation")
 
     def goal_actors(w):
         return sorted([a for a in unreal.GameplayStatics.get_all_actors_of_class(w, unreal.Actor)
@@ -531,6 +589,7 @@ def bot(argv):
             state["results"].append((label, "effects", [(wt, b, watch(w, wt)) for wt, b in zip(watches, before)]))
             state["pending"] = None
             state["i"] += 1
+            state["best"], state["since"] = None, run.frame  # the next goal starts afresh
         if state["i"] >= len(state["goals"]):
             return False
         pawn = unreal.GameplayStatics.get_player_pawn(w, 0)
@@ -540,7 +599,7 @@ def bot(argv):
             state["watches"] = effects.get(goal.get_actor_label(), [])
             state["before"] = [watch(w, wt) for wt in state["watches"]]
         here, there = pawn.get_actor_location(), goal.get_actor_location()
-        dist = math.hypot(there.x - here.x, there.y - here.y)
+        dist = math.hypot(there.x - here.x, there.z - here.z) if platformer else math.hypot(there.x - here.x, there.y - here.y)
         if dist <= reach:
             state["results"].append((goal.get_actor_label(), "reached", run.frame))
             if state["watches"]:
@@ -561,6 +620,9 @@ def bot(argv):
             for g in state["goals"][state["i"]:]:
                 state["results"].append((g.get_actor_label(), "timeout", run.frame))
             return False
+        if platformer:
+            steer_platformer(run, w, pawn, here, there, reach, move, jump, state, stuck_frames)
+            return True
         path = unreal.NavigationSystemV1.find_path_to_location_synchronously(w, here, there)
         points = list(path.get_editor_property("path_points")) if path else []
         target = there

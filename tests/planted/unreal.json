@@ -25,5 +25,6 @@
  {"exit": 1, "fails": {"replay_diverged": 1}, "run": "replay verify/replay.json", "warns": {}},
  {"exit": 1, "fails": {"bot_stuck": 1}, "run": "bot verify/bot.json", "warns": {}},
  {"exit": 1, "fails": {"bot_no_effect": 1}, "run": "bot verify/bot_effects.json", "warns": {}},
+ {"exit": 1, "fails": {"bot_stuck": 1}, "run": "bot verify/bot_side.json", "warns": {}},
  {"exit": 0, "fails": {}, "run": "test", "warns": {}}
 ]

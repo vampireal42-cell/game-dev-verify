@@ -12,7 +12,7 @@
 <a href="#install"><img src="https://img.shields.io/badge/Claude%20Code-plugin-d97757.svg" alt="Claude Code plugin"></a>
 <a href="#the-checks"><img src="https://img.shields.io/badge/checks-39-blue.svg" alt="39 checks"></a>
 <a href="#skills-for-agents"><img src="https://img.shields.io/badge/skills-27-blue.svg" alt="27 skills"></a>
-<a href="#this-repos-own-tests"><img src="https://img.shields.io/badge/planted%20bugs%20caught-217-brightgreen.svg" alt="217 planted bugs caught"></a>
+<a href="#this-repos-own-tests"><img src="https://img.shields.io/badge/planted%20bugs%20caught-218-brightgreen.svg" alt="218 planted bugs caught"></a>
 </p>
 
 <p align="center">
@@ -40,7 +40,7 @@ do to make them pass. Free, open source, headless, and every run has a time limi
 |---|---|---|---|
 | **Godot 4.7+** | `gv` | Every check, in the engine headless; tried on six real open-source games ([docs/real-games.md](docs/real-games.md)) | 23 runs, 61 bugs, on every push |
 | **Unity 6** | `gv-unity` | Every check but the live "eyes" bridge, in the editor in batch mode; co-op as real built players over Netcode for GameObjects | 32 runs, 94 bugs |
-| **Unreal 5.9** | `gv-unreal` | Every check but the eyes bridge and the three 2D checks, Blueprint and C++ projects; co-op as a listen server and clients; also live in the open editor through Unreal's MCP server | 27 runs, 62 bugs |
+| **Unreal 5.9** | `gv-unreal` | Every check but the eyes bridge and the three 2D checks, Blueprint and C++ projects; co-op as a listen server and clients; also live in the open editor through Unreal's MCP server | 28 runs, 63 bugs |
 
 Unreal has no 2D checks on purpose: Paper2D, its 2D plugin, gets little development and few Unreal games use it;
 2.5D games made of 3D meshes are covered by level, physics and anim. Reports, the dashboard, known findings and
@@ -432,7 +432,7 @@ finding code, exactly. A planted bug it no longer finds fails the suite, and so 
 false alarm). Some example parts are clean on purpose, or are traps from real games (a mouse-only action, a
 fullscreen key with no gamepad button), so a false alarm shows up there too. After a change that should change
 what a demo finds, `demo --record` rewrites the file; read its diff before committing it. Godot: 23 runs, 61
-planted failures (run on every push). Unity: 32 runs, 94. Unreal: 27 runs, 62.
+planted failures (run on every push). Unity: 32 runs, 94. Unreal: 28 runs, 63.
 
 **Nightly.** Godot's suite runs on GitHub's free machines on every push and every night
 ([.github/workflows/check.yml](.github/workflows/check.yml)). Unity and Unreal need a machine with the editors:

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Unreal's bot has `"mode": "platformer"`: a side-on game along X (Z up, the hero plane-constrained), played
+  as Godot's and Unity's platformer bots play theirs; distance counts height. New planted case:
+  `verify/bot_side.json` on L_Platformer (BP_SideHero, BP_Hero locked to the X-Z plane; a pillar too tall:
+  `bot_stuck`).
+- Unreal's bot: after a goal with effects, the next goal starts afresh (it was measured against the last goal's
+  closest distance and given up on after stuck_seconds).
 - Unity, 2D at Godot's level:
   - The bot has `"mode": "platformer"`: a side-on 2D game played with the real controls (no NavMesh): left or
     right toward each goal, jumping when blocked, when the goal is above and near, or at a gap. New planted case:

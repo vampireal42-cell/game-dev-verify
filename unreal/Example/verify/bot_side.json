@@ -1,0 +1,11 @@
+{
+  "_about": "Side-on (2.5D): Goal_1 is on a low block a jump away; Goal_2 is on top of a pillar far too tall to jump: bot_stuck.",
+  "scene": "/Game/Maps/L_Platformer",
+  "mode": "platformer",
+  "goals": ["Goal_"],
+  "reach": 0.9,
+  "move": "/Game/Input/IA_Move",
+  "jump": "/Game/Input/IA_Jump",
+  "stuck_seconds": 3,
+  "timeout_seconds": 30
+}
