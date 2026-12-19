@@ -117,8 +117,10 @@ def random_plan(seed, frames, paths, hold=(5, 40)):
 class Run:
     """One play of a map: events in, snapshots and errors out."""
 
-    def __init__(self, scene, frames, events, track=None, every=10, kill_y=None, on_frame=None):
+    def __init__(self, scene, frames, events, track=None, every=10, kill_y=None, on_frame=None, watches=None):
         self.scene, self.frames, self.events = scene, frames, sorted(events, key=lambda e: e["frame"])
+        self.watches = watches or []  # values sampled with each snapshot (a replay's "watch")
+        self.watched = {}
         self.track, self.every, self.kill_y, self.on_frame = track, every, kill_y, on_frame
         self.frame = -1
         self.held = {}
@@ -174,6 +176,8 @@ class Run:
                     self.out = (self.frame, label, "fell out of the world (%.1f m)" % p[2])
             self.snapshots[self.frame] = snap
             self.end = snap
+            if self.watches:
+                self.watched[self.frame] = {watch_key(wt): watch(w, wt) for wt in self.watches}
         if self.frame % 5 == 0:
             self.read_log()
         if self.on_frame and self.on_frame(self, w, sub) is False:
@@ -388,7 +392,8 @@ def replay(argv):
     runs = []
     for f in files:
         rp = json.load(open(f, encoding="utf-8"))
-        r = Run(rp["scene"], rp.get("frames", 300), rp["events"], track=sorted(rp["end"]) if rp.get("end") else None)
+        r = Run(rp["scene"], rp.get("frames", 300), rp["events"], track=sorted(rp["end"]) if rp.get("end") else None,
+                every=int(rp.get("every", 10)), watches=rp.get("watch"))
         r.file, r.recorded = f, rp
         runs.append(r)
 
@@ -404,6 +409,8 @@ def replay(argv):
             if not end:  # a new or hand-written replay: this run's end and route are what later runs must match
                 r.recorded["end"] = r.end
                 r.recorded["route"] = {str(f): v for f, v in r.snapshots.items()}
+                if r.watched:
+                    r.recorded["watched"] = {str(f): v for f, v in r.watched.items()}
                 save_json(r.file, r.recorded)
                 lines.append("%-40s had no end: saved this run's end and route (look at it once)" % rel)
                 continue
@@ -438,9 +445,29 @@ def replay(argv):
 
 # -- bot --------------------------------------------------------------------------------------------------
 def watch(w, wt):
-    """A watched value in the play world: an actor's location (metres), hidden flag, a component's or its own property."""
+    """A watched value in the play world: an actor's location (metres), hidden flag, a component's or its own property.
+    "actor" is a label in the Outliner, or "Player" (the player's pawn) or "GameMode" (made at play, with no label).
+    {"count": CLASS, "where": {"Collected": false}} counts the actors of a class whose properties have those values
+    (the goals not yet collected)."""
+    if wt.get("count"):
+        cls = unreal.load_class(None, wt["count"]) if "." in wt["count"] else None
+        if cls is None:
+            return None
+        n = 0
+        for a in unreal.GameplayStatics.get_all_actors_of_class(w, cls):
+            try:
+                if all(same(a.get_editor_property(k), v) for k, v in (wt.get("where") or {}).items()):
+                    n += 1
+            except Exception:  # noqa: BLE001 - a property the class doesn't have: not counted
+                pass
+        return n
     label, prop = wt.get("actor", ""), str(wt.get("property", ""))
-    actor = next((a for a in unreal.GameplayStatics.get_all_actors_of_class(w, unreal.Actor) if a.get_actor_label() == label), None)
+    if label == "Player":
+        actor = unreal.GameplayStatics.get_player_pawn(w, 0)
+    elif label == "GameMode":
+        actor = unreal.GameplayStatics.get_game_mode(w)
+    else:
+        actor = next((a for a in unreal.GameplayStatics.get_all_actors_of_class(w, unreal.Actor) if a.get_actor_label() == label), None)
     if actor is None:
         return None
     if prop.startswith("location"):
@@ -458,6 +485,10 @@ def watch(w, wt):
     except Exception:  # noqa: BLE001 - a name the actor doesn't have reads as nothing
         return None
     return round(v, 4) if isinstance(v, float) else v if isinstance(v, (bool, int, str)) or v is None else str(v)
+
+
+def watch_key(wt):
+    return wt.get("name") or ("count:%s" % wt["count"] if wt.get("count") else "%s:%s" % (wt.get("actor", ""), wt.get("property", "")))
 
 
 def same(a, b):
