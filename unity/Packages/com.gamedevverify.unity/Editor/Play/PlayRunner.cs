@@ -309,6 +309,9 @@ namespace GameDevVerify
             var snap = new Dictionary<string, object>();
             var things = UnityEngine.Object.FindObjectsByType<Rigidbody>(FindObjectsSortMode.InstanceID).Select(r => r.gameObject)
                 .Concat(UnityEngine.Object.FindObjectsByType<CharacterController>(FindObjectsSortMode.InstanceID).Select(c => c.gameObject))
+#if GV_PHYSICS2D
+                .Concat(UnityEngine.Object.FindObjectsByType<Rigidbody2D>(FindObjectsSortMode.InstanceID).Where(b => b.bodyType != RigidbodyType2D.Static).Select(b => b.gameObject))
+#endif
                 .Concat(track.Select(GameObject.Find).Where(g => g != null)).Distinct();
             foreach (var go in things)
             {

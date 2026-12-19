@@ -21,6 +21,9 @@ namespace GameDevVerify
     /// sets off for the goal and effect_seconds after it arrives; unchanged (or not "equals") is bot_no_effect, FAIL.
     /// property: position, position.x/y/z, active, or Component.member (a field or property, by reflection).
     /// The route is saved as a replay in reports/gv/bot/.
+    /// "mode": "platformer": a side-on 2D game (x right, y up; Rigidbody2D and Collider2D). No NavMesh: the bot pushes
+    /// the stick left or right toward the goal and holds jump (0.3 s) when it's on the ground and blocked, the goal is
+    /// above and near, or there's no floor a step ahead; with no progress for half the stuck time it backs off.
     /// Config: {"scene": ..., "body": "Player", "goals": ["Goal_"] (names, or prefixes ending in _), "reach": 1.0,
     ///          "move": "&lt;Gamepad&gt;/leftStick", "jump": "&lt;Gamepad&gt;/buttonSouth", "camera_relative": false,
     ///          "stuck_seconds": 4, "timeout_seconds": 60, "agent": {"radius": 0.3, "height": 2, "climb": 0.25, "slope": 45}}
@@ -43,6 +46,8 @@ namespace GameDevVerify
             string move = c.TryGetValue("move", out var m) ? m as string : "<Gamepad>/leftStick";
             string jump = c.TryGetValue("jump", out var j) ? j as string : "<Gamepad>/buttonSouth";
             bool cameraRelative = c.TryGetValue("camera_relative", out var cr) && cr is bool crb && crb;
+            bool platformer = c.TryGetValue("mode", out var md) && md as string == "platformer";
+            int escape = 0, escapeDir = 1;
             float reach = (float)Gv.Number(c, "reach", 1.0), climb = (float)Gv.Number(Gv.Object(c, "agent"), "climb", 0.25);
             int stuckFrames = (int)(Gv.Number(c, "stuck_seconds", 4) * 60);
             var goalNames = Gv.Strings(c, "goals").DefaultIfEmpty("Goal_").ToList();
@@ -73,7 +78,7 @@ namespace GameDevVerify
                         s.Done = true;
                         return;
                     }
-                    LevelCheck.Bake(Gv.Object(c, "agent"), -1);
+                    if (!platformer) LevelCheck.Bake(Gv.Object(c, "agent"), -1);
                 }
                 if (at >= goals.Count)
                 {
@@ -103,7 +108,8 @@ namespace GameDevVerify
                     baseline = watches.Select(Watch).ToList();
                 }
                 Vector3 pos = player.transform.position;
-                float dist = Vector3.Distance(Flat(pos), Flat(goal.position)) + Mathf.Max(0, goal.position.y - pos.y - climb);
+                float dist = platformer ? Vector2.Distance(pos, goal.position)
+                    : Vector3.Distance(Flat(pos), Flat(goal.position)) + Mathf.Max(0, goal.position.y - pos.y - climb);
                 void Next(string outcome)
                 {
                     results.Add(new Dictionary<string, object>
@@ -137,6 +143,12 @@ namespace GameDevVerify
                 else if (s.Frame - bestFrame > stuckFrames)
                 {
                     Next("stuck");
+                    return;
+                }
+                if (platformer)
+                {
+                    SteerPlatformer(s, player, goal.position, reach, move, jump, recent, ref lastStick, ref jumpUntil, ref jumping,
+                        ref escape, ref escapeDir, s.Frame - bestFrame, stuckFrames);
                     return;
                 }
                 if (s.Frame - lastPathFrame >= 15)
@@ -181,6 +193,82 @@ namespace GameDevVerify
         }
 
         static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0, v.z);
+
+        /// <summary>Godot's platformer bot, in Unity: left or right toward the goal; jump when it's needed.</summary>
+        static void SteerPlatformer(PlaySession s, GameObject player, Vector3 goal, float reach, string move, string jump, Queue<Vector3> recent,
+            ref Vector2 lastStick, ref int jumpUntil, ref bool jumping, ref int escape, ref int escapeDir, int sinceBest, int stuckFrames)
+        {
+            Vector3 pos = player.transform.position;
+            float dx = goal.x - pos.x;
+            int dir = Mathf.Abs(dx) > reach * 0.3f ? (int)Mathf.Sign(dx) : 0;
+            int half = Math.Max(1, stuckFrames / 2);
+            if (escape == 0 && sinceBest >= half && sinceBest % half == 0)
+            {
+                escape = 24;
+                escapeDir = -escapeDir;
+            }
+            if (escape > 0)
+            {
+                dir = dir == 0 ? escapeDir : -dir;
+                escape--;
+            }
+            var stick = new Vector2(dir, 0);
+            if (stick != lastStick)
+            {
+                lastStick = stick;
+                s.Set(move, new List<object> { (double)dir, 0.0 });
+            }
+            recent.Enqueue(pos);
+            if (recent.Count > 12) recent.Dequeue();
+            bool blocked = recent.Count == 12 && Vector2.Distance(recent.Peek(), pos) < reach * 0.1f;
+            if (string.IsNullOrEmpty(jump)) return;
+            if (jumping)
+            {
+                if (s.Frame >= jumpUntil)
+                {
+                    s.Set(jump, 0.0);
+                    jumping = false;
+                }
+                return;
+            }
+            bool wantsUp = goal.y > pos.y + reach && Mathf.Abs(dx) < reach * 4f;
+            if (OnGround2D(player) && (blocked || wantsUp || (dir != 0 && GapAhead2D(player, dir, reach))))
+            {
+                s.Set(jump, 1.0);
+                jumping = true;
+                jumpUntil = s.Frame + 18;
+            }
+        }
+
+        static bool OnGround2D(GameObject player)
+        {
+#if GV_PHYSICS2D
+            var col = player.GetComponent<Collider2D>();
+            if (col == null) return true;
+            var b = col.bounds;
+            foreach (float x in new[] { b.min.x + 0.02f, b.center.x, b.max.x - 0.02f })
+                foreach (var hit in Physics2D.RaycastAll(new Vector2(x, b.min.y + 0.02f), Vector2.down, 0.08f))
+                    if (hit.collider != null && !hit.collider.isTrigger && hit.collider.attachedRigidbody != col.attachedRigidbody) return true;
+            return false;
+#else
+            return true;
+#endif
+        }
+
+        static bool GapAhead2D(GameObject player, int dir, float reach)
+        {
+#if GV_PHYSICS2D
+            var col = player.GetComponent<Collider2D>();
+            if (col == null) return false;
+            var b = col.bounds;
+            var from = new Vector2(b.center.x + dir * (b.extents.x + reach * 1.5f), b.min.y + 0.1f);
+            foreach (var hit in Physics2D.RaycastAll(from, Vector2.down, reach * 6f))
+                if (hit.collider != null && !hit.collider.isTrigger && hit.collider.attachedRigidbody != col.attachedRigidbody) return false;
+            return true;
+#else
+            return false;
+#endif
+        }
 
         /// <summary>The watched value now, as JSON: a number, a bool, a string or null (object or member gone).</summary>
         public static object Watch(Dictionary<string, object> w)

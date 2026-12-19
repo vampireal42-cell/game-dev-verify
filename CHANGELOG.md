@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Unity, 2D at Godot's level:
+  - The bot has `"mode": "platformer"`: a side-on 2D game played with the real controls (no NavMesh): left or
+    right toward each goal, jumping when blocked, when the goal is above and near, or at a gap. New planted case:
+    `verify/bot2d.json` (a coin on a pillar too tall to jump: `bot_stuck`).
+  - The physics check watches Rigidbody2Ds and probes BoxCollider2Ds too (`physics_fell`, `physics_explosion`,
+    `physics_jitter`, `physics_tunnel`); Unity pushes overlapping 2D bodies apart by moving them, so a body at rest
+    that goes up by itself counts. New planted case: `verify/physics2d.json`.
+  - Play checks (monkey, determinism, replay) track moving Rigidbody2Ds; the play checks' assembly now gets
+    GV_PHYSICS2D (it didn't, so 2D code there was compiled out).
+  - level2d: triggers and moving bodies aren't solid when testing where a body fits (a coin, the player), and only
+    touching platform tops join (a step and a ledge at nearly the same height far apart stayed one platform).
 - Unity replays take `"watch"`: values sampled with each snapshot of the route (`{"object", "property"}`, as the
   bot's effects: position, active, or Component.member), saved as `"watched"` beside the route. Game-Dev-Forge's
   playtests read a session's goals and falls from it.

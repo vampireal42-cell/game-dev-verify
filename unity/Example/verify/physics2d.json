@@ -1,0 +1,5 @@
+{
+  "_about": "2D: Crate_InGround starts inside the ground (pushed out), Ball_NoFloor falls out of the world, Floor_Thin is 0.02 thick: a fast ball goes through. Crate_Resting is fine.",
+  "scenes": [{"scene": "Assets/Scenes/Physics2D.unity", "seconds": 4, "settle": 2, "kill_y": -10, "max_speed": 5}],
+  "tunnel": {"speed": 40, "fall_speed": 20, "radius": 0.05}
+}

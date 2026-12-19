@@ -37,12 +37,16 @@ EXPECTED = {
     "determinism verify/determinism.json": [("determinism_split", "Leaf")],
     "replay verify/replay.json": [("replay_diverged", "Player ends")],
     "bot verify/bot.json": [("bot_stuck", "Goal_B_Pen"), ("bot_no_effect", "GoalLamp.visits")],
+    "physics verify/physics2d.json": [("physics_fell", "Ball_NoFloor"), ("physics_explosion", "Crate_InGround"), ("physics_tunnel", "Floor_Thin")],
+    "bot verify/bot2d.json": [("bot_stuck", "Goal_2")],
     "test": [("test_failed", "NoisyStartsWithAPositiveSpeed")],
 }
 # Clean things that must stay clean.
 NOT_EXPECTED = {
     "load": ["Clean.unity", "Crate.prefab", "Fine.mat"],
     "physics verify/physics.json": ["RestingCrate", "StoneWall"],
+    "physics verify/physics2d.json": ["Crate_Resting", "Ground"],
+    "bot verify/bot2d.json": ["Goal_1"],
     "ui verify/ui.json": ["Title", "Box/Play"],
     "level verify/level.json": ["Goal_Field: can't", "small ("],
     "anim": ["Idle loops", "Footstep", "\"Speed\""],

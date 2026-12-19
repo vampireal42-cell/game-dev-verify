@@ -82,7 +82,12 @@ namespace GameDevVerify
             static Vector2 Size(Vector2 body) => new Vector2(body.x * 2f, Mathf.Max(body.y, body.x * 2f));
 
             bool Overlaps(Vector2 body, Vector2 centre) =>
-                Physics2D.OverlapCapsule(centre, Size(body), CapsuleDirection2D.Vertical, 0f, mask) != null;
+                Physics2D.OverlapCapsuleAll(centre, Size(body), CapsuleDirection2D.Vertical, 0f, mask).Any(Solid);
+
+            /// <summary>What a body can't stand inside: not a trigger (a coin, a zone), and not on a moving body (the
+            /// player itself, a crate): those move out of the way or aren't there to stand in.</summary>
+            static bool Solid(Collider2D c) =>
+                c != null && !c.isTrigger && (c.attachedRigidbody == null || c.attachedRigidbody.bodyType == RigidbodyType2D.Static);
 
             public void Go()
             {
@@ -216,7 +221,7 @@ namespace GameDevVerify
                 var free = new bool[nx, ny];
                 for (int i = 0; i < nx; i++)
                     for (int j = 0; j < ny; j++)
-                        free[i, j] = Physics2D.OverlapCircle(Centre(i, j), radius * 0.98f, mask) == null;
+                        free[i, j] = !Physics2D.OverlapCircleAll(Centre(i, j), radius * 0.98f, mask).Any(Solid);
                 (int, int) Nearest(Vector2 p)
                 {
                     var best = (-1, -1);
@@ -271,14 +276,16 @@ namespace GameDevVerify
                     bool covered = rects.Any(o => o != a && Mathf.Abs(o.yMin - a.yMax) < Tol && o.xMin <= a.xMin + Tol && o.xMax >= a.xMax - Tol);
                     if (!covered) tops.Add(new Vector3(a.yMax, a.xMin, a.xMax));
                 }
-                tops = tops.OrderByDescending(t => t.x).ThenBy(t => t.y).ToList();
+                // Tops at one height (to Tol) together, left to right; only ones that touch join (a step at 1.75 and a
+                // ledge at 1.8 far to the right are two platforms).
+                tops = tops.OrderByDescending(t => Mathf.Round(t.x / Tol)).ThenBy(t => t.y).ToList();
                 var merged = new List<Vector3>();
                 foreach (var t in tops)
                 {
                     if (merged.Count > 0)
                     {
                         var last = merged[merged.Count - 1];
-                        if (Mathf.Abs(last.x - t.x) < Tol && t.y <= last.z + Tol) { last.z = Mathf.Max(last.z, t.z); merged[merged.Count - 1] = last; continue; }
+                        if (Mathf.Round(last.x / Tol) == Mathf.Round(t.x / Tol) && t.y >= last.y - Tol && t.y <= last.z + Tol) { last.z = Mathf.Max(last.z, t.z); merged[merged.Count - 1] = last; continue; }
                     }
                     merged.Add(t);
                 }

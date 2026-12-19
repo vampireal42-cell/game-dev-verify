@@ -14,6 +14,7 @@
  {"exit": 1, "fails": {"focus_unreachable": 2, "font_size": 1, "handheld_no_gamepad": 1, "offscreen": 2, "pseudo_offscreen": 2, "pseudo_text_cut": 1, "text_cut": 1}, "run": "handheld", "warns": {"contrast": 1, "overlap": 1, "pseudo_overlap": 1}},
  {"exit": 1, "fails": {"door_clearance": 1, "reach": 1, "stuck": 1}, "run": "level verify/level.json", "warns": {"budget": 1}},
  {"exit": 1, "fails": {"physics_explosion": 1, "physics_fell": 1, "physics_tunnel": 1}, "run": "physics verify/physics.json", "warns": {}},
+ {"exit": 1, "fails": {"physics_explosion": 1, "physics_fell": 1, "physics_tunnel": 1}, "run": "physics verify/physics2d.json", "warns": {}},
  {"exit": 1, "fails": {"focus_unreachable": 2, "font_size": 1, "offscreen": 3, "pseudo_offscreen": 2, "pseudo_text_cut": 1, "text_cut": 2}, "run": "ui verify/ui.json", "warns": {"contrast": 1, "overlap": 2, "pseudo_overlap": 1}},
  {"exit": 1, "fails": {"input_missing": 2, "input_unbound": 1}, "run": "input", "warns": {"input_no_gamepad": 1, "input_no_remap": 1, "input_shared": 1}},
  {"exit": 1, "fails": {"anim_broken_binding": 1, "anim_param_missing": 1, "anim_param_unknown": 2, "anim_unreachable_state": 1, "foot_float": 1, "foot_sink": 1, "foot_slide": 1, "held_through_body": 1}, "run": "anim verify/anim.json", "warns": {"anim_loop_snap": 3, "anim_no_receiver": 1, "footstep_event": 1, "loop": 1, "pop": 1}},
@@ -28,5 +29,6 @@
  {"exit": 1, "fails": {"determinism_split": 1}, "run": "determinism verify/determinism.json", "warns": {}},
  {"exit": 1, "fails": {"replay_diverged": 1}, "run": "replay verify/replay.json", "warns": {}},
  {"exit": 1, "fails": {"bot_no_effect": 1, "bot_stuck": 1}, "run": "bot verify/bot.json", "warns": {}},
+ {"exit": 1, "fails": {"bot_stuck": 1}, "run": "bot verify/bot2d.json", "warns": {}},
  {"exit": 1, "fails": {"test_failed": 1}, "run": "test", "warns": {}}
 ]

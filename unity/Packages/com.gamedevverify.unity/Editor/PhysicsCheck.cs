@@ -7,7 +7,7 @@ namespace GameDevVerify
 {
     /// <summary>
     /// gv-unity physics CONFIG: steps each scene's physics from a script (no play mode) and watches every
-    /// Rigidbody, then fires fast balls at the thin walls and floors.
+    /// Rigidbody and Rigidbody2D, then fires fast balls at the thin walls and floors (BoxCollider and BoxCollider2D).
     ///   physics_fell       a body dropped below kill_y: through the floor, or out of the world        FAIL
     ///   physics_explosion  a body faster than max_speed in the first moments: overlapping at spawn   FAIL
     ///   physics_jitter     a body still moving after settle seconds, never resting                    WARN
@@ -29,6 +29,10 @@ namespace GameDevVerify
             var tunnel = Gv.Object(config, "tunnel");
             var before = Physics.simulationMode;
             Physics.simulationMode = SimulationMode.Script;
+#if GV_PHYSICS2D
+            var before2D = Physics2D.simulationMode;
+            Physics2D.simulationMode = SimulationMode2D.Script;
+#endif
             try
             {
                 foreach (var spec in Gv.Objects(config, "scenes"))
@@ -42,6 +46,15 @@ namespace GameDevVerify
                     EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
                     int bodies = Watch(path, spec, r);
                     var probe = config.ContainsKey("tunnel") ? Tunnels(path, tunnel, r) : (0, 0);
+#if GV_PHYSICS2D
+                    EditorSceneManager.OpenScene(path, OpenSceneMode.Single);  // afresh: the 3D steps don't move 2D bodies, but the probes were added
+                    bodies += Watch2D(path, spec, r);
+                    if (config.ContainsKey("tunnel"))
+                    {
+                        var probe2D = Tunnels2D(path, tunnel, r);
+                        probe = (probe.Item1 + probe2D.Item1, probe.Item2 + probe2D.Item2);
+                    }
+#endif
                     r.Count += bodies + probe.Item1;
                     r.Lines.Add($"{System.IO.Path.GetFileName(path),-24} {bodies} bod(ies) watched; tunnel probes: {probe.Item2} of {probe.Item1} collider(s) let a ball through" +
                         (config.ContainsKey("tunnel") ? $" ({Gv.Number(tunnel, "speed", 40)} m/s into walls, {Gv.Number(tunnel, "fall_speed", 20)} m/s into floors)" : ""));
@@ -50,6 +63,9 @@ namespace GameDevVerify
             finally
             {
                 Physics.simulationMode = before;
+#if GV_PHYSICS2D
+                Physics2D.simulationMode = before2D;
+#endif
             }
             r.LookedAt = $"Looked at {r.Count} bod(ies) and collider(s).";
             return r;
@@ -164,5 +180,113 @@ namespace GameDevVerify
             foreach (var b in moving) b.isKinematic = false;
             return (targets.Count, passed);
         }
+
+#if GV_PHYSICS2D
+        /// <summary>Watch, for 2D bodies (x right, y up; "sideways" is x).</summary>
+        static int Watch2D(string scene, Dictionary<string, object> spec, Result r)
+        {
+            var ignore = Gv.Strings(spec, "ignore");
+            float seconds = (float)Gv.Number(spec, "seconds", 4), settle = (float)Gv.Number(spec, "settle", 2);
+            float killY = (float)Gv.Number(spec, "kill_y", -10), maxSpeed = (float)Gv.Number(spec, "max_speed", 5);
+            var bodies = Object.FindObjectsByType<Rigidbody2D>(FindObjectsInactive.Exclude)
+                .Where(b => b.bodyType == RigidbodyType2D.Dynamic && b.simulated && !ignore.Contains(b.name)).OrderBy(b => LoadCheck.PathOf(b.gameObject)).ToList();
+            if (bodies.Count == 0) return 0;
+            var flagged = new HashSet<Rigidbody2D>();
+            var startPos = bodies.ToDictionary(b => b, b => b.position);
+            float fastest = 0f, t = 0f;
+            string fastestName = "";
+            while (t < seconds)
+            {
+                Physics2D.Simulate(Step);
+                t += Step;
+                foreach (var b in bodies)
+                {
+                    if (flagged.Contains(b)) continue;
+                    string where = LoadCheck.PathOf(b.gameObject);
+                    float speed = b.linearVelocity.magnitude;
+                    if (b.position.y < killY)
+                    {
+                        r.Findings.Add(new Finding("physics_fell", Finding.Fail, "level", $"{scene} {where} fell below {killY} at {t:0.00} s: through the floor, or out of the world").On(where));
+                        flagged.Add(b);
+                        continue;
+                    }
+                    if (t <= 0.25f && speed > fastest)
+                    {
+                        fastest = speed;
+                        fastestName = where;
+                    }
+                    float sideways = Mathf.Abs(b.position.x - startPos[b].x);
+                    if (t <= 0.25f && speed > maxSpeed)
+                    {
+                        r.Findings.Add(new Finding("physics_explosion", Finding.Fail, "level", $"{scene} {where} shot off at {speed:0.0} units/s at {t:0.00} s (max {maxSpeed}): it starts inside another collider").On(where));
+                        flagged.Add(b);
+                    }
+                    else if (Mathf.Abs(t - 0.24f) < Step / 2f && (sideways > 0.25f || b.position.y - startPos[b].y > 0.1f))
+                    {
+                        // Unity's 2D physics pushes overlapping bodies apart by moving them, not by speed: a body at rest
+                        // that went up, or sideways, by itself was inside another collider.
+                        r.Findings.Add(new Finding("physics_explosion", Finding.Fail, "level", sideways > 0.25f
+                            ? $"{scene} {where} was pushed {sideways:0.00} units sideways in its first 0.25 s: it starts inside another collider"
+                            : $"{scene} {where} was pushed {b.position.y - startPos[b].y:0.00} units up in its first 0.25 s: it starts inside another collider").On(where));
+                        flagged.Add(b);
+                    }
+                }
+            }
+            foreach (var b in bodies.Where(b => !flagged.Contains(b) && settle < seconds))
+                if (b.IsAwake() && (b.linearVelocity.magnitude > 0.05f || Mathf.Abs(b.angularVelocity) > 10f))
+                {
+                    string where = LoadCheck.PathOf(b.gameObject);
+                    r.Findings.Add(new Finding("physics_jitter", Finding.Warn, "level", $"{scene} {where} is still moving after {seconds:0.0} s ({b.linearVelocity.magnitude:0.00} units/s): it never comes to rest").On(where));
+                }
+            r.Lines.Add($"    2D: fastest in the first 0.25 s: {(fastestName == "" ? "-" : fastestName)} {fastest:0.0} units/s");
+            return bodies.Count;
+        }
+
+        /// <summary>Tunnels, for 2D: a small ball at the thinnest side of each static BoxCollider2D.</summary>
+        static (int, int) Tunnels2D(string scene, Dictionary<string, object> cfg, Result r)
+        {
+            float speed = (float)Gv.Number(cfg, "speed", 40), fall = (float)Gv.Number(cfg, "fall_speed", 20);
+            float radius = (float)Gv.Number(cfg, "radius", 0.05);
+            int max = (int)Gv.Number(cfg, "max", 20);
+            var boxes = Object.FindObjectsByType<BoxCollider2D>(FindObjectsInactive.Exclude)
+                .Where(c => (c.attachedRigidbody == null || c.attachedRigidbody.bodyType == RigidbodyType2D.Static) && !c.isTrigger).ToList();
+            var moving = Object.FindObjectsByType<Rigidbody2D>(FindObjectsInactive.Exclude).Where(b => b.bodyType == RigidbodyType2D.Dynamic).ToList();
+            foreach (var b in moving) b.simulated = false;  // only the ball moves
+            var targets = boxes.Select(c =>
+            {
+                Vector2 size = Vector2.Scale(c.size, c.transform.lossyScale);
+                size = new Vector2(Mathf.Abs(size.x), Mathf.Abs(size.y));
+                bool floor = size.y <= size.x;
+                return (c, floor, thin: floor ? size.y : size.x);
+            }).OrderBy(x => x.thin).Take(max).ToList();
+            int passed = 0;
+            foreach (var (c, floor, thin) in targets)
+            {
+                float v = floor ? fall : speed;
+                Vector2 centre = c.transform.TransformPoint(c.offset);
+                Vector2 dir = floor ? Vector2.down : (Vector2)(-c.transform.right);
+                Vector2 start = centre - dir * (thin / 2f + radius + v * Step * 2.5f);
+                var ball = new GameObject("gv_probe_ball");
+                ball.transform.position = start;
+                ball.AddComponent<CircleCollider2D>().radius = radius;
+                var rb = ball.AddComponent<Rigidbody2D>();
+                rb.gravityScale = 0f;
+                rb.collisionDetectionMode = CollisionDetectionMode2D.Discrete;
+                rb.linearVelocity = dir * v;
+                for (int i = 0; i < 10; i++) Physics2D.Simulate(Step);
+                float travelled = Vector2.Dot((Vector2)ball.transform.position - centre, dir);
+                Object.DestroyImmediate(ball);
+                if (travelled > thin / 2f + radius)
+                {
+                    passed++;
+                    string where = LoadCheck.PathOf(c.gameObject);
+                    r.Findings.Add(new Finding("physics_tunnel", Finding.Fail, "level",
+                        $"{scene} {where} is {thin:0.00} units thick: a ball at {v:0} units/s goes straight through (thicker collider, or continuous collision detection on fast bodies)").On(where));
+                }
+            }
+            foreach (var b in moving) b.simulated = true;
+            return (targets.Count, passed);
+        }
+#endif
     }
 }

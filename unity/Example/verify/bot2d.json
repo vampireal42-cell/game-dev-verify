@@ -1,0 +1,12 @@
+{
+  "_about": "2D platformer: Goal_1 is on a ledge a jump away; Goal_2 is on top of a pillar far too tall to jump: bot_stuck.",
+  "scene": "Assets/Scenes/Bot2D.unity",
+  "mode": "platformer",
+  "body": "Player",
+  "goals": ["Goal_"],
+  "reach": 0.5,
+  "move": "<Gamepad>/leftStick",
+  "jump": "<Gamepad>/buttonSouth",
+  "stuck_seconds": 3,
+  "timeout_seconds": 30
+}

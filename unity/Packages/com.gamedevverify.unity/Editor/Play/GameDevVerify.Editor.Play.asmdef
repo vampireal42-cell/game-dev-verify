@@ -5,6 +5,7 @@
   "includePlatforms": ["Editor"],
   "autoReferenced": false,
   "defineConstraints": ["GV_INPUTSYSTEM"],
-  "versionDefines": [{"name": "com.unity.inputsystem", "expression": "1.0.0", "define": "GV_INPUTSYSTEM"}],
+  "versionDefines": [{"name": "com.unity.inputsystem", "expression": "1.0.0", "define": "GV_INPUTSYSTEM"},
+                     {"name": "com.unity.modules.physics2d", "expression": "1.0.0", "define": "GV_PHYSICS2D"}],
   "noEngineReferences": false
 }
