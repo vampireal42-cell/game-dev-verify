@@ -3,5 +3,20 @@
   "models": {"/Game/Anim/hero/SkeletalMeshes/hero": ["/Game/Anim/hero/*"]},
   "loops": ["*idle*", "*walk*", "*wave*"],
   "snap_m": 0.02,
-  "snap_deg": 5
+  "snap_deg": 5,
+  "characters": [
+    {
+      "mesh": "/Game/Walker/walker/SkeletalMeshes/walker",
+      "fps": 30,
+      "floor_y": 0.0,
+      "forward": "+y",
+      "loops": ["*Stride", "*Sink", "*Slide", "*Hover", "*Turn"],
+      "feet": [{"bone": "FootL", "sole": 0.05}, {"bone": "FootR", "sole": 0.05}],
+      "speeds": {"walkerStride": 1.0},
+      "held": [{"bone": "Sword", "tip": "Tip", "grip": "Grip", "hand": "HandR", "max_gap": 0.04,
+                "ignore_bones": ["HandR", "ForeArmR", "ArmR", "Sword", "Tip", "Grip"]}],
+      "body_radius": 0.07,
+      "radii": {"Spine": 0.15, "Hips": 0.15}
+    }
+  ]
 }

@@ -4,6 +4,7 @@ examples don't hold."""
 import contextlib
 import io
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -24,6 +25,9 @@ import png  # noqa: E402
 import sheet  # noqa: E402
 import tiles  # noqa: E402
 import anim2d  # noqa: E402
+import brief  # noqa: E402
+import anim_frames  # noqa: E402
+import grip_fit  # noqa: E402
 import rpc_audit  # noqa: E402
 
 UNITY = os.path.join(ROOT, "unity", "Example")
@@ -268,6 +272,135 @@ class Anim2D(unittest.TestCase):
             self.assertEqual([f["check"] for f in found], ["frame_size"])  # sizes differ, feet stay on the pivot
             found, _, _ = anim2d.grade_sprite({"label": "run", "frames": [frame(a, 12), None]}, pics, {})
             self.assertEqual([f["check"] for f in found], ["frame_empty"])
+
+
+class Brief(unittest.TestCase):
+    TEXT = """# Brief
+Some prose with <b>no</b> tag.
+- Doors fit <!-- gv: level verify/level.json | check=door_clearance -->
+- [ ] A menu <!-- gv: exists Assets/Menu.unity -->
+1. It's fun
+| a table | row |
+```
+- not a line
+```
+"""
+
+    def test_parse(self):
+        items = brief.parse(self.TEXT)
+        self.assertEqual([(i["line"], i["tool"], i["text"]) for i in items],
+                         [(3, "level", "Doors fit"), (4, "exists", "A menu"), (5, "", "It's fun")])
+        self.assertEqual(items[0]["args"], ["verify/level.json"])
+        self.assertEqual(items[0]["filters"], {"check": "door_clearance"})
+
+    def test_grades(self):
+        item = {"tool": "level", "args": [], "filters": {"check": "door_*"}}
+        run = {"code": 1, "count": 3, "error": "", "findings": [{"check": "door_clearance", "level": "fail", "text": "Door_A"}, {"check": "reach", "level": "fail", "text": "x"}]}
+        brief.grade_item(item, run)
+        self.assertEqual(item["grade"], "broken")
+        item = {"tool": "level", "args": [], "filters": {"check": "stuck"}}
+        brief.grade_item(item, run)
+        self.assertEqual(item["grade"], "built")
+        brief.grade_item(item, {"code": 2, "count": 0, "error": "", "findings": []})
+        self.assertEqual(item["grade"], "missing")
+        item = {"tool": "rpc", "args": [], "filters": {"check": "rpc_sender"}}
+        brief.grade_item(item, {"code": 0, "count": 1, "error": "", "findings": [{"check": "rpc_sender", "level": "warn", "text": ""}]})
+        self.assertEqual(item["grade"], "built")  # warnings break a line only with level=warn
+        item["filters"]["level"] = "warn"
+        brief.grade_item(item, {"code": 0, "count": 1, "error": "", "findings": [{"check": "rpc_sender", "level": "warn", "text": ""}]})
+        self.assertEqual(item["grade"], "broken")
+
+    def test_exists_on_both_engines(self):
+        self.assertTrue(brief.exists(UNITY, "unity", "Assets/Prefabs/Hero.prefab::Armature")[0])
+        self.assertFalse(brief.exists(UNITY, "unity", "Assets/Prefabs/Hero.prefab::Tail")[0])
+        self.assertFalse(brief.exists(UNITY, "unity", "Assets/Scenes/Pause.unity")[0])
+        self.assertTrue(brief.exists(UNREAL, "unreal", "/Game/Maps/L_Play")[0])
+        self.assertFalse(brief.exists(UNREAL, "unreal", "/Game/UI/WBP_Pause")[0])
+
+
+class AnimFrames(unittest.TestCase):
+    """The frame rules on hand-made samples: one bone chain Hips -> Foot, a held item."""
+
+    def clip(self, soles, name="walk", loops=True, speed=0.0, held=None, rot=None):
+        frames = []
+        for i, s in enumerate(soles):
+            q = rot[i] if rot else [0, 0, 0, 1]
+            fr = {"t": i / 10.0, "soles": [s], "locals": [q + [0, 1, 0], [0, 0, 0, 1, 0, -1, 0]],
+                  "globals": [[0, 1, 0], [0, 0, 0]]}
+            if held:
+                fr["held"] = [held[i]]
+            frames.append(fr)
+        return {"clip": name, "loops": loops, "fps": 30, "length": len(soles) / 10.0, "speed": speed,
+                "bones": ["Hips", "Foot"], "parents": [-1, 0], "frames": frames}
+
+    def judge(self, clip, cfg=None):
+        base = {"feet": [{"bone": "Foot"}]}
+        base.update(cfg or {})
+        found, _, _ = anim_frames.judge({"characters": [{"character": "Hero", "clips": [clip]}]}, base)
+        return sorted(f["check"] for f in found)
+
+    def test_good_walk(self):
+        self.assertEqual(self.judge(self.clip([[0, 0, 0]] * 5 + [[0, 0.1, 0]] * 5)), [])
+
+    def test_sink_and_float(self):
+        self.assertIn("foot_sink", self.judge(self.clip([[0, 0, 0], [0, -0.1, 0], [0, 0, 0]])))
+        self.assertIn("foot_float", self.judge(self.clip([[0, 0.2, 0]] * 3)))
+        self.assertNotIn("foot_float", self.judge(self.clip([[0, 0.2, 0]] * 3, name="jump"), {"airborne": ["jump*"]}) if False else
+                         self.judge(dict(self.clip([[0, 0.2, 0]] * 3, name="jump"), airborne=True)))
+
+    def test_slide(self):
+        soles = [[0, 0, z * 0.05] for z in range(6)]
+        self.assertIn("foot_slide", self.judge(self.clip(soles)))
+        self.assertNotIn("foot_slide", self.judge(self.clip(soles, speed=-0.5)))  # moving back at the clip speed
+
+    def test_pop_and_loop(self):
+        turned = [0, 0.7071, 0, 0.7071]
+        rot = [[0, 0, 0, 1], [0, 0, 0, 1], turned, turned]
+        found = self.judge(self.clip([[0, 0, 0]] * 4, rot=rot))
+        self.assertIn("pop", found)
+        self.assertIn("loop", found)
+
+    def test_held(self):
+        good = {"grip": [0, 1, 0], "hand": [0, 1.01, 0], "points": [[0.5, 1, 0]]}
+        far = {"grip": [0, 1, 0], "hand": [0, 1.2, 0], "points": [[0, 0.5, 0]]}
+        cfg = {"held": [{"item": "Gun", "max_gap": 0.04, "ignore_bones": []}]}
+        self.assertEqual(self.judge(self.clip([[0, 0, 0]] * 2, held=[good, good]), cfg), [])
+        found = self.judge(self.clip([[0, 0, 0]] * 2, held=[good, far]), cfg)
+        self.assertIn("held_grip", found)
+        self.assertIn("held_through_body", found)
+
+
+class GripFit(unittest.TestCase):
+    """A stick held at its grip points into a pillar of body beside the hand: the fit turns it away."""
+
+    def raw(self):
+        ident = {"pos": [0, 1, 0], "rot": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}
+        frames = [{"clip": "hold", "t": k / 4.0, "hand": ident, "palm": [0, 1, 0], "support": None,
+                   "segs": [[[0.3, 0, 0], [0.3, 2, 0], 0.15, "Spine"]], "aim": False, "hold": True} for k in range(4)]
+        item = {"item": "Stick", "hand": "Hand", "attached": True, "t0": {"pos": [0, 0, 0], "rot": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]},
+                "points": [[x / 10.0, 0, 0] for x in range(7)], "grip": [0, 0, 0], "fore": None, "barrel": [1, 0, 0], "up": [0, 1, 0],
+                "frames": frames}
+        return {"characters": [{"character": "Holder", "forward": [0, 0, 1],
+                                "config": {"held": [{"item": "Stick", "max_gap": 0.04}]}, "items": [item]}]}
+
+    def test_turns_out_of_the_body(self):
+        if grip_fit.np is None:
+            self.skipTest("numpy")
+        findings, lines, results = grip_fit.solve(self.raw(), max_evals=1500)
+        r = results[0]
+        self.assertGreater(r["before"]["depth"], 0.1)
+        self.assertLess(r["after"]["depth"], 0.011)
+        self.assertLess(r["after"]["grip"], 0.04)
+        self.assertTrue(r["ok"])
+        self.assertEqual([f["check"] for f in findings], ["fit"])
+        self.assertEqual(findings[0]["level"], "note")
+
+    def test_rotations(self):
+        if grip_fit.np is None:
+            self.skipTest("numpy")
+        self.assertEqual(len(grip_fit.axis_rotations()), 24)
+        R = grip_fit.rot_axis([0, 1, 0], math.pi / 2)
+        self.assertEqual(grip_fit.euler_deg(R), [0.0, 90.0, 0.0])
 
 
 class Handheld(unittest.TestCase):

@@ -122,6 +122,19 @@ namespace GameDevVerify
             r.Count += asked;
             r.Lines.Add($"{controllers.Count} controller(s), {allStates.Count} state(s), {allParams.Count} parameter(s); {asked} call(s) in code");
             r.LookedAt = $"Looked at {controllers.Count} controller(s), {r.Count - controllers.Count - asked} model(s) and {asked} call(s) in code.";
+            // Frame by frame: each character's clips sampled for core/anim_frames.py (feet, pops, loops, held items).
+            if (config.TryGetValue("characters", out var chars) && chars is List<object> list && list.Count > 0)
+            {
+                AnimFrames.Sample(list, r);
+                File.WriteAllText(Path.Combine(Report.Folder(Gv.Project), "anim_raw.json"), Json.Write(new Dictionary<string, object>
+                {
+                    ["findings"] = r.Findings.Select(f => (object)new Dictionary<string, object> { ["check"] = f.Check, ["level"] = f.Level, ["fixer"] = f.Fixer, ["text"] = f.Text, ["node"] = f.Node }).ToList(),
+                    ["lines"] = r.Lines.Select(l => (object)l).ToList(), ["count"] = r.Count, ["looked_at"] = r.LookedAt,
+                }));
+                r.Lines.Add($"sampled {list.Count} character(s); judging the frames next");
+                r.Findings.Clear();
+                r.Partial = true;
+            }
             return r;
         }
 

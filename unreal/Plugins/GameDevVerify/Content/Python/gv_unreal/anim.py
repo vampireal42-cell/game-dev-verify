@@ -118,5 +118,12 @@ def run(argv):
             if skel is not None and skel.get_path_name() not in ok_paths:
                 found.append(common.finding("anim_wrong_skeleton", "fail", "art", "%s is on the skeleton %s, but %s uses %s: it can't play it (reimport the animation onto %s, or mark the skeletons compatible)" % (
                     path.rsplit("/", 1)[-1], label(skel), mesh_path.rsplit("/", 1)[-1], label(want), label(want)), path))
-    common.finish("anim", {"count": len(seqs), "findings": found, "lines": lines,
-                           "looked_at": "Looked at %d animation sequence(s) and %d model(s)." % (len(seqs), len(cfg.get("models", {})))}, cfg)
+    looked = "Looked at %d animation sequence(s) and %d model(s)." % (len(seqs), len(cfg.get("models", {})))
+    if cfg.get("characters"):  # frame by frame: sampled here, judged by the core with Godot's rules
+        from . import anim_frames
+        raw = anim_frames.sample(cfg["characters"], found)
+        more, frame_lines, n = common.core("anim_frames").judge(raw, {})
+        found += more
+        lines += frame_lines
+        looked += " Sampled %d clip(s) of %d character(s), %d frame(s)." % (sum(len(c["clips"]) for c in raw["characters"]), len(raw["characters"]), n)
+    common.finish("anim", {"count": len(seqs), "findings": found, "lines": lines, "looked_at": looked}, cfg)

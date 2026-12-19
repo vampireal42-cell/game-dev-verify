@@ -287,7 +287,7 @@ tools/gv-unity.sh audio verify/audio.json       # loudness, clipping, 3D sounds 
 tools/gv-unity.sh monkey verify/monkey.json     # play mode: random presses per seed; exceptions, NaN, falling out
 tools/gv-unity.sh replay verify/replay.json     # play mode: recorded inputs again; do things still end the same?
 tools/gv-unity.sh bot verify/bot.json           # play mode: walks to each goal with the real controls
-tools/gv-unity.sh anim        # Animator states that never play, renamed parameters and bones, events, snapping loops
+tools/gv-unity.sh anim verify/anim.json         # Animator states that never play, renamed bones, events; each character's clips frame by frame: feet, pops, loops, held items
 tools/gv-unity.sh test        # the project's Unity Test Framework tests (--playmode for PlayMode)
 tools/gv-unity.sh export      # build list, scenes loaded by name, Resources paths, editor code in the game
 tools/gv-unity.sh health      # UnityEvents calling methods that are gone, Find("...") of missing objects, unused files
@@ -333,7 +333,7 @@ tools/gv-unreal.sh level verify/level.json      # navigation reach to every goal
 tools/gv-unreal.sh audio verify/audio.json      # loudness, clipping, sound classes, sounds heard everywhere
 tools/gv-unreal.sh physics verify/physics.json  # bodies falling out of the world, overlapping, tunnelling
 tools/gv-unreal.sh shots verify/shots.json      # screenshots against baselines (needs a GPU)
-tools/gv-unreal.sh anim verify/anim.json        # animations on the wrong skeleton, loops that jump
+tools/gv-unreal.sh anim verify/anim.json        # animations on the wrong skeleton; each character's sequences frame by frame: feet, pops, loops, held items
 tools/gv-unreal.sh ui verify/ui.json            # UMG at several screen sizes: off screen, cut text, contrast, focus
 tools/gv-unreal.sh save verify/save.json        # the game's save and load, round trip: values that don't come back
 tools/gv-unreal.sh monkey verify/monkey.json    # random input presses: Blueprint runtime errors, falling out
@@ -407,7 +407,7 @@ finding code, exactly. A planted bug it no longer finds fails the suite, and so 
 false alarm). Some example parts are clean on purpose, or are traps from real games (a mouse-only action, a
 fullscreen key with no gamepad button), so a false alarm shows up there too. After a change that should change
 what a demo finds, `demo --record` rewrites the file; read its diff before committing it. Godot: 23 runs, 60
-planted failures (run on every push). Unity: 27 runs, 83. Unreal: 23 runs, 55.
+planted failures (run on every push). Unity: 27 runs, 87. Unreal: 23 runs, 59.
 
 ## Using it with an agent studio
 

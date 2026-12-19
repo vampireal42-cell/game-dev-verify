@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- `anim` on Unity and Unreal measures every frame, as on Godot: each character in the config's `characters` has its
+  clips sampled (Unity: SampleAnimation on the prefab; Unreal: the sequence's pose at each time) and judged by
+  core/anim_frames.py with Godot's rules and limits: `foot_sink`, `foot_float`, `foot_slide`, `foot_no_stance`,
+  `footstep_event`, `pop`, `loop`, `held_grip`, `held_through_body`, `held_in_floor`, `held_support`, `held_aim`,
+  `held_roll`. Held items through the body are measured against capsules along the bones (Godot also measures the
+  skinned mesh). Both examples gain a walker with a clean stride and five broken clips (tools_dev/gen_walker_gltf.py
+  for Unreal).
+
 - `brief` on Unity and Unreal (core/brief.py, Godot's tags and grades): each line of a design brief graded built,
   broken (the finding quoted), missing or unchecked from the check its tag names, each check run once in one warm
   editor; `exists` finds files, GameObjects in scenes and prefabs (Unity) and names inside assets (Unreal). The

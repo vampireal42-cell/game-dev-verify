@@ -372,11 +372,16 @@ def cmd_check(unity, project, command, args, timeout):
     rest = list(args)
     if rest and not rest[0].startswith("-"):
         rest = ["--config", rest[0]] + rest[1:]
+    started = time.time() - 1
     rc, text = run_unity(unity, project, ["-executeMethod", "GameDevVerify.Gv.Run", "-gv", command] + rest, timeout, log,
                          graphics=command in ("shots", "sheet"))
     if command in ("tiles", "anim2d") and rc == 0:  # Unity listed the tiles or frames; reading pixels is the core's
         core = __import__(command)
         return core.main(project, args[0] if args and not args[0].startswith("-") else None)
+    if command == "anim" and rc == 0 and os.path.exists(os.path.join(project, "reports", "gv", "anim_raw.json")) \
+            and os.path.getmtime(os.path.join(project, "reports", "gv", "anim_raw.json")) >= started:
+        import anim_frames  # Unity sampled the characters' clips; the frame rules are the core's
+        return anim_frames.main(project, args[0] if args and not args[0].startswith("-") else None)
     if command == "sheet" and rc == 0:
         import sheet as core_sheet  # Unity rendered the views; the marks and the report are the core's
         return core_sheet.main(project, args[0] if args and not args[0].startswith("-") else None)
@@ -543,7 +548,7 @@ def cmd_install(target):
     return 0
 
 
-DEMO = ["load", "export", "health", "rpc", "data verify/data.json", "pieces verify/pieces.json", "sheet verify/sheet.json", "level2d verify/level2d.json", "level2d verify/topdown2d.json", "tiles verify/tiles.json", "anim2d verify/anim2d.json", "brief verify/brief.md", "handheld", "level verify/level.json", "physics verify/physics.json", "ui verify/ui.json", "input", "anim", "save verify/save.json", "shots verify/shots.json", "assets verify/assets.json",
+DEMO = ["load", "export", "health", "rpc", "data verify/data.json", "pieces verify/pieces.json", "sheet verify/sheet.json", "level2d verify/level2d.json", "level2d verify/topdown2d.json", "tiles verify/tiles.json", "anim2d verify/anim2d.json", "brief verify/brief.md", "handheld", "level verify/level.json", "physics verify/physics.json", "ui verify/ui.json", "input", "anim verify/anim.json", "save verify/save.json", "shots verify/shots.json", "assets verify/assets.json",
         "audio verify/audio.json", "monkey verify/monkey.json", "determinism verify/determinism.json",
         "replay verify/replay.json", "bot verify/bot.json", "test"]
 
