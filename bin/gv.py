@@ -308,6 +308,33 @@ def again_args(project, args, tool):
     return again
 
 
+def changed_list(project, ref, engine):
+    """`changed REF` for Unity and Unreal: the project's files changed since REF (and new ones), written one per
+    line as the load check names them (Unity: Assets/...; Unreal: /Game/... packages) to reports/gv/changed.txt.
+    Returns (path, count), or (None, why)."""
+    files = []
+    for cmd in (["diff", "--name-only", "--relative", ref], ["ls-files", "--others", "--exclude-standard"]):
+        try:
+            r = subprocess.run(["git", "-C", project] + cmd, capture_output=True, text=True, timeout=120)
+        except (OSError, subprocess.SubprocessError) as e:
+            return None, "git failed: %s" % e
+        if r.returncode != 0:
+            return None, "git %s failed: %s" % (" ".join(cmd), r.stderr.strip())
+        files += [l.strip() for l in r.stdout.splitlines() if l.strip()]
+    names = set()
+    for f in files:
+        if engine == "unity" and f.startswith("Assets/"):
+            names.add(f[:-5] if f.endswith(".meta") else f)
+        elif engine == "unreal" and f.startswith("Content/") and f.endswith((".uasset", ".umap")):
+            names.add("/Game/" + f[len("Content/"):].rsplit(".", 1)[0])
+    folder = os.path.join(project, "reports", "gv")
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, "changed.txt")
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(sorted(names)) + "\n")
+    return path, len(names)
+
+
 def run_all(project, known, args, run_one, first=("load",)):
     """`all` for an engine: FIRST, then every check with a config in verify/ (verify/ui.json runs ui ...), each
     through RUN_ONE([command, args...]) -> exit code; a table at the end. --skip a,b / --only a,b."""

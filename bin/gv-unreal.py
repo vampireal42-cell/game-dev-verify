@@ -50,6 +50,14 @@ usage: gv-unreal [--project DIR] COMMAND [args]
   all [--skip a,b] [--only a,b]
                          load, then every check with a config in verify/, in one warm editor; a table at the end
   again [COMMAND]        run the last check (or COMMAND's last run) again, as it ran: fix, then again
+  data CONFIG            data table rows, data assets and Blueprint defaults against rules (range, required,
+                         one of, unique, exists), every value side by side
+  health [CONFIG] [--changed REF --owner NAME]
+                         redirectors left by renames, assets nothing refers to; files changed outside an owner's folders
+  export [CONFIG]        what a build would drop or break: default map, cook list, data files not staged, game modules that need the editor
+  handheld [CONFIG]      a PC handheld (Steam Deck): every ui check at 1280x800, actions with no gamepad
+                         button, UI that doesn't scale, text fields that need the on-screen keyboard
+  changed [REF]          load only what changed since REF (default HEAD: uncommitted work) and what depends on it
   map                    PROJECT_MAP.md for agents: classes, fields, events, input actions, scenes or maps, assets
   warm [--idle S]        start an editor that stays open for the checks that follow (one editor start instead of
                          one per check); it quits after S seconds with none (default 300), or on: stop. Use it for a
@@ -76,7 +84,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gv  # noqa: E402  (bin/gv.py: history, post-run, dashboard, stopping a process tree; it adds core/ to the path)
 
-COMMANDS = {"load", "test", "input", "assets", "level", "audio", "shots", "physics", "anim", "ui", "save", "measure", "monkey", "determinism", "replay", "bot", "perf", "soak", "startup"}
+COMMANDS = {"load", "test", "input", "assets", "level", "audio", "shots", "physics", "anim", "ui", "save", "measure", "monkey", "determinism", "replay", "bot", "perf", "soak", "startup", "data"}
 # Checks that need the editor running (navigation builds over ticks, physics): started with -ExecCmds "py ..."
 # instead of as a commandlet, and stopped when they log GV|done.
 EDITOR_CHECKS = {"level", "shots", "physics", "ui", "save", "monkey", "determinism", "replay", "bot", "perf", "soak"}
@@ -504,7 +512,8 @@ def cmd_load(unreal, project, args, timeout):
         os.remove(out)
     skip = args[args.index("--skip") + 1] if "--skip" in args[:-1] else ""
     script = os.path.join(plugin, "Content", "Python", "gv_run.py").replace("\\", "/")
-    command = "%s load --out %s%s" % (script, out.replace("\\", "/"), (" --skip " + skip) if skip else "")
+    only = args[args.index("--only-file") + 1].replace("\\", "/") if "--only-file" in args[:-1] else ""
+    command = "%s load --out %s%s%s" % (script, out.replace("\\", "/"), (" --skip " + skip) if skip else "", (" --only-file " + only) if only else "")
     log = os.path.join(project, "Saved", "Logs", "gv-unreal-load.log")
     os.makedirs(os.path.dirname(log), exist_ok=True)
     rc, text = run_unreal(unreal, project, ["-run=pythonscript", "-script=" + command], timeout, log)
@@ -711,7 +720,7 @@ def cmd_install(target):
     return 0
 
 
-DEMO = ["load", "input", "assets verify/assets.json", "level verify/level.json", "audio verify/audio.json", "physics verify/physics.json", "shots verify/shots.json", "anim verify/anim.json", "ui verify/ui.json", "save verify/save.json", "monkey verify/monkey.json", "determinism verify/determinism.json", "replay verify/replay.json", "bot verify/bot.json", "test"]
+DEMO = ["load", "export", "health", "data verify/data.json", "handheld", "input", "assets verify/assets.json", "level verify/level.json", "audio verify/audio.json", "physics verify/physics.json", "shots verify/shots.json", "anim verify/anim.json", "ui verify/ui.json", "save verify/save.json", "monkey verify/monkey.json", "determinism verify/determinism.json", "replay verify/replay.json", "bot verify/bot.json", "test"]
 
 
 def presets_dir():
@@ -989,6 +998,28 @@ def main(argv):
         return cmd_init(project, args[0] if args else "")
     if command == "stop":
         return cmd_stop(project)
+    if command == "handheld":  # ui at 1280x800 and input for a gamepad, in one warm editor, plus text fields
+        import handheld
+        opened = not warm_pid(project) and main(["--project", project, "warm"]) == 0
+        try:
+            rc = handheld.run(project, "unreal", list(args), lambda spec: main(["--project", project] + spec))
+        finally:
+            if opened:
+                main(["--project", project, "stop"])
+        gv.record_history(project, command, args, rc)
+        import postrun as post
+        return post.main([project, str(rc)])
+    if command == "changed":
+        ref = args[0] if args and not args[0].startswith("-") else "HEAD"
+        listed, count = gv.changed_list(project, ref, "unreal")
+        if listed is None:
+            print("CHANGED NOT RUN: " + count)
+            return 2
+        if not count:
+            print("changed: nothing in the project changed since %s" % ref)
+            return 0
+        print("changed: %d file(s) since %s; loading them and what depends on them" % (count, ref), flush=True)
+        return main(["--project", project, "load", "--only-file", listed] + [a for a in args if a.startswith("-")])
     if command == "import":
         print("IMPORT: nothing to do on Unreal: assets are imported in the editor and saved as .uasset files, which "
               "git carries; after a pull, gv-unreal load opens every one (a C++ project's code is built first)")
@@ -997,6 +1028,18 @@ def main(argv):
         import flaky
         only = args[args.index("--only") + 1] if "--only" in args else ""
         return flaky.report(project, os.path.join(project, "Saved", "gv_history", "results.tsv"), only)
+    if command == "health":  # read from the project's files: no editor
+        import health_check
+        rc = health_check.main(project, "unreal", list(args))
+        gv.record_history(project, command, args, rc)
+        import postrun as post
+        return post.main([project, str(rc)])
+    if command == "export":  # read from the project's files: no editor
+        import export_check
+        rc = export_check.main(project, "unreal", args[0] if args and not args[0].startswith("-") else None)
+        gv.record_history(project, command, args, rc)
+        import postrun as post
+        return post.main([project, str(rc)])
     if command == "map":
         import project_map
         return project_map.write(project, project_map.unreal_map(project))

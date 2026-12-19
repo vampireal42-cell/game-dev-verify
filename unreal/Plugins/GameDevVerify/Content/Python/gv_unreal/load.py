@@ -18,6 +18,20 @@ def run(argv):
     registry.search_all_assets(True)
     assets = registry.get_assets_by_path(root, recursive=True)
     seen = []
+    only = _arg(argv, "--only-file")
+    if only:  # gv-unreal changed: the changed packages and everything that refers to them, however far up
+        with open(only, encoding="utf-8") as fh:
+            wanted = {l.strip() for l in fh if l.strip()}
+        ref_options = unreal.AssetRegistryDependencyOptions(include_soft_package_references=True, include_hard_package_references=True)
+        todo = list(wanted)
+        while todo:
+            for ref in registry.get_referencers(todo.pop(), ref_options) or []:
+                ref = str(ref)
+                if ref.startswith("/Game/") and ref not in wanted:
+                    wanted.add(ref)
+                    todo.append(ref)
+        assets = [a for a in assets if str(a.package_name) in wanted]
+        unreal.log("GV| %d changed package(s) and what refers to them: %d asset(s)" % (len(wanted), len(assets)))
     level_editor = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     options = unreal.AssetRegistryDependencyOptions(include_soft_package_references=True, include_hard_package_references=True,
                                                     include_searchable_names=False, include_soft_management_references=False,

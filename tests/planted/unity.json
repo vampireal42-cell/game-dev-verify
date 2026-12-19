@@ -1,5 +1,9 @@
 [
  {"exit": 1, "fails": {"load_error": 2, "load_missing_reference": 1, "load_missing_script": 2, "load_missing_shader": 1}, "run": "load", "warns": {}},
+ {"exit": 1, "fails": {"export_editor_code": 1, "export_resource_missing": 1, "export_scene_missing": 1, "export_scene_not_in_build": 1}, "run": "export", "warns": {}},
+ {"exit": 1, "fails": {"connection": 1}, "run": "health", "warns": {"node_path": 1}},
+ {"exit": 1, "fails": {"data_range": 1, "data_required": 1}, "run": "data verify/data.json", "warns": {}},
+ {"exit": 1, "fails": {"focus_unreachable": 2, "font_size": 1, "handheld_no_gamepad": 1, "offscreen": 2, "pseudo_offscreen": 2, "pseudo_text_cut": 1, "text_cut": 1}, "run": "handheld", "warns": {"contrast": 1, "overlap": 1, "pseudo_overlap": 1}},
  {"exit": 1, "fails": {"door_clearance": 1, "reach": 1, "stuck": 1}, "run": "level verify/level.json", "warns": {"budget": 1}},
  {"exit": 1, "fails": {"physics_explosion": 1, "physics_fell": 1, "physics_tunnel": 1}, "run": "physics verify/physics.json", "warns": {}},
  {"exit": 1, "fails": {"focus_unreachable": 2, "font_size": 1, "offscreen": 3, "pseudo_offscreen": 2, "pseudo_text_cut": 1, "text_cut": 2}, "run": "ui verify/ui.json", "warns": {"contrast": 1, "overlap": 2, "pseudo_overlap": 1}},

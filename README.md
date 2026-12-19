@@ -22,7 +22,7 @@ do to make them pass.
 | Engine | State |
 |---|---|
 | Godot 4.7+ | All 39 checks, in daily use and tried on six real open-source games ([docs/real-games.md](docs/real-games.md)) |
-| Unity 6 | Early: load, level, physics, input, UI, animation, save, screenshots, assets, audio, random play, bot, replays, determinism, perf, soak, startup, colours, translations in the editor in batch mode; the built player measured (`build`) |
+| Unity 6 | Early: load, level, physics, input, UI, animation, save, screenshots, assets, audio, random play, bot, replays, determinism, perf, soak, startup, colours, translations in the editor in batch mode; export, health, data, handheld, changed, the project map and flaky-test history; the built player measured (`build`) |
 | Unreal 5.9 | Early: the same set, Blueprint and C++ projects (C++ is built first), in the editor; a packaged build measured (`build`) |
 
 Reports, the dashboard, known findings and the rules are the same on all three ([docs/engines.md](docs/engines.md)).
@@ -289,6 +289,14 @@ tools/gv-unity.sh replay verify/replay.json     # play mode: recorded inputs aga
 tools/gv-unity.sh bot verify/bot.json           # play mode: walks to each goal with the real controls
 tools/gv-unity.sh anim        # Animator states that never play, renamed parameters and bones, events, snapping loops
 tools/gv-unity.sh test        # the project's Unity Test Framework tests (--playmode for PlayMode)
+tools/gv-unity.sh export      # build list, scenes loaded by name, Resources paths, editor code in the game
+tools/gv-unity.sh health      # UnityEvents calling methods that are gone, Find("...") of missing objects, unused files
+tools/gv-unity.sh data verify/data.json         # ScriptableObjects against rules, every value side by side
+tools/gv-unity.sh handheld    # every UI check at 1280x800, actions with no gamepad button, UI that doesn't scale
+tools/gv-unity.sh changed     # load only what changed since HEAD (or a ref) and what depends on it
+tools/gv-unity.sh scenarios --repeat 5          # the tests 5 times, failures retried; then flaky sorts them
+tools/gv-unity.sh map         # PROJECT_MAP.md: real class, field, action and scene names for agents
+tools/gv-unity.sh all         # load, then every check with a config in verify/, in one editor
 ```
 
 | Skill | When |
@@ -324,6 +332,13 @@ tools/gv-unreal.sh save verify/save.json        # the game's save and load, roun
 tools/gv-unreal.sh monkey verify/monkey.json    # random input presses: Blueprint runtime errors, falling out
 tools/gv-unreal.sh bot verify/bot.json          # walks to each goal with the real controls
 tools/gv-unreal.sh test       # the project's automation tests (Project.Maps.PIE plays each map)
+tools/gv-unreal.sh export     # default map, cook list, data files not staged, game modules that need the editor
+tools/gv-unreal.sh health     # redirectors left by renames, assets nothing refers to
+tools/gv-unreal.sh data verify/data.json        # data tables, data assets and Blueprint defaults against rules
+tools/gv-unreal.sh handheld   # every UI check at 1280x800, actions with no gamepad button, text fields
+tools/gv-unreal.sh changed    # load only what changed since HEAD (or a ref) and what refers to it
+tools/gv-unreal.sh map        # PROJECT_MAP.md: maps, Blueprints, widgets, input, C++ classes for agents
+tools/gv-unreal.sh all        # load, then every check with a config in verify/, in one editor
 tools/gv-unreal.sh init action-3d   # starter configs in verify/ (or topdown-3d); then measure fills them in
 tools/gv-unreal.sh measure    # the player's size and speeds, markers, cameras, rigs, widgets, input, save events
 ```
@@ -381,7 +396,7 @@ finding code, exactly. A planted bug it no longer finds fails the suite, and so 
 false alarm). Some example parts are clean on purpose, or are traps from real games (a mouse-only action, a
 fullscreen key with no gamepad button), so a false alarm shows up there too. After a change that should change
 what a demo finds, `demo --record` rewrites the file; read its diff before committing it. Godot: 23 runs, 60
-planted failures (run on every push). Unity: 15 runs, 49. Unreal: 15 runs, 36.
+planted failures (run on every push). Unity: 19 runs, 66. Unreal: 19 runs, 47.
 
 ## Using it with an agent studio
 

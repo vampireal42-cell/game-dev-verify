@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Unity and Unreal catch up with Godot, second part: `export` (Unity: the build list, scenes loaded by name that
+  aren't in it, Resources paths, StreamingAssets files, UnityEditor code outside an Editor folder; Unreal: the
+  default map, the cook list, data files that aren't staged, game modules that depend on editor modules),
+  `health` (UnityEvents calling methods that are gone, Find of objects no scene has, redirectors, unused files,
+  files changed outside an owner's folders), `data` (Godot's rules in core/data_check.py: ScriptableObjects;
+  data tables, data assets and Blueprint defaults), `handheld` (ui at 1280x800, input for a gamepad, UI that
+  doesn't scale, text fields) and `changed` (the load check on what changed since a git ref and what depends
+  on it). The examples plant a bug for each; the planted suites now hold 19 runs on each engine. Unreal's
+  example has no redirector (5.9 fixes references on rename): a unit test covers it.
+
 - Unity and Unreal catch up with Godot, first part: `map` (PROJECT_MAP.md for agents, read from the project's
   files: classes with their fields, events and methods, input actions, scenes or maps and what's in them,
   tags and layers, Blueprints, widgets, data assets, C++ classes), `again`, `all` (load, then every check

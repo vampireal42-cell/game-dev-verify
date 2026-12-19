@@ -1,5 +1,9 @@
 [
  {"exit": 1, "fails": {"load_missing_class": 1, "load_missing_reference": 4}, "run": "load", "warns": {"load_empty_mesh": 1}},
+ {"exit": 1, "fails": {"export_data_left": 1, "export_map_missing": 1, "export_map_not_cooked": 1}, "run": "export", "warns": {}},
+ {"exit": 0, "fails": {}, "run": "health", "warns": {}},
+ {"exit": 1, "fails": {"data_range": 1, "data_required": 1}, "run": "data verify/data.json", "warns": {}},
+ {"exit": 1, "fails": {"contrast": 1, "focus_unreachable": 1, "font_size": 1, "handheld_no_gamepad": 1, "offscreen": 1, "text_cut": 1}, "run": "handheld", "warns": {"focus_start": 1}},
  {"exit": 1, "fails": {"input_unbound": 1}, "run": "input", "warns": {"input_no_gamepad": 1, "input_no_remap": 1, "input_shared": 1}},
  {"exit": 1, "fails": {"credits_missing": 1, "model_pivot": 1, "model_size": 2, "model_upright": 1, "texture_pixel_art": 1}, "run": "assets verify/assets.json", "warns": {"credits_ai_blank": 1, "texture_grid": 1, "texture_size": 1}},
  {"exit": 1, "fails": {"door_clearance": 1, "reach": 2, "stuck": 1}, "run": "level verify/level.json", "warns": {"budget": 1}},

@@ -1,0 +1,6 @@
+{
+  "sets": [{"name": "items", "files": ["/Game/Data/Items/BP_Item_*"], "class": "BP_ItemData",
+            "fields": {"Id": {"required": true}, "Title": {"required": true}, "Weight": {"min": 0, "max": 50},
+                       "Kind": {"one_of": ["tool", "food"]}},
+            "unique": ["Id"], "table": ["Id", "Title", "Weight", "Kind"]}]
+}

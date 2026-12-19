@@ -1,0 +1,6 @@
+{
+  "sets": [{"name": "items", "files": ["Assets/Data/Items/*.asset"], "class": "ItemData",
+            "fields": {"id": {"required": true}, "title": {"required": true}, "weight": {"min": 0, "max": 50},
+                       "kind": {"one_of": ["tool", "food"]}},
+            "unique": ["id"], "table": ["id", "title", "weight", "kind"]}]
+}

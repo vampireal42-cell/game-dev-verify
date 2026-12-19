@@ -50,6 +50,14 @@ usage: gv-unity [--project DIR] COMMAND [args]
   all [--skip a,b] [--only a,b]
                          load, then every check with a config in verify/, in one warm editor; a table at the end
   again [COMMAND]        run the last check (or COMMAND's last run) again, as it ran: fix, then again
+  data CONFIG            ScriptableObject assets against rules (range, required, one of, unique, exists),
+                         every value side by side
+  health [CONFIG] [--changed REF --owner NAME]
+                         UnityEvents calling methods that are gone, Find("...") of objects no scene has, unused files; files changed outside an owner's folders
+  export [CONFIG]        what a build would drop or break: build list, scenes loaded by name, Resources, StreamingAssets, editor code in the game
+  handheld [CONFIG]      a PC handheld (Steam Deck): every ui check at 1280x800, actions with no gamepad
+                         button, UI that doesn't scale, text fields that need the on-screen keyboard
+  changed [REF]          load only what changed since REF (default HEAD: uncommitted work) and what depends on it
   map                    PROJECT_MAP.md for agents: classes, fields, events, input actions, scenes or maps, assets
   warm [--idle S]        start an editor that stays open for the checks that follow (one editor start instead of
                          one per check); it quits after S seconds with none (default 300), or on: stop
@@ -519,7 +527,7 @@ def cmd_install(target):
     return 0
 
 
-DEMO = ["load", "level verify/level.json", "physics verify/physics.json", "ui verify/ui.json", "input", "anim", "save verify/save.json", "shots verify/shots.json", "assets verify/assets.json",
+DEMO = ["load", "export", "health", "data verify/data.json", "handheld", "level verify/level.json", "physics verify/physics.json", "ui verify/ui.json", "input", "anim", "save verify/save.json", "shots verify/shots.json", "assets verify/assets.json",
         "audio verify/audio.json", "monkey verify/monkey.json", "determinism verify/determinism.json",
         "replay verify/replay.json", "bot verify/bot.json", "test"]
 
@@ -688,6 +696,51 @@ def main(argv):
         import flaky
         only = args[args.index("--only") + 1] if "--only" in args else ""
         return flaky.report(project, os.path.join(project, "Library", "gv_history", "results.tsv"), only)
+    if command == "handheld":  # ui at 1280x800 and input for a gamepad, in one warm editor, plus text fields
+        import handheld
+        opened = not warm_pid(project) and main(["--project", project, "warm"]) == 0
+        try:
+            rc = handheld.run(project, "unity", list(args), lambda spec: main(["--project", project] + spec))
+        finally:
+            if opened:
+                main(["--project", project, "stop"])
+        gv.record_history(project, command, args, rc)
+        import postrun as post
+        return post.main([project, str(rc)])
+    if command == "changed":
+        ref = args[0] if args and not args[0].startswith("-") else "HEAD"
+        listed, count = gv.changed_list(project, ref, "unity")
+        if listed is None:
+            print("CHANGED NOT RUN: " + count)
+            return 2
+        if not count:
+            print("changed: nothing in the project changed since %s" % ref)
+            return 0
+        print("changed: %d file(s) since %s; loading them and what depends on them" % (count, ref), flush=True)
+        return main(["--project", project, "load", "--only-file", listed] + [a for a in args if a.startswith("-")])
+    if command == "data":  # read from the project's files: no editor
+        import json as _json
+        import data_check
+        if not args or args[0].startswith("-"):
+            print("usage: gv-unity data verify/data.json  (sets of ScriptableObject assets and their rules)", file=sys.stderr)
+            return 2
+        cfg = _json.load(open(os.path.join(project, args[0]), encoding="utf-8"))
+        rc = data_check.finish(project, data_check.unity(project, cfg), cfg)
+        gv.record_history(project, command, args, rc)
+        import postrun as post
+        return post.main([project, str(rc)])
+    if command == "health":  # read from the project's files: no editor
+        import health_check
+        rc = health_check.main(project, "unity", list(args))
+        gv.record_history(project, command, args, rc)
+        import postrun as post
+        return post.main([project, str(rc)])
+    if command == "export":  # read from the project's files: no editor
+        import export_check
+        rc = export_check.main(project, "unity", args[0] if args and not args[0].startswith("-") else None)
+        gv.record_history(project, command, args, rc)
+        import postrun as post
+        return post.main([project, str(rc)])
     if command == "map":
         import project_map
         return project_map.write(project, project_map.unity_map(project))

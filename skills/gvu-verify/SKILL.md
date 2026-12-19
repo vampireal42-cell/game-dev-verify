@@ -32,6 +32,13 @@ the project again (it also quits by itself after 5 idle minutes).
    | Anything that runs every frame or spawns things | `/gvu-perf`: perf (frame time, hitches), startup (load time, memory), soak (objects piling up over minutes) |
    | Input actions, controls code, Player settings | `tools/gv-unity.sh input`: `input_missing` (an action or Input Manager axis the code asks for doesn't exist), `input_legacy_disabled` / `input_system_disabled` (the Active Input Handling setting turns off what the code uses), unbound, shared, no gamepad, no rebinding |
 
+   | Scenes in the build, scene loads by name, Resources, StreamingAssets, editor code | `tools/gv-unity.sh export` (no editor start): `export_scene_not_in_build` (`LoadScene("Credits")` with Credits not in Build Profiles: add it, don't change the name in code unless it's a typo), `export_resource_missing`, `export_data_missing`, `export_editor_code` (UnityEditor outside an Editor folder or `#if UNITY_EDITOR`: compiles here, breaks the build) |
+   | Buttons and other UnityEvents, renamed methods, objects found by name | `tools/gv-unity.sh health` (no editor start): `connection` (an event calls a method its script no longer has: point it at the new name), `node_path` (`Find("...")` of an object no scene has), unused files (notes: ask before deleting) |
+   | ScriptableObject data (items, enemies, levels) | `tools/gv-unity.sh data verify/data.json` (no editor start): ranges, required fields, allowed values, unique ids, references that exist, and a table of every value side by side |
+   | Anything a Steam Deck player sees or presses | `tools/gv-unity.sh handheld`: every ui check at 1280x800, `handheld_no_gamepad`, `handheld_stretch` (no Canvas Scaler, or Constant Pixel Size), text fields that need the on-screen keyboard |
+
+   A quick look at only what changed: `tools/gv-unity.sh changed` loads what changed since HEAD (or `changed main`) and everything that depends on it. Before guessing a class, field, action or scene name, read `PROJECT_MAP.md` (`tools/gv-unity.sh map` writes it).
+
 3. After changes to controls, movement, physics or levels, play it: `/gvu-playtest` (random input, recorded replays, determinism, in real play mode).
 4. If the project has tests: `tools/gv-unity.sh test` runs the EditMode tests (`--playmode` for PlayMode). `test_failed` quotes the test and its message. It needs the Unity Test Framework package (`com.unity.test-framework`); without it the run is "not run".
 5. Each run takes about 10 to 30 seconds (Unity starts each time). Quote the "Looked at" line and every fail finding.

@@ -15,6 +15,7 @@ namespace GameDevVerify
     ///   load_broken_asset      an asset file that doesn't load                                    FAIL
     ///   load_missing_shader    a material whose shader is missing (it renders pink)               FAIL
     /// Config (verify/load.json, optional): {"skip": ["Assets/ThirdParty"], "assets": true}
+    /// --only-file FILE (gv-unity changed): only the paths listed in FILE and every asset that depends on one.
     /// </summary>
     public static class LoadCheck
     {
@@ -24,7 +25,13 @@ namespace GameDevVerify
             var skip = Gv.Strings(config, "skip");
             string skipArg = Gv.Arg(args, "--skip");
             if (skipArg != null) skip.AddRange(skipArg.Split(','));
-            bool Skipped(string path) => skip.Any(s => s.Length > 0 && path.StartsWith(s));
+            string onlyFile = Gv.Arg(args, "--only-file");
+            HashSet<string> only = onlyFile != null && System.IO.File.Exists(onlyFile)
+                ? new HashSet<string>(System.IO.File.ReadAllLines(onlyFile).Select(l => l.Trim()).Where(l => l.Length > 0))
+                : null;
+            // An asset is wanted when it changed or depends on something that did (a scene using a changed script).
+            bool Wanted(string path) => only == null || only.Contains(path) || AssetDatabase.GetDependencies(path, true).Any(only.Contains);
+            bool Skipped(string path) => skip.Any(s => s.Length > 0 && path.StartsWith(s)) || !Wanted(path);
             if (EditorUtility.scriptCompilationFailed)
                 r.Findings.Add(new Finding("load_compile", Finding.Fail, "code", "scripts have compile errors: Unity can't enter play mode or build"));
 
@@ -80,7 +87,8 @@ namespace GameDevVerify
                     }
                 }
                 r.Count = scenes + prefabs + assets;
-                r.Lines.Add($"{scenes} scene(s), {prefabs} prefab(s), {assets} other asset(s)");
+                r.Lines.Add($"{scenes} scene(s), {prefabs} prefab(s), {assets} other asset(s)"
+                            + (only != null ? $", from {only.Count} changed file(s) and what depends on them" : ""));
                 r.LookedAt = $"Looked at {scenes} scene(s), {prefabs} prefab(s) and {assets} other asset(s).";
             }
             finally
