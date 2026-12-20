@@ -18,7 +18,8 @@ namespace GameDevVerify
     /// <summary>
     /// gv-unity ui CONFIG: lays out each uGUI screen at several screen sizes (under its CanvasScaler) and
     /// checks what a player would hit, as Godot's ui check does:
-    ///   offscreen, text_cut, overlap, font_size, contrast, focus_start, focus_unreachable, touch_small,
+    ///   offscreen, text_cut, overlap, font_size, contrast, focus_start (scenes; a prefab without an EventSystem of its
+    ///   own is opened by the game, which chooses the start), focus_unreachable, touch_small,
     ///   touch_crowded, and pseudo_text_cut / pseudo_overlap with every string 40% longer.
     /// Config (verify/ui.json):
     ///   {"screens": [{"scene": "Assets/Scenes/Menu.unity"}, {"prefab": "Assets/UI/Pause.prefab"}],
@@ -150,7 +151,7 @@ namespace GameDevVerify
                 }
                 if (config.TryGetValue("touch", out var t) && t is Dictionary<string, object> touch) Touch(items, touch, file, size, add);
             }
-            if (focus && !(config.TryGetValue("gamepad", out var g) && g is bool gb && !gb)) Focus(file, asset, add);
+            if (focus && !(config.TryGetValue("gamepad", out var g) && g is bool gb && !gb)) Focus(file, asset, prefab != null, add);
             r.Lines.Add($"{tag,-42} {items.Count,3} controls, {r.Findings.Count - before} finding(s)");
         }
 
@@ -288,12 +289,16 @@ namespace GameDevVerify
         static string Short(string s) => s == null ? "" : (s.Length > 60 ? s.Substring(0, 60) + "..." : s);
 
         /// <summary>Gamepad and keyboard: something selected at the start, and every control reachable from it.</summary>
-        static void Focus(string file, string asset, System.Action<string, string, string, string, string> add)
+        static void Focus(string file, string asset, bool prefab, System.Action<string, string, string, string, string> add)
         {
             var selectables = Object.FindObjectsByType<Selectable>(FindObjectsInactive.Exclude).Where(s => s.interactable && s.navigation.mode != Navigation.Mode.None).ToList();
             if (selectables.Count == 0) return;
             var es = Object.FindAnyObjectByType<EventSystem>();
             GameObject first = es != null ? es.firstSelectedGameObject : null;
+            if (first == null && prefab && es == null)
+                // A menu kept as a prefab has no EventSystem of its own: the scene's one, and the menu's own script
+                // when it opens, choose the start. Reachability is still checked, from the top control.
+                first = selectables.OrderBy(s => -s.transform.position.y).ThenBy(s => s.transform.position.x).First().gameObject;
             if (first == null)
             {
                 add("focus_start", Finding.Warn, $"{file}: nothing is selected when the screen opens, so a gamepad can't start (set the EventSystem's First Selected, or call Select() on open)", $"start:{asset}", "");

@@ -19,6 +19,7 @@ tools/gv-unity.sh audio verify/audio.json       # loudness, clipping, 3D sounds 
 tools/gv-unity.sh monkey verify/monkey.json     # play mode: random presses per seed; exceptions, NaN, falling out
 tools/gv-unity.sh replay verify/replay.json     # play mode: recorded inputs again; do things still end the same?
 tools/gv-unity.sh bot verify/bot.json           # play mode: walks to each goal with the real controls
+                                                # ("runs": every level; platformer: "hazards", "movers")
 tools/gv-unity.sh anim verify/anim.json         # Animator states that never play, renamed bones, events; each character's clips frame by frame: feet, pops, loops, held items
 tools/gv-unity.sh fit verify/anim.json          # where each held item should sit in the hand over every frame; --write puts it in the prefab
 tools/gv-unity.sh coop verify/coop.json         # a host and clients, each a built player (Netcode for GameObjects): steps, desync, lag

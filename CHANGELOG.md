@@ -7,6 +7,13 @@
   gaps): at a gap with one nearby the bot waits until it closes the gap, walks on, rides it and walks off at the
   far side. A new example course (examples/play/hazards.tscn) has a spiked pit and a moving platform the bot must
   finish. Unity and Unreal follow with the platformer starter's port.
+- bot (Unity): the same platformer abilities as Godot's: "hazards" (objects whose colliders hurt) are jumped like
+  gaps, "movers" are waited for and ridden, "jump_hold" holds jump long enough for the game's full jump, and the
+  floor ahead is looked for from the player's middle (as Godot's bot does). "runs" plays several scenes in one
+  config (every level of a game), and goals are played in the order the config lists them.
+- ui (Unity): a menu kept as a prefab has no EventSystem of its own, so the check no longer warns that nothing
+  is selected when it opens (the game's scene and the menu's own script choose that); every control is still
+  checked to be reachable.
 - physics (Godot): "moving" bodies (a patrolling enemy, a lift) are watched for falling through floors and
   flying apart, but not for settling: they never settle, and that's not jitter.
 - level2d (Godot and Unity) knows the jump arc: a ledge that is higher *and* far away is reached only if the arc

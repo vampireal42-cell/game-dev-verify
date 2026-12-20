@@ -21,6 +21,13 @@ namespace GameDevVerify
     /// sets off for the goal and effect_seconds after it arrives; unchanged (or not "equals") is bot_no_effect, FAIL.
     /// property: position, position.x/y/z, active, or Component.member (a field or property, by reflection).
     /// The route is saved as a replay in reports/gv/bot/.
+    /// "runs": [{"name": "level_1", "scene": "Assets/Scenes/Level_1.unity", "goals": ["Coin_5", "Goal_Exit"]}, ...]: several
+    /// runs in one config (every level of a game), each with its own keys over the shared ones. Goals are played in
+    /// the order listed (names matching one prefix, by name).
+    /// Platformer extras: "jump_hold": 0.3 (seconds jump is held: long enough for the game's full jump),
+    /// "hazards": ["Hazards", "Enemies"] (objects whose colliders hurt: spikes, enemies; their
+    /// rectangles are jumped like gaps, seen up to three reaches ahead), "movers": ["Movers"] (moving platforms that
+    /// close gaps: at a gap with one nearby the bot waits until it closes the gap, walks on, rides it and walks off).
     /// "mode": "platformer": a side-on 2D game (x right, y up; Rigidbody2D and Collider2D). No NavMesh: the bot pushes
     /// the stick left or right toward the goal and holds jump (0.3 s) when it's on the ground and blocked, the goal is
     /// above and near, or there's no floor a step ahead; with no progress for half the stuck time it backs off.
@@ -30,14 +37,36 @@ namespace GameDevVerify
     /// </summary>
     class BotCheck : IPlayCheck
     {
-        readonly Dictionary<string, object> c;
+        readonly Dictionary<string, object> config;
+        readonly List<Dictionary<string, object>> runs;
 
-        public BotCheck(string[] args, Dictionary<string, object> config) => c = config;
+        public BotCheck(string[] args, Dictionary<string, object> config)
+        {
+            this.config = config;
+            runs = Gv.Objects(config, "runs");
+            if (runs.Count == 0) runs = new List<Dictionary<string, object>> { new Dictionary<string, object>() };
+        }
 
-        public int Runs => 1;
+        public int Runs => runs.Count;
+
+        /// <summary>Run `i`'s config: the shared keys, with the run's own over them.</summary>
+        Dictionary<string, object> Cfg(int i)
+        {
+            var merged = new Dictionary<string, object>(config);
+            merged.Remove("runs");
+            foreach (var kv in runs[i]) merged[kv.Key] = kv.Value;
+            return merged;
+        }
+
+        string RunName(int i)
+        {
+            var c = Cfg(i);
+            return c.TryGetValue("name", out var n) && n is string ns ? ns : Path.GetFileNameWithoutExtension(c.TryGetValue("scene", out var sc) ? sc as string ?? "scene" : "scene");
+        }
 
         public PlayPlan Plan(int run)
         {
+            var c = Cfg(run);
             var p = Play.Plan(c, (int)Gv.Number(c, "seed", 1));
             p.StopOnError = false;
             p.Frames = (int)(Gv.Number(c, "timeout_seconds", 60) * 60);
@@ -47,7 +76,9 @@ namespace GameDevVerify
             string jump = c.TryGetValue("jump", out var j) ? j as string : "<Gamepad>/buttonSouth";
             bool cameraRelative = c.TryGetValue("camera_relative", out var cr) && cr is bool crb && crb;
             bool platformer = c.TryGetValue("mode", out var md) && md as string == "platformer";
-            int escape = 0, escapeDir = 1;
+            int escape = 0, escapeDir = 1, waited = 0, jumpHold = (int)(Gv.Number(c, "jump_hold", 0.3) * 60);
+            var hazards = Gv.Strings(c, "hazards").ToList();
+            var movers = Gv.Strings(c, "movers").ToList();
             float reach = (float)Gv.Number(c, "reach", 1.0), climb = (float)Gv.Number(Gv.Object(c, "agent"), "climb", 0.25);
             int stuckFrames = (int)(Gv.Number(c, "stuck_seconds", 4) * 60);
             var goalNames = Gv.Strings(c, "goals").DefaultIfEmpty("Goal_").ToList();
@@ -70,8 +101,8 @@ namespace GameDevVerify
                 if (goals == null)
                 {
                     player = GameObject.Find(body);
-                    goals = UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
-                        .Where(t => goalNames.Any(g => g.EndsWith("_") ? t.name.StartsWith(g) : t.name == g)).OrderBy(t => t.name).ToList();
+                    var all = UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                    goals = goalNames.SelectMany(g => all.Where(t => g.EndsWith("_") ? t.name.StartsWith(g) : t.name == g).OrderBy(t => t.name)).Distinct().ToList();
                     if (player == null || goals.Count == 0)
                     {
                         s.Extra["missing"] = player == null ? $"no object called {body} (set \"body\")" : $"no goal called {string.Join(" or ", goalNames)} (set \"goals\")";
@@ -147,8 +178,9 @@ namespace GameDevVerify
                 }
                 if (platformer)
                 {
-                    SteerPlatformer(s, player, goal.position, reach, move, jump, recent, ref lastStick, ref jumpUntil, ref jumping,
-                        ref escape, ref escapeDir, s.Frame - bestFrame, stuckFrames);
+                    if (SteerPlatformer(s, player, goal.position, reach, move, jump, recent, ref lastStick, ref jumpUntil, ref jumping,
+                        ref escape, ref escapeDir, s.Frame - bestFrame, stuckFrames, hazards, movers, ref waited, jumpHold))
+                        bestFrame = s.Frame;  // waiting for a moving platform isn't being stuck
                     return;
                 }
                 if (s.Frame - lastPathFrame >= 15)
@@ -194,9 +226,11 @@ namespace GameDevVerify
 
         static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0, v.z);
 
-        /// <summary>Godot's platformer bot, in Unity: left or right toward the goal; jump when it's needed.</summary>
-        static void SteerPlatformer(PlaySession s, GameObject player, Vector3 goal, float reach, string move, string jump, Queue<Vector3> recent,
-            ref Vector2 lastStick, ref int jumpUntil, ref bool jumping, ref int escape, ref int escapeDir, int sinceBest, int stuckFrames)
+        /// <summary>Godot's platformer bot, in Unity: left or right toward the goal; jump when it's needed; wait at a gap a
+        /// moving platform crosses. Returns true while it waits.</summary>
+        static bool SteerPlatformer(PlaySession s, GameObject player, Vector3 goal, float reach, string move, string jump, Queue<Vector3> recent,
+            ref Vector2 lastStick, ref int jumpUntil, ref bool jumping, ref int escape, ref int escapeDir, int sinceBest, int stuckFrames,
+            List<string> hazards, List<string> movers, ref int waited, int jumpHold)
         {
             Vector3 pos = player.transform.position;
             float dx = goal.x - pos.x;
@@ -212,16 +246,25 @@ namespace GameDevVerify
                 dir = dir == 0 ? escapeDir : -dir;
                 escape--;
             }
-            var stick = new Vector2(dir, 0);
+            bool onGround = OnGround2D(player);
+            bool gap = dir != 0 && onGround && !jumping && GapAhead2D(player, dir, reach, hazards);
+            bool wait = gap && escape == 0 && movers.Count > 0 && waited < 15 * 60 && MoverNear2D(player, dir, reach, movers);
+            waited = wait ? waited + 1 : (gap ? waited : 0);
+            var stick = new Vector2(wait ? 0 : dir, 0);
             if (stick != lastStick)
             {
                 lastStick = stick;
-                s.Set(move, new List<object> { (double)dir, 0.0 });
+                s.Set(move, new List<object> { (double)stick.x, 0.0 });
             }
             recent.Enqueue(pos);
             if (recent.Count > 12) recent.Dequeue();
+            if (wait)
+            {
+                recent.Clear();  // standing still on purpose: not blocked when the way opens
+                return true;
+            }
             bool blocked = recent.Count == 12 && Vector2.Distance(recent.Peek(), pos) < reach * 0.1f;
-            if (string.IsNullOrEmpty(jump)) return;
+            if (string.IsNullOrEmpty(jump)) return false;
             if (jumping)
             {
                 if (s.Frame >= jumpUntil)
@@ -229,15 +272,16 @@ namespace GameDevVerify
                     s.Set(jump, 0.0);
                     jumping = false;
                 }
-                return;
+                return false;
             }
             bool wantsUp = goal.y > pos.y + reach && Mathf.Abs(dx) < reach * 4f;
-            if (OnGround2D(player) && (blocked || wantsUp || (dir != 0 && GapAhead2D(player, dir, reach))))
+            if (onGround && (blocked || wantsUp || gap))
             {
                 s.Set(jump, 1.0);
                 jumping = true;
-                jumpUntil = s.Frame + 18;
+                jumpUntil = s.Frame + jumpHold;
             }
+            return false;
         }
 
         static bool OnGround2D(GameObject player)
@@ -255,20 +299,62 @@ namespace GameDevVerify
 #endif
         }
 
-        static bool GapAhead2D(GameObject player, int dir, float reach)
+        /// <summary>No floor a step ahead, or something harmful ("hazards") on the way there: a gap to jump.</summary>
+        static bool GapAhead2D(GameObject player, int dir, float reach, List<string> hazards)
         {
 #if GV_PHYSICS2D
             var col = player.GetComponent<Collider2D>();
             if (col == null) return false;
             var b = col.bounds;
-            var from = new Vector2(b.center.x + dir * (b.extents.x + reach * 1.5f), b.min.y + 0.1f);
+            // From the middle, as Godot's bot: a drop deeper than about six reaches below the middle is a gap to jump.
+            var from = new Vector2(b.center.x + dir * reach * 1.5f, b.center.y);
+            float floor = float.NaN;
             foreach (var hit in Physics2D.RaycastAll(from, Vector2.down, reach * 6f))
-                if (hit.collider != null && !hit.collider.isTrigger && hit.collider.attachedRigidbody != col.attachedRigidbody) return false;
-            return true;
+                if (hit.collider != null && !hit.collider.isTrigger && hit.collider.attachedRigidbody != col.attachedRigidbody && !IsUnder(hit.collider, hazards))
+                {
+                    floor = hit.point.y;
+                    break;
+                }
+            if (float.IsNaN(floor)) return true;
+            // The stretch ahead (up to 3 reaches), from the player's middle down to that floor: anything harmful there
+            // (spikes, an enemy walking this way) is a gap to jump.
+            float x0 = b.center.x + dir * reach * 0.5f, x1 = b.center.x + dir * reach * 3f;
+            var ahead = new Rect(Mathf.Min(x0, x1), floor - reach, Mathf.Abs(x1 - x0), b.center.y + reach - (floor - reach));
+            return Rects2D(hazards).Any(r => r.Overlaps(ahead));
 #else
             return false;
 #endif
         }
+
+        /// <summary>A moving platform ("movers") within 12 reaches ahead, or under the player, at about its height.</summary>
+        static bool MoverNear2D(GameObject player, int dir, float reach, List<string> movers)
+        {
+            var p = player.transform.position;
+            float span = reach * 12f;
+            var ahead = new Rect(dir > 0 ? p.x - reach : p.x - span, p.y - reach * 5f, span + reach, reach * 10f);
+            return Rects2D(movers).Any(r => r.Overlaps(ahead));
+        }
+
+        /// <summary>World rectangles of the enabled colliders under the named objects (an object's name, or a path).</summary>
+        static List<Rect> Rects2D(List<string> names)
+        {
+            var o = new List<Rect>();
+#if GV_PHYSICS2D
+            foreach (var name in names)
+            {
+                var go = GameObject.Find(name);
+                if (go == null) continue;
+                foreach (var c in go.GetComponentsInChildren<Collider2D>())
+                    if (c.enabled) o.Add(new Rect(c.bounds.min, c.bounds.size));
+            }
+#endif
+            return o;
+        }
+
+#if GV_PHYSICS2D
+        static bool IsUnder(Collider2D c, List<string> names) =>
+            names.Any(n => { var go = GameObject.Find(n); return go != null && c.transform.IsChildOf(go.transform); });
+#endif
 
         /// <summary>The watched value now, as JSON: a number, a bool, a string or null (object or member gone).</summary>
         public static object Watch(Dictionary<string, object> w)
@@ -307,19 +393,37 @@ namespace GameDevVerify
             return Equals(a, b);
         }
 
-        public Result Finish(List<Dictionary<string, object>> runs)
+        public Result Finish(List<Dictionary<string, object>> results)
         {
+            if (results.Count == 1) return FinishRun(0, results[0], "");
             var r = new Result();
-            var run = runs[0];
+            int frames = 0, played = 0;
+            for (int i = 0; i < results.Count; i++)
+            {
+                var one = FinishRun(i, results[i], RunName(i) + ": ");
+                r.Count += one.Count;
+                r.Findings.AddRange(one.Findings);
+                r.Lines.AddRange(one.Lines.Select(l => $"{RunName(i),-12} {l}"));
+                frames += Convert.ToInt32(results[i]["frames"]);
+                played += one.Lines.Count - 1;
+            }
+            r.LookedAt = $"Played {results.Count} runs towards {played} goal(s) in {frames / 60.0:0.0} s of game time.";
+            return r;
+        }
+
+        Result FinishRun(int index, Dictionary<string, object> run, string label)
+        {
+            var c = Cfg(index);
+            var r = new Result();
             var extra = run.TryGetValue("extra", out var e) ? e as Dictionary<string, object> : new Dictionary<string, object>();
             if (extra.TryGetValue("missing", out var missing))
             {
                 r.Count = 1;
-                r.Findings.Add(new Finding("bot_missing", Finding.Fail, "", missing as string));
+                r.Findings.Add(new Finding("bot_missing", Finding.Fail, "", label + missing as string));
                 r.LookedAt = "Found nothing to play towards.";
                 return r;
             }
-            string scene = Path.GetFileNameWithoutExtension(run["scene"] as string ?? "scene");
+            string scene = runs.Count > 1 ? RunName(index) : Path.GetFileNameWithoutExtension(run["scene"] as string ?? "scene");
             string route = Play.SaveReplay($"reports/gv/bot/{scene}.json", run);
             var goals = Play.Dicts(extra, "goals");
             foreach (var g in goals)
@@ -330,24 +434,24 @@ namespace GameDevVerify
                 r.Lines.Add($"{g["goal"],-20} {g["outcome"],-8} after {seconds:0.0} s");
                 if ((string)g["outcome"] == "stuck")
                     r.Findings.Add(new Finding("bot_stuck", Finding.Fail, "layout",
-                        $"{g["goal"]}: the bot got no closer for {Gv.Number(c, "stuck_seconds", 4):0} s; it stopped at ({pos.x:0.#}, {pos.y:0.#}, {pos.z:0.#}), {Convert.ToDouble(g["left"]):0.#} m away (blocked, or no way there? check gv-unity level)").On(g["goal"] as string));
+                        $"{label}{g["goal"]}: the bot got no closer for {Gv.Number(c, "stuck_seconds", 4):0} s; it stopped at ({pos.x:0.#}, {pos.y:0.#}, {pos.z:0.#}), {Convert.ToDouble(g["left"]):0.#} m away (blocked, or no way there? check gv-unity level)").On(g["goal"] as string));
                 foreach (var fx in g.TryGetValue("effects", out var ev) && ev is List<object> el ? el.OfType<Dictionary<string, object>>() : Enumerable.Empty<Dictionary<string, object>>())
                 {
                     var w = (Dictionary<string, object>)fx["watch"];
-                    string label = $"{w["object"]}.{w["property"]}";
+                    string watched = $"{w["object"]}.{w["property"]}";
                     if (w.TryGetValue("equals", out var want))
                     {
                         if (!Same(fx["after"], want is long l ? (double)l : want))
-                            r.Findings.Add(new Finding("bot_no_effect", Finding.Fail, "gameplay", $"reached {g["goal"]}, but {label} is {Json.Write(fx["after"]).Trim()}, wanted {Json.Write(want).Trim()}").On(g["goal"] as string));
+                            r.Findings.Add(new Finding("bot_no_effect", Finding.Fail, "gameplay", $"{label}reached {g["goal"]}, but {watched} is {Json.Write(fx["after"]).Trim()}, wanted {Json.Write(want).Trim()}").On(g["goal"] as string));
                     }
                     else if (Same(fx["before"], fx["after"]))
-                        r.Findings.Add(new Finding("bot_no_effect", Finding.Fail, "gameplay", $"reached {g["goal"]}, but {label} didn't change (still {Json.Write(fx["after"]).Trim()} {Gv.Number(c, "effect_seconds", 1.0):0.#} s later): the goal does nothing").On(g["goal"] as string));
+                        r.Findings.Add(new Finding("bot_no_effect", Finding.Fail, "gameplay", $"{label}reached {g["goal"]}, but {watched} didn't change (still {Json.Write(fx["after"]).Trim()} {Gv.Number(c, "effect_seconds", 1.0):0.#} s later): the goal does nothing").On(g["goal"] as string));
                 }
             }
             if (goals.Count == 0 || Convert.ToInt32(run["frames"]) >= (int)(Gv.Number(c, "timeout_seconds", 60) * 60))
             {
                 r.Count++;
-                r.Findings.Add(new Finding("bot_timeout", Finding.Fail, "layout", $"{Gv.Number(c, "timeout_seconds", 60):0} s ran out with goals left (after {goals.Count} goal(s))"));
+                r.Findings.Add(new Finding("bot_timeout", Finding.Fail, "layout", $"{label}{Gv.Number(c, "timeout_seconds", 60):0} s ran out with goals left (after {goals.Count} goal(s))"));
             }
             foreach (var err in Play.Dicts(run, "errors").Take(3))
                 r.Findings.Add(new Finding("bot_error", Finding.Fail, "code", Play.Error(err)).On(err["where"] as string));
