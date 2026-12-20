@@ -11,6 +11,17 @@
   gaps, "movers" are waited for and ridden, "jump_hold" holds jump long enough for the game's full jump, and the
   floor ahead is looked for from the player's middle (as Godot's bot does). "runs" plays several scenes in one
   config (every level of a game), and goals are played in the order the config lists them.
+- bot (Unreal): the same platformer abilities: "runs" (every level in one config, goals in the order listed),
+  "hazards" (labels, prefixes ending in _, or Outliner folders: their colliding bounds are jumped like gaps),
+  "movers" (waited for, ridden, walked off), "jump_hold". Two more that the Unreal port of the platformer
+  starter needed: while it waits, an enemy coming up from either side at its own height is hopped; and with
+  "jump_length" (metres a jump carries), a moving enemy ahead with a drop past it is waited for rather than
+  jumped into the drop. A mover counts as near within 16 reaches (it was 12): far enough to still see one at the
+  far end of its run.
+- ui (Unreal): a button's or border's colour is what's drawn: its colour times its brush's tint (a dark panel
+  made with a tinted rounded box read as white, so its text failed contrast); controls and text inside a
+  collapsed or hidden panel (a level list opened by a button) aren't on screen yet, so they're no longer laid
+  out on top of the visible ones.
 - ui (Unity): a menu kept as a prefab has no EventSystem of its own, so the check no longer warns that nothing
   is selected when it opens (the game's scene and the menu's own script choose that); every control is still
   checked to be reachable.

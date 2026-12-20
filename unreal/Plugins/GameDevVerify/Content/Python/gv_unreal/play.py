@@ -444,7 +444,9 @@ def replay(argv):
 
 
 # -- bot --------------------------------------------------------------------------------------------------
-def steer_platformer(run, w, pawn, here, there, reach, move, jump, state, stuck_frames):
+def steer_platformer(run, w, pawn, here, there, reach, move, jump, state, stuck_frames, cfg):
+    """Godot's platformer bot, in Unreal: left or right toward the goal; jump when it's needed; wait at a gap a
+    moving platform crosses."""
     dx = there.x - here.x
     d = (1 if dx > 0 else -1) if abs(dx) > reach * 0.3 else 0
     since = run.frame - state["since"]
@@ -454,10 +456,34 @@ def steer_platformer(run, w, pawn, here, there, reach, move, jump, state, stuck_
     if state["escape"] > 0:
         d = state["escape_dir"] if d == 0 else -d
         state["escape"] -= 1
-    value = [float(d), 0.0]
+    moving = pawn.get_movement_component() if hasattr(pawn, "get_movement_component") else None
+    on_ground = moving.is_moving_on_ground() if isinstance(moving, unreal.CharacterMovementComponent) else True
+    hazards, movers = cfg.get("hazards") or [], cfg.get("movers") or []
+    gap = d != 0 and on_ground and not state["jumping"] and gap_ahead(w, pawn, here, d, reach, hazards)
+    wait = gap and state["escape"] == 0 and bool(movers) and state["waited"] < 15 * FPS and mover_near(w, here, d, reach, movers)
+    # Something harmful ahead with a drop past it ("jump_length", metres: how far a jump carries): jumping it now
+    # would land in the drop. Wait for it to turn round or come closer, as a player would.
+    length = cfg.get("jump_length", 0) * 100
+    if gap and not wait and length and state["escape"] == 0 and state["waited"] < 15 * FPS and not floor_at(w, pawn, here, here.x + d * length, reach):
+        # (One that comes right up to it at its own height is hopped in place, below.)
+        wait = any(overlaps(r, here.x - reach * 4, here.z - reach * 6, here.x + reach * 4, here.z + reach * 2) for r in rects(w, hazards, moving=True))
+    state["waited"] = state["waited"] + 1 if wait else (state["waited"] if gap else 0)
+    value = [0.0 if wait else float(d), 0.0]
     last = next((e for e in reversed(run.events) if e["action"] == move), None)
     if last is None or last["value"] != value:
         run.events.append({"frame": run.frame + 1, "action": move, "value": value})
+    if wait:
+        state["recent"] = []  # standing still on purpose: not blocked when the way opens
+        state["since"] = run.frame
+        # Something harmful coming up from either side while it stands there (an enemy on its rounds): hop it.
+        if on_ground and not state["jumping"] and hazards and any(
+                overlaps(r, here.x - reach * 1.5, here.z - reach, here.x + reach * 1.5, here.z + reach) for r in rects(w, hazards)):
+            run.events.append({"frame": run.frame + 1, "action": jump, "value": 1})
+            state["jumping"], state["jump_until"] = True, run.frame + max(1, int(cfg.get("jump_hold", 0.3) * FPS))
+        elif state["jumping"] and run.frame >= state["jump_until"]:
+            run.events.append({"frame": run.frame + 1, "action": jump, "value": 0})
+            state["jumping"] = False
+        return
     state["recent"] = (state["recent"] + [here])[-12:]
     blocked = len(state["recent"]) == 12 and math.hypot(state["recent"][0].x - here.x, state["recent"][0].z - here.z) < reach * 0.1
     if state["jumping"]:
@@ -465,16 +491,44 @@ def steer_platformer(run, w, pawn, here, there, reach, move, jump, state, stuck_
             run.events.append({"frame": run.frame + 1, "action": jump, "value": 0})
             state["jumping"] = False
         return
-    moving = pawn.get_movement_component() if hasattr(pawn, "get_movement_component") else None
-    on_ground = moving.is_moving_on_ground() if isinstance(moving, unreal.CharacterMovementComponent) else True
     wants_up = there.z > here.z + reach and abs(dx) < reach * 4
-    if on_ground and (blocked or wants_up or (d != 0 and gap_ahead(w, pawn, here, d, reach))):
+    if on_ground and (blocked or wants_up or gap):
         run.events.append({"frame": run.frame + 1, "action": jump, "value": 1})
-        state["jumping"], state["jump_until"] = True, run.frame + 18
+        state["jumping"], state["jump_until"] = True, run.frame + max(1, int(cfg.get("jump_hold", 0.3) * FPS))
 
 
-def gap_ahead(w, pawn, here, d, reach):
-    """No floor a step ahead (a trace down from in front of the pawn, from its middle to well below its feet)."""
+def named(w, names):
+    """The play world's actors a name list means: a label, a label prefix ending in _, or an Outliner folder
+    (Hazards: every actor in it and its subfolders)."""
+    out = []
+    for a in unreal.GameplayStatics.get_all_actors_of_class(w, unreal.Actor):
+        label, folder = a.get_actor_label(), str(a.get_folder_path() or "")
+        for n in names:
+            if label == n or (n.endswith("_") and label.startswith(n)) or folder == n or folder.startswith(n + "/"):
+                out.append(a)
+                break
+    return out
+
+
+def rects(w, names, moving=False):
+    """(x0, z0, x1, z1) of each named actor's colliding parts, in cm (moving: only pawns, which walk about)."""
+    out = []
+    for a in named(w, names):
+        if moving and not isinstance(a, unreal.Pawn):
+            continue
+        origin, extent = a.get_actor_bounds(True)
+        if extent.x > 0 or extent.z > 0:
+            out.append((origin.x - extent.x, origin.z - extent.z, origin.x + extent.x, origin.z + extent.z))
+    return out
+
+
+def overlaps(r, x0, z0, x1, z1):
+    return r[0] < x1 and r[2] > x0 and r[1] < z1 and r[3] > z0
+
+
+def gap_ahead(w, pawn, here, d, reach, hazards=()):
+    """No floor a step ahead (a trace down from in front of the pawn, from its middle to well below its feet), or
+    something harmful ("hazards": spikes, an enemy walking this way) on the stretch ahead: a gap to jump."""
     half = 90.0
     cap = pawn.get_component_by_class(unreal.CapsuleComponent)
     if cap:
@@ -489,10 +543,34 @@ def gap_ahead(w, pawn, here, d, reach):
     if hit is None:  # Unreal's Python returns the HitResult, or None when nothing was hit
         return True
     try:
-        return not hit.to_tuple()[0]  # blocking_hit
-    except Exception:  # noqa: BLE001 - another engine version's shape: a result means a hit
+        t = hit.to_tuple()  # (blocking_hit, initial_overlap, time, distance, location, impact_point, ...)
+        if not t[0]:
+            return True
+        floor = t[5].z
+    except Exception:  # noqa: BLE001 - another engine version's shape: a result means a hit, at the feet
+        floor = here.z - half
+    if not hazards:
         return False
+    x0, x1 = here.x + d * reach * 0.5, here.x + d * reach * 3
+    return any(overlaps(r, min(x0, x1), floor - reach, max(x0, x1), here.z + reach) for r in rects(w, hazards))
 
+
+def floor_at(w, pawn, here, x, reach):
+    """Floor under x, from above the top of a jump to six reaches below the pawn's middle (what it would land on)."""
+    hit = unreal.SystemLibrary.line_trace_single(w, unreal.Vector(x, here.y, here.z + reach * 5), unreal.Vector(x, here.y, here.z - reach * 6 - 100),
+                                                 unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, False, [pawn], unreal.DrawDebugTrace.NONE, True)
+    try:
+        return hit is not None and bool(hit.to_tuple()[0])
+    except Exception:  # noqa: BLE001
+        return True
+
+
+def mover_near(w, here, d, reach, movers):
+    """A moving platform ("movers") within 16 reaches ahead, or under the player, at about its height: far enough
+    to still see one at the far end of its run."""
+    span = reach * 16
+    x0 = here.x - reach if d > 0 else here.x - span
+    return any(overlaps(r, x0, here.z - reach * 5, x0 + span + reach, here.z + reach * 5) for r in rects(w, movers))
 
 
 def watch(w, wt):
@@ -551,7 +629,45 @@ def same(a, b):
 
 
 def bot(argv):
+    """Plays the map with the real controls, heading for each goal in turn. "runs": [{"name": "level_1", "scene":
+    ..., "goals": ["Coin_5", "Goal_Exit"]}, ...]: several runs in one config (every level of a game), each with
+    its own keys over the shared ones. Goals are played in the order listed (names matching one prefix, by name).
+    "mode": "platformer": a side-on game along X (Z up; Y locked, as a plane-constrained Character). Distance
+    counts height; the bot pushes the stick along X toward the goal and holds jump ("jump_hold", 0.3 s) when it's
+    on the ground and blocked, the goal is above and near, or there's no floor a step ahead; with no progress for
+    half the stuck time it backs off. "hazards": ["Hazards", "Enemies"] (labels, prefixes ending in _, or Outliner
+    folders: things that hurt, whose colliding bounds are jumped like gaps, seen up to three reaches ahead);
+    "movers": ["Movers"] (moving platforms that close gaps: at a gap with one nearby the bot waits until it
+    closes the gap, walks on, rides it and walks off). Godot's and Unity's platformer bots, in Unreal."""
     cfg = common.config(argv)
+    configs = []
+    for one in cfg.get("runs") or [{}]:
+        c = dict(cfg)
+        c.pop("runs", None)
+        c.update(one)
+        configs.append(c)
+    plays = [bot_run(c) for c in configs]
+
+    def done(finished):
+        found, lines, goals, seconds = [], [], 0, 0.0
+        for (r, state, c), run in zip(plays, finished + [None] * (len(plays) - len(finished))):
+            run = run or r
+            name = c.get("name") or scene_name(c.get("scene", ""))
+            if len(plays) > 1:
+                lines.append("%s:" % name)
+            f, l = bot_results(run, state, c, name)
+            found += f
+            lines += [("  " if len(plays) > 1 else "") + x for x in l]
+            goals += len([x for x in state["results"] if x[1] != "effects"])
+            seconds += (run.frame + 1) / FPS
+        looked = "Looked at %d goal(s)." % goals if len(plays) == 1 else "Played %d runs towards %d goal(s) in %.1f s of game time." % (len(plays), goals, seconds)
+        finish("bot", max(1, goals), found, lines, looked, cfg)
+
+    Player([p[0] for p in plays], done).start()
+
+
+def bot_run(cfg):
+    """One run of the bot: (Run, its state, its config)."""
     scene = cfg.get("scene", "")
     move, jump = cfg.get("move", "/Game/Input/IA_Move"), cfg.get("jump", "/Game/Input/IA_Jump")
     reach = cfg.get("reach", 1.0) * 100
@@ -559,11 +675,7 @@ def bot(argv):
     timeout = int(cfg.get("timeout_seconds", 60) * FPS)
     prefixes = cfg.get("goals", ["Goal_"])
     state = {"goals": None, "i": 0, "best": None, "since": 0, "results": [], "jump_until": 0, "leg": -1, "pending": None,
-             "escape": 0, "escape_dir": 1, "recent": [], "jumping": False}
-    # "mode": "platformer": a side-on game along X (Z up; Y locked, as a plane-constrained Character). Distance
-    # counts height; the bot pushes the stick along X toward the goal and holds jump (0.3 s) when it's on the
-    # ground and blocked, the goal is above and near, or there's no floor a step ahead; with no progress for half
-    # the stuck time it backs off. Godot's and Unity's platformer bots, in Unreal.
+             "escape": 0, "escape_dir": 1, "recent": [], "jumping": False, "waited": 0}
     platformer = cfg.get("mode") == "platformer"
     effects, effect_frames = cfg.get("effects", {}), int(cfg.get("effect_seconds", 1.0) * FPS)
 
@@ -572,9 +684,14 @@ def bot(argv):
             unreal.SystemLibrary.execute_console_command(unreal.EditorLevelLibrary.get_editor_world(), "RebuildNavigation")
 
     def goal_actors(w):
-        return sorted([a for a in unreal.GameplayStatics.get_all_actors_of_class(w, unreal.Actor)
-                       if any(a.get_actor_label() == p or (p.endswith("_") and a.get_actor_label().startswith(p)) for p in prefixes)],
-                      key=lambda a: a.get_actor_label())
+        everyone = unreal.GameplayStatics.get_all_actors_of_class(w, unreal.Actor)
+        out = []
+        for p in prefixes:  # in the order listed; within a prefix, by name
+            for a in sorted([a for a in everyone if a.get_actor_label() == p or (p.endswith("_") and a.get_actor_label().startswith(p))],
+                            key=lambda a: a.get_actor_label()):
+                if a not in out:
+                    out.append(a)
+        return out
 
     def on_frame(run, w, sub):
         if state["goals"] is None:
@@ -621,7 +738,7 @@ def bot(argv):
                 state["results"].append((g.get_actor_label(), "timeout", run.frame))
             return False
         if platformer:
-            steer_platformer(run, w, pawn, here, there, reach, move, jump, state, stuck_frames)
+            steer_platformer(run, w, pawn, here, there, reach, move, jump, state, stuck_frames, cfg)
             return True
         path = unreal.NavigationSystemV1.find_path_to_location_synchronously(w, here, there)
         points = list(path.get_editor_property("path_points")) if path else []
@@ -644,42 +761,39 @@ def bot(argv):
 
     r = Run(scene, timeout + 2, [], on_frame=on_frame, every=30)
     r.prepare = prepare
+    return r, state, cfg
 
-    def done(finished):
-        found, lines = [], []
-        run = finished[0] if finished else r
-        name = scene_name(scene)
-        if getattr(run, "failed", None):
-            found.append(common.finding("bot_missing", "fail", "", "%s: the run stopped: %s" % (name, run.failed)))
-        for label, what, info in state["results"]:
-            if what == "reached":
-                lines.append("%-24s reached in %.1f s" % (label, info / FPS))
-            elif what == "stuck":
-                frame, where, left = info
-                found.append(common.finding("bot_stuck", "fail", "layout", "%s: the bot got no closer to %s for %s s: stuck at %s, %.1f m away (check the level: gv-unreal level reach)" % (
-                    name, label, cfg.get("stuck_seconds", 4), where, left), label))
-                lines.append("%-24s stuck at %s, %.1f m away" % (label, where, left))
-            elif what == "effects":
-                for wt, before, after in info:
-                    name_ = "%s.%s" % (wt.get("actor", ""), wt.get("property", ""))
-                    if "equals" in wt:
-                        if not same(after, wt["equals"]):
-                            found.append(common.finding("bot_no_effect", "fail", "gameplay", "%s: reached %s, but %s is %s, wanted %s" % (name, label, name_, after, wt["equals"]), label))
-                    elif same(before, after):
-                        found.append(common.finding("bot_no_effect", "fail", "gameplay", "%s: reached %s, but %s didn't change (still %s %s s later): the goal does nothing" % (
-                            name, label, name_, after, cfg.get("effect_seconds", 1.0)), label))
-            elif what == "timeout":
-                found.append(common.finding("bot_timeout", "fail", "layout", "%s: %s not reached in %s s" % (name, label, cfg.get("timeout_seconds", 60)), label))
-            else:
-                found.append(common.finding("bot_missing", "fail", "", "%s: %s" % (name, info)))
-        found += errors_to_findings("bot_error", run, name)
-        file = os.path.join(common.project(), "reports", "gv", "bot", "%s.json" % name)
-        save_json(file, run.replay())
-        lines.append("route saved as a replay: %s" % os.path.relpath(file, common.project()).replace("\\", "/"))
-        goals = len([x for x in state["results"] if x[1] != "effects"])
-        finish("bot", max(1, goals), found, lines, "Looked at %d goal(s)." % goals, cfg)
 
-    Player([r], done).start()
+def bot_results(run, state, cfg, name):
+    found, lines = [], []
+    if getattr(run, "failed", None):
+        found.append(common.finding("bot_missing", "fail", "", "%s: the run stopped: %s" % (name, run.failed)))
+    for label, what, info in state["results"]:
+        if what == "reached":
+            lines.append("%-24s reached in %.1f s" % (label, info / FPS))
+        elif what == "stuck":
+            frame, where, left = info
+            found.append(common.finding("bot_stuck", "fail", "layout", "%s: the bot got no closer to %s for %s s: stuck at %s, %.1f m away (check the level: gv-unreal level reach)" % (
+                name, label, cfg.get("stuck_seconds", 4), where, left), label))
+            lines.append("%-24s stuck at %s, %.1f m away" % (label, where, left))
+        elif what == "effects":
+            for wt, before, after in info:
+                name_ = "%s.%s" % (wt.get("actor", ""), wt.get("property", ""))
+                if "equals" in wt:
+                    if not same(after, wt["equals"]):
+                        found.append(common.finding("bot_no_effect", "fail", "gameplay", "%s: reached %s, but %s is %s, wanted %s" % (name, label, name_, after, wt["equals"]), label))
+                elif same(before, after):
+                    found.append(common.finding("bot_no_effect", "fail", "gameplay", "%s: reached %s, but %s didn't change (still %s %s s later): the goal does nothing" % (
+                        name, label, name_, after, cfg.get("effect_seconds", 1.0)), label))
+        elif what == "timeout":
+            found.append(common.finding("bot_timeout", "fail", "layout", "%s: %s not reached in %s s" % (name, label, cfg.get("timeout_seconds", 60)), label))
+        else:
+            found.append(common.finding("bot_missing", "fail", "", "%s: %s" % (name, info)))
+    found += errors_to_findings("bot_error", run, name)
+    file = os.path.join(common.project(), "reports", "gv", "bot", "%s.json" % name)
+    save_json(file, run.replay())
+    lines.append("route saved as a replay: %s" % os.path.relpath(file, common.project()).replace("\\", "/"))
+    return found, lines
 
 
 def run(argv, check):

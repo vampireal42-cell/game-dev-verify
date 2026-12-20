@@ -195,14 +195,39 @@ def text_color(t):
         return (1, 1, 1)
 
 
+def tint(brush):
+    """A Slate brush's tint, as drawn (white when it can't be read)."""
+    try:
+        return rgb(brush.get_editor_property("tint_color").get_editor_property("specified_color"))
+    except Exception:  # noqa: BLE001
+        return (1, 1, 1)
+
+
+def times(a, b):
+    return tuple(x * y for x, y in zip(a, b))
+
+
 def back_color(w):
+    """What's drawn behind a widget's content: the colour times its brush's tint, as Slate draws it (a button's
+    normal style, a border's background, an image's brush)."""
     if isinstance(w, unreal.Button):
-        return rgb(prop(w, "background_color"))
+        style = prop(w, "widget_style")
+        return times(rgb(prop(w, "background_color")), tint(style.get_editor_property("normal")) if style is not None else (1, 1, 1))
     if isinstance(w, unreal.Image):
-        return rgb(prop(w, "color_and_opacity"))
+        return times(rgb(prop(w, "color_and_opacity")), tint(prop(w, "brush")))
     if isinstance(w, unreal.Border):
-        return rgb(prop(w, "brush_color"))
+        return times(rgb(prop(w, "brush_color")), tint(prop(w, "background")))
     return None
+
+
+def shown(w):
+    """On screen as the widget opens: it and every panel it's in are visible (a collapsed or hidden panel, such as
+    a list opened by a button, holds controls that aren't there yet)."""
+    while w is not None:
+        if not w.is_visible() or enum_name(prop(w, "visibility", default="")) in ("COLLAPSED", "HIDDEN"):
+            return False
+        w = w.get_parent()
+    return True
 
 
 def inside(r, p):
@@ -233,8 +258,8 @@ def check_widget(path, inst, cfg, found, lines):
         order.append(w)
         stack = children(w) + stack
     desired = {w.get_name(): (w.get_desired_size().x, w.get_desired_size().y) for w in order}
-    texts = [w for w in order if isinstance(w, unreal.TextBlock) and w.is_visible()]
-    controls = [w for w in order if isinstance(w, (unreal.Button, unreal.CheckBox, unreal.Slider, unreal.ComboBoxString, unreal.EditableTextBox)) and w.is_visible()]
+    texts = [w for w in order if isinstance(w, unreal.TextBlock) and shown(w)]
+    controls = [w for w in order if isinstance(w, (unreal.Button, unreal.CheckBox, unreal.Slider, unreal.ComboBoxString, unreal.EditableTextBox)) and shown(w)]
     owner = {}
     for c in controls:
         stack = children(c)
