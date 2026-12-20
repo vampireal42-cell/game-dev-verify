@@ -20,6 +20,8 @@ tools/gv-unreal.sh ui verify/ui.json            # UMG at several screen sizes: o
 tools/gv-unreal.sh save verify/save.json        # the game's save and load, round trip: values that don't come back
 tools/gv-unreal.sh monkey verify/monkey.json    # random input presses: Blueprint runtime errors, falling out
 tools/gv-unreal.sh bot verify/bot.json          # walks to each goal with the real controls
+tools/gv-unreal.sh blueprint verify/blueprint.json # execution paths, custom events and interface handlers
+tools/gv-unreal.sh gameplay verify/gameplay.json # verify what changes after each action in play
 tools/gv-unreal.sh test       # the project's automation tests (Project.Maps.PIE plays each map)
 tools/gv-unreal.sh export     # default map, cook list, data files not staged, game modules that need the editor
 tools/gv-unreal.sh health     # redirectors left by renames, assets nothing refers to
@@ -29,7 +31,7 @@ tools/gv-unreal.sh rpc        # Server RPCs without validation or taking object 
 tools/gv-unreal.sh pieces verify/pieces.json    # kit meshes: collision vs mesh, z-fighting, who fits through
 tools/gv-unreal.sh sheet verify/sheet.json      # front, side and top views with bounds, bones and points
 tools/gv-unreal.sh brief verify/brief.md        # each line of the design brief: built, broken, missing or unchecked
-tools/gv-unreal.sh changed    # load only what changed since HEAD (or a ref) and what refers to it
+tools/gv-unreal.sh changed    # changed assets and dependents, or a fresh editor build and full load for C++
 tools/gv-unreal.sh map        # PROJECT_MAP.md: maps, Blueprints, widgets, input, C++ classes for agents
 tools/gv-unreal.sh all        # load, then every check with a config in verify/, in one editor
 tools/gv-unreal.sh init action-3d   # starter configs in verify/ (or topdown-3d); then measure fills them in
@@ -47,6 +49,115 @@ Each run starts the editor headless (about 15 to 60 s); `tools/gv-unreal.sh warm
 that follow (1 to 10 s a check, play checks longer; `stop` closes it, or it quits after 5 idle minutes). Use it for
 checks with no edits in between: an editor that's open doesn't see assets changed on disk by another. [unreal/Example](../unreal/Example) is a small
 project with a bug of each kind planted. Tested on Unreal 5.9.
+
+## Blueprint logic
+
+Run `tools/gv-unreal.sh blueprint` or `tools\gv-unreal.cmd blueprint` to inspect authored graphs in
+Blueprints, Widget Blueprints and Animation Blueprints under `/Game`. Unreal 5.9 reads the nodes and
+pins without starting play or saving assets. Pass a config to narrow the scan or declare external
+callers. For example, `tools/gv-unreal.sh blueprint verify/blueprint.json` uses settings like these.
+
+```json
+{
+  "files": ["/Game/Play/BP_*"],
+  "external_events": ["/Game/Play/BP_Game.SaveGame", "/Game/Play/BP_Game.LoadGame"],
+  "strict_events": true
+}
+```
+
+| Finding | What to check |
+|---|---|
+| `blueprint_unconnected` | Look for a missing incoming execution wire, a loop with no entry, an empty custom or input event, or a disconnected Sequence output. An unused Branch output gives a warning because a one-sided branch can be intentional. The last call in a chain can end normally. |
+| `blueprint_unreachable_event` | The custom event has no reachable local call or linked output delegate. A cycle of calls still needs an entry. This warns by default and fails with `strict_events`. |
+| `blueprint_interface` | A directly implemented Blueprint Interface has a missing handler, a disconnected handler entry, or a function that cannot reach any of its return nodes. |
+| `blueprint_inspection` | A Blueprint could not be inspected. Run `load` to check its parent class and compiler diagnostics. |
+
+The check follows execution pins and local calls from entry nodes, including function entries.
+Calls from another asset, C++, timers or reflection can be invisible. Add those custom events to
+`external_events` as `/Game/Folder/Asset.Event` or use a bare event name for every selected asset.
+Empty native event placeholders, native interfaces and inherited implementations are outside the check.
+Use `gameplay` to verify what a reachable handler actually does in play.
+
+The [sample config](../unreal/Example/verify/blueprint.json) includes `BP_Broken`, which leaves
+`Print String` disconnected, never calls `Forgotten` and omits `BPI_Use.Interact`. In `BP_Working`,
+`Interact` calls `UseItem`, which reaches `Print String`. See `reports/gv/blueprint.md` or
+`reports/gv/blueprint.json` for the asset, graph and node paths. A scan that inspects zero graphs exits 2.
+
+## Gameplay scenarios
+
+Use `gameplay` to check a rule such as “one shot costs one round and takes 25 health from the guard”.
+Write the actions and expected results in `verify/gameplay.json`. Use the map, Input Actions and actor
+labels from your own game. For example, a test map can place the player facing a guard with a weapon equipped.
+
+```json
+{
+  "scene": "/Game/Maps/L_CombatTest",
+  "steps": [
+    {"name": "fire once", "kind": "combat", "input": "/Game/Input/IA_Fire", "wait_frames": 12,
+     "expect": [{"key": "Player:Ammo", "op": "delta", "value": -1},
+                {"key": "Guard:Health", "op": "delta", "value": -25}]},
+    {"name": "open the gate", "kind": "interaction", "call": "Gate:Interact", "wait_frames": 60,
+     "expect": [{"key": "Gate:Opened", "value": true}]}
+  ]
+}
+```
+
+Run `tools/gv-unreal.sh gameplay verify/gameplay.json` or `tools\gv-unreal.cmd gameplay verify/gameplay.json`.
+The command also runs through `all` when this file exists and through the editor's MCP `run_check`.
+For several fresh Play In Editor sessions, put a list of objects with `name`, `scene` and `steps`
+under `runs`. Each run inherits top-level settings and can override them.
+
+Each step needs a name, a `kind` (`combat`, `damage`, `inventory`, `interaction` or `objective`),
+at least one expectation, and one action.
+
+| Action | How it runs |
+|---|---|
+| `input` | Inject an Enhanced Input action with a scalar or vector `value` (default 1). Hold for `hold_frames` (default 1) and release. |
+| `call` | Call a no-argument function or custom event on an actor using `ActorLabel:Function`. |
+| `do` | Pass the action name and optional `args` object to the project's Python adapter. |
+
+Each frame is 1/60 s. The check samples values after `wait_frames` (default 1) following the call
+or the last held input frame. Choose a delay that allows a projectile to hit or an animation to finish.
+The run has a `timeout_seconds` budget (default 60). A timeout or engine error leaves a finding.
+
+- Use `ActorLabel:Property`, `ActorLabel:Component.Property` or `Player:location.z` (metres) for direct
+  observations. The `Player` label refers to the possessed pawn. Use distinct labels on test maps.
+- Each expectation compares a `key` with a `value` using `op`. Supported operators are `==` (default),
+  `!=`, `>`, `>=`, `<`, `<=`, `has` for membership, and `delta` for the numeric change since immediately
+  before the action. Numeric equality and delta accept an absolute `tolerance` (default 0).
+  An unreadable value fails the assertion.
+- For inventory collections or game-specific actions, set `"adapter": "verify/gameplay_adapter.py"`.
+  The adapter runs inside the editor. Its `step(world, action, args)` calls your game and its
+  `state(world)` returns a JSON-compatible dictionary. Read nested values with a key like
+  `inventory.potions`. Keep the expected answers in the config. Measure what the game actually did.
+
+The [sample config](../unreal/Example/verify/gameplay.json) and [sample adapter](../unreal/Example/verify/gameplay_adapter.py)
+use the existing save map and a small set of example rules. One sequence clears the room and earns a
+reward. Two more expose five planted bugs in burst ammo, armour, the interaction button, duplicate
+pickups and repeat rewards. The [controls test](../tests/unreal/gameplay_controls.json) uses no adapter.
+
+`reports/gv/gameplay.md` lists failures by run, step and frame. The JSON report stores every assertion
+with its measured value and, for deltas, the initial value. The step kind determines its finding code,
+such as `gameplay_damage`. Exit 0 requires completed assertions and no failing findings. Exit 1 means a
+failure, and exit 2 means no assertions ran. Check the report for invalid configuration or setup errors.
+
+## What counts as a completed check
+
+- `bot` requires each entry in `goals` to match at least one actor. A name ending in `_` selects a
+  prefix. Overlapping entries visit each actor once. A missing entry gives `bot_missing`.
+  The run's `timeout_seconds` includes the wait for each goal's `effects`. A `bot_timeout` names any
+  effect that was still pending and any goals left to visit.
+- `level` requires matching markers for each configured reach, door clearance and stuck check.
+  `level_missing_marker` identifies the missing group and its prefix. A door check also needs dimensions
+  for every body in `must_fit`. Omit checks that do not apply to a map.
+- `test` and `scenarios` count only completed automation tests. If none completed, they exit 2.
+  Skipped tests stay visible and do not enter the scenario history.
+- `changed [REF]` checks tracked and new files. When C++ sources, headers or build rules under a
+  `Source/` directory change, it asks UnrealBuildTool to build the editor target before loading all
+  assets in a fresh editor. This requires Windows and a project editor target. If the build is
+  unavailable or fails, the check exits 2. Run `test` separately to exercise gameplay code.
+- `--accept-known` saves findings in `verify/known/` and keeps the original verdict. A later `--new`
+  run treats those findings as notes. The dashboard history records the final verdict.
 
 **In the open editor, through Unreal MCP (Unreal 5.9).** Unreal 5.9 has an MCP server built in.
 The plugin registers its checks with it as a toolset (`run_check`, `list_checks`, `read_report`), so

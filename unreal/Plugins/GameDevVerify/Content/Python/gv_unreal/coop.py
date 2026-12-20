@@ -17,21 +17,11 @@ Each client's state also gets "net": {"rtt_ms"} from its PlayerState's ping.
   coop_desync    a client's copy of a "same" key differs from the host's                    FAIL
 Bandwidth budgets ("max_kbps") are Godot's only: Unreal's Python can't read a net connection's traffic.
 """
-import importlib.util
-import os
 import time
 
 import unreal
 
 from gv_unreal import common, play
-
-
-def load_adapter(path):
-    full = path if os.path.isabs(path) else os.path.join(common.project(), path)
-    spec = importlib.util.spec_from_file_location("gv_coop_adapter", full)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def pie_worlds():
@@ -67,7 +57,7 @@ class Coop:
         self.cfg = cfg
         self.clients = int(cfg.get("clients", 1))
         self.labels = ["host"] + ["client%d" % (i + 1) for i in range(self.clients)]
-        self.adapter = load_adapter(cfg.get("adapter", "verify/coop_adapter.py"))
+        self.adapter = common.load_adapter(cfg.get("adapter", "verify/coop_adapter.py"), "gv_coop_adapter")
         self.steps = list(cfg.get("steps", []))
         self.problems, self.lines = [], []
         self.stage, self.i, self.until = "start", 0, 0.0

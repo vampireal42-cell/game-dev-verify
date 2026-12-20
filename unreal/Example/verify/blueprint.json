@@ -1,0 +1,5 @@
+{
+  "files": ["/Game/Logic/*", "/Game/Play/BP_Hero", "/Game/Play/BP_Game"],
+  "external_events": ["/Game/Play/BP_Game.SaveGame", "/Game/Play/BP_Game.LoadGame"],
+  "strict_events": true
+}

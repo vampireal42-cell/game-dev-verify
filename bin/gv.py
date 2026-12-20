@@ -308,19 +308,26 @@ def again_args(project, args, tool):
     return again
 
 
-def changed_list(project, ref, engine):
-    """`changed REF` for Unity and Unreal: the project's files changed since REF (and new ones), written one per
-    line as the load check names them (Unity: Assets/...; Unreal: /Game/... packages) to reports/gv/changed.txt.
-    Returns (path, count), or (None, why)."""
+def changed_files(project, ref):
+    """Project-relative paths, including new files, before applying engine-specific filters."""
     files = []
-    for cmd in (["diff", "--name-only", "--relative", ref], ["ls-files", "--others", "--exclude-standard"]):
+    for cmd in (["diff", "--name-only", "--relative", "-z", ref, "--"], ["ls-files", "--others", "--exclude-standard", "-z"]):
         try:
-            r = subprocess.run(["git", "-C", project] + cmd, capture_output=True, text=True, timeout=120)
+            r = subprocess.run(["git", "-C", project] + cmd, capture_output=True, encoding="utf-8", errors="replace", timeout=120)
         except (OSError, subprocess.SubprocessError) as e:
             return None, "git failed: %s" % e
         if r.returncode != 0:
             return None, "git %s failed: %s" % (" ".join(cmd), r.stderr.strip())
-        files += [l.strip() for l in r.stdout.splitlines() if l.strip()]
+        files.extend(f for f in r.stdout.split("\0") if f)
+    return files, ""
+
+
+def changed_list(project, ref, engine, files=None):
+    """Write the loadable assets to reports/gv/changed.txt. Returns (path, count), or (None, why)."""
+    if files is None:
+        files, why = changed_files(project, ref)
+        if files is None:
+            return None, why
     names = set()
     for f in files:
         if engine == "unity" and f.startswith("Assets/"):

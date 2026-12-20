@@ -25,6 +25,8 @@ usage: gv-unreal [--project DIR] COMMAND [args]
   determinism CONFIG     the same seeded inputs twice: the first frame and actor where the runs differ
   replay CONFIG|FILE     recorded inputs played again: errors, and actors that end somewhere else
   bot CONFIG             walks to each goal along the navigation mesh with the move action: reached, stuck
+  blueprint [CONFIG]     check execution links, custom event reachability and Blueprint Interfaces
+  gameplay CONFIG        play scenarios and verify combat, damage, inventory, interactions and objectives
   test [--filter NAME]   the project's automation tests (default filter: Project.)
   startup [CONFIG]       each map opened after an empty one: load time, memory, ~texture memory, the biggest
                          files it pulls in (default: the game's default map)
@@ -63,7 +65,8 @@ usage: gv-unreal [--project DIR] COMMAND [args]
   brief FILE.md [--seconds S]  each line of a design brief graded built, broken, missing or unchecked from the check its tag names
   handheld [CONFIG]      a PC handheld (Steam Deck): every ui check at 1280x800, actions with no gamepad
                          button, UI that doesn't scale, text fields that need the on-screen keyboard
-  changed [REF]          load only what changed since REF (default HEAD: uncommitted work) and what depends on it
+  changed [REF]          load changed assets and their dependents since REF (default HEAD). C++ changes
+                         require a fresh editor build and full load (Windows)
   map                    PROJECT_MAP.md for agents: classes, fields, events, input actions, scenes or maps, assets
   warm [--idle S]        start an editor that stays open for the checks that follow (one editor start instead of
                          one per check); it quits after S seconds with none (default 300), or on: stop. Use it for a
@@ -90,13 +93,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gv  # noqa: E402  (bin/gv.py: history, post-run, dashboard, stopping a process tree; it adds core/ to the path)
 
-COMMANDS = {"load", "test", "input", "assets", "level", "audio", "shots", "physics", "anim", "ui", "save", "measure", "monkey", "determinism", "replay", "bot", "perf", "soak", "startup", "data", "pieces", "sheet", "fit", "coop"}
+COMMANDS = {"blueprint", "load", "test", "input", "assets", "level", "audio", "shots", "physics", "anim", "ui", "save", "measure", "monkey", "determinism", "replay", "bot", "gameplay", "perf", "soak", "startup", "data", "pieces", "sheet", "fit", "coop"}
 # Checks that need the editor running (navigation builds over ticks, physics): started with -ExecCmds "py ..."
 # instead of as a commandlet, and stopped when they log GV|done.
-EDITOR_CHECKS = {"pieces", "sheet", "coop", "level", "shots", "physics", "ui", "save", "monkey", "determinism", "replay", "bot", "perf", "soak"}
+EDITOR_CHECKS = {"pieces", "sheet", "coop", "level", "shots", "physics", "ui", "save", "monkey", "determinism", "replay", "bot", "gameplay", "perf", "soak"}
 GRAPHICS_CHECKS = {"shots", "sheet"}
 # Played one fixed 1/60 s frame at a time, as fast as the machine goes, so runs repeat exactly.
-PLAY_CHECKS = {"monkey", "determinism", "replay", "bot", "perf", "soak", "coop"}  # these render: a GPU, offscreen
+PLAY_CHECKS = {"monkey", "determinism", "replay", "bot", "gameplay", "perf", "soak", "coop"}
 # Also on fixed 1/60 s frames: physics, whose probe balls would pass a thick wall on one slow frame.
 FIXED_STEP_CHECKS = PLAY_CHECKS | {"physics"}
 
@@ -388,18 +391,20 @@ def editor_target(project):
     return os.path.basename(found[0])[:-len(".Target.cs")] if found else None
 
 
-def build_modules(unreal, project, timeout):
+def build_modules(unreal, project, timeout, force=False):
     """A C++ project's editor modules, built when they're missing or older than the code (the editor can't
     open the project without them). Returns (ok, message)."""
     target = editor_target(project)
     if not target or os.name != "nt":
+        if force:
+            return False, "changed C++ requires a Source/*Editor.Target.cs target and a Windows editor build"
         return True, ""
     built = glob.glob(os.path.join(project, "Binaries", "Win64", "UnrealEditor-*.dll"))
     sources = [f for f in glob.glob(os.path.join(project, "Source", "**", "*"), recursive=True) if os.path.isfile(f)]
     newest = max((os.path.getmtime(f) for f in sources), default=0)
-    if built and min(os.path.getmtime(f) for f in built) >= newest:
+    if not force and built and min(os.path.getmtime(f) for f in built) >= newest:
         return True, ""
-    root = unreal.split(os.sep + "Engine" + os.sep)[0] if (os.sep + "Engine" + os.sep) in unreal else ""
+    root = os.path.normpath(unreal).split(os.sep + "Engine" + os.sep)[0]
     bat = os.path.join(root, "Engine", "Build", "BatchFiles", "Build.bat")
     if not os.path.exists(bat):
         return False, "the project's C++ isn't built, and the engine's Build.bat isn't at %s" % bat
@@ -622,13 +627,11 @@ def run_tests(unreal, project, flt, timeout):
     if not os.path.exists(index):
         return None, explain(rc, text) or "no test report was written (log: %s)" % log
     out = []
-    for t in json.load(open(index, encoding="utf-8-sig")).get("tests", []):
-        name = t.get("fullTestPath") or t.get("testDisplayName", "?")
-        if t.get("state") == "Success":
-            out.append((name, "pass", ""))
-        elif t.get("state") == "Fail":
-            errors = [e.get("event", {}).get("message", "") for e in t.get("entries", []) if e.get("event", {}).get("type") == "Error"]
-            out.append((name, "fail", (errors[0] if errors else "failed")[:300]))
+    for name, outcome, detail in automation_results(index):
+        if outcome == "skip":
+            print("  skipped %s (%s)" % (name, detail))
+        else:
+            out.append((name, outcome, detail))
     return out, ""
 
 
@@ -637,13 +640,16 @@ def cmd_scenarios(unreal, project, args, timeout):
     then is pass-on-retry. Every outcome goes to Saved/gv_history/results.tsv, which `flaky` reads."""
     import flaky
     repeat = int(args[args.index("--repeat") + 1]) if "--repeat" in args else 1
+    if repeat < 1:
+        print("SCENARIOS NOT RUN: --repeat must be positive")
+        return 2
     flt = args[args.index("--filter") + 1] if "--filter" in args[:-1] else "Project."
     history = os.path.join(project, "Saved", "gv_history", "results.tsv")
     worst = 0
     for i in range(repeat):
         results, why = run_tests(unreal, project, flt, timeout)
-        if results is None:
-            print("SCENARIOS NOT RUN: " + why)
+        if not results:
+            print("SCENARIOS NOT RUN: " + (why or "no automation tests completed for '%s'" % flt))
             return 2
         failed = [t for t, o, _ in results if o == "fail"]
         retried = {}
@@ -665,22 +671,39 @@ def cmd_scenarios(unreal, project, args, timeout):
     return worst
 
 
-def read_tests(index, flt):
-    data = json.load(open(index, encoding="utf-8-sig"))
-    found, lines = [], []
-    tests = data.get("tests", [])
+def automation_results(index):
+    """Only final outcomes are evidence that an automation test ran."""
+    with open(index, encoding="utf-8-sig") as fh:
+        tests = json.load(fh).get("tests", [])
     for t in tests:
         name = t.get("fullTestPath") or t.get("testDisplayName", "?")
         state = t.get("state", "")
-        if state == "Fail":
+        if state == "Success":
+            yield name, "pass", ""
+        elif state == "Fail":
             errors = [e.get("event", {}).get("message", "") for e in t.get("entries", []) if e.get("event", {}).get("type") == "Error"]
+            yield name, "fail", (errors[0] if errors else "failed")[:300]
+        else:
+            yield name, "skip", state or "unknown state"
+
+
+def read_tests(index, flt):
+    found = []
+    passed = failed = skipped = 0
+    for name, outcome, detail in automation_results(index):
+        if outcome == "pass":
+            passed += 1
+        elif outcome == "fail":
+            failed += 1
             found.append({"check": "test_failed", "level": "fail", "fixer": "code",
-                          "text": "%s: %s" % (name, (errors[0] if errors else "failed")[:300]), "node": name})
-        elif state in ("NotRun", "Skipped"):
-            found.append({"check": "test_skipped", "level": "note", "fixer": "", "text": "%s didn't run" % name, "node": name})
-    passed = sum(1 for t in tests if t.get("state") == "Success")
-    lines.append("%d test(s) matching '%s': %d passed, %d failed" % (len(tests), flt, passed, sum(1 for t in tests if t.get("state") == "Fail")))
-    return {"count": len(tests), "findings": found, "lines": lines, "looked_at": "Looked at %d automation test(s)." % len(tests)}
+                          "text": "%s: %s" % (name, detail), "node": name})
+        else:
+            skipped += 1
+            found.append({"check": "test_skipped", "level": "note", "fixer": "",
+                          "text": "%s didn't finish (%s)" % (name, detail), "node": name})
+    count = passed + failed
+    lines = ["%d test(s) matching '%s': %d passed, %d failed, %d skipped or incomplete" % (count + skipped, flt, passed, failed, skipped)]
+    return {"count": count, "findings": found, "lines": lines, "looked_at": "Looked at %d completed automation test(s)." % count}
 
 
 def cmd_install(target):
@@ -739,7 +762,7 @@ def cmd_install(target):
     return 0
 
 
-DEMO = ["load", "export", "health", "rpc", "data verify/data.json", "pieces verify/pieces.json", "sheet verify/sheet.json", "brief verify/brief.md", "handheld", "input", "assets verify/assets.json", "level verify/level.json", "audio verify/audio.json", "physics verify/physics.json", "shots verify/shots.json", "anim verify/anim.json", "fit verify/anim.json", "coop verify/coop.json", "coop verify/coop_net.json", "ui verify/ui.json", "save verify/save.json", "monkey verify/monkey.json", "determinism verify/determinism.json", "replay verify/replay.json", "bot verify/bot.json", "bot verify/bot_effects.json", "bot verify/bot_side.json", "test"]
+DEMO = ["load", "export", "health", "rpc", "data verify/data.json", "pieces verify/pieces.json", "sheet verify/sheet.json", "brief verify/brief.md", "handheld", "input", "assets verify/assets.json", "level verify/level.json", "audio verify/audio.json", "physics verify/physics.json", "shots verify/shots.json", "anim verify/anim.json", "fit verify/anim.json", "coop verify/coop.json", "coop verify/coop_net.json", "ui verify/ui.json", "save verify/save.json", "monkey verify/monkey.json", "determinism verify/determinism.json", "replay verify/replay.json", "bot verify/bot.json", "bot verify/bot_effects.json", "bot verify/bot_side.json", "gameplay verify/gameplay.json", "blueprint verify/blueprint.json", "test"]
 
 
 def presets_dir():
@@ -936,9 +959,7 @@ def cmd_build(project, args):
     if c["inputs"]:
         res["lines"].append("no random presses: a packaged Unreal game has no probe of game-dev-verify's in it, so it "
                             "runs on its own (idle, or its own attract mode)")
-    rc = build_run.finish(project, config, res)
-    import postrun as post
-    return post.main([project, str(rc)])
+    return build_run.finish(project, config, res)
 
 
 def cmd_all(project, args):
@@ -1012,6 +1033,7 @@ def main(argv):
     argv = list(argv)
     project = find_project(argv)
     command, args = (argv[0], argv[1:]) if argv else ("", [])
+    force_build = False
     if command in ("", "help", "-h", "--help"):
         print(__doc__.split("\n", 2)[2].strip())
         return 2
@@ -1019,14 +1041,17 @@ def main(argv):
         return cmd_demo(args)
     if command == "install":
         return cmd_install(args[0] if args else "")
+    # Shared checks can return early without writing a report. Never apply their flags to an old one.
+    marker = os.path.join(project, "reports", "gv", ".last")
+    if command in ("a11y", "l10n", "handheld", "health", "rpc", "export", "brief", "build") and os.path.exists(marker):
+        os.remove(marker)
     if command in ("a11y", "l10n"):  # the shared core's, the same on every engine
         if command == "a11y" and not args:
             print("usage: %s a11y CONFIG" % TOOL_NAME, file=sys.stderr)
             return 2
         module = __import__(command)
         rc = module.main([project] + list(args))
-        gv.record_history(project, command, args, rc)
-        return rc
+        return finish(project, command, args, rc)
     if command == "dashboard":
         return gv.cmd_dashboard(project)
     if command == "init":
@@ -1041,20 +1066,28 @@ def main(argv):
         finally:
             if opened:
                 main(["--project", project, "stop"])
-        gv.record_history(project, command, args, rc)
-        import postrun as post
-        return post.main([project, str(rc)])
+        return finish(project, command, args, rc)
     if command == "changed":
-        ref = args[0] if args and not args[0].startswith("-") else "HEAD"
-        listed, count = gv.changed_list(project, ref, "unreal")
-        if listed is None:
-            print("CHANGED NOT RUN: " + count)
+        ref = args.pop(0) if args and not args[0].startswith("-") else "HEAD"
+        files, why = gv.changed_files(project, ref)
+        if files is None:
+            print("CHANGED NOT RUN: " + why)
             return 2
-        if not count:
-            print("changed: nothing in the project changed since %s" % ref)
-            return 0
-        print("changed: %d file(s) since %s; loading them and what depends on them" % (count, ref), flush=True)
-        return main(["--project", project, "load", "--only-file", listed] + [a for a in args if a.startswith("-")])
+        sources = [f for f in files if "source" in f.lower().split("/") and
+                   f.lower().endswith((".cpp", ".cc", ".cxx", ".c", ".h", ".hpp", ".inl", ".build.cs", ".target.cs"))]
+        if sources:
+            # A header or deleted file can invalidate any Blueprint. Let UnrealBuildTool decide what to recompile.
+            print("changed: %d C++ file(s) including %s; building the editor target and loading all assets" % (
+                len(sources), sources[0]), flush=True)
+            force_build = True
+        else:
+            listed, count = gv.changed_list(project, ref, "unreal", files)
+            if not count:
+                print("changed: no Unreal assets or C++ sources changed since %s" % ref)
+                return 0
+            print("changed: %d file(s) since %s; loading them and what depends on them" % (count, ref), flush=True)
+            args = ["--only-file", listed] + args
+        command = "load"
     if command == "import":
         print("IMPORT: nothing to do on Unreal: assets are imported in the editor and saved as .uasset files, which "
               "git carries; after a pull, gv-unreal load opens every one (a C++ project's code is built first)")
@@ -1066,21 +1099,15 @@ def main(argv):
     if command == "health":  # read from the project's files: no editor
         import health_check
         rc = health_check.main(project, "unreal", list(args))
-        gv.record_history(project, command, args, rc)
-        import postrun as post
-        return post.main([project, str(rc)])
+        return finish(project, command, args, rc)
     if command == "rpc":  # read from the project's code: no editor
         import rpc_audit
         rc = rpc_audit.main(project, "unreal", args[0] if args and not args[0].startswith("-") else None)
-        gv.record_history(project, command, args, rc)
-        import postrun as post
-        return post.main([project, str(rc)])
+        return finish(project, command, args, rc)
     if command == "export":  # read from the project's files: no editor
         import export_check
         rc = export_check.main(project, "unreal", args[0] if args and not args[0].startswith("-") else None)
-        gv.record_history(project, command, args, rc)
-        import postrun as post
-        return post.main([project, str(rc)])
+        return finish(project, command, args, rc)
     if command == "map":
         import project_map
         return project_map.write(project, project_map.unreal_map(project))
@@ -1091,20 +1118,16 @@ def main(argv):
         return cmd_all(project, args)
     if command == "brief":
         rc = cmd_brief(project, args)
-        gv.record_history(project, command, args, rc)
-        import postrun as post
-        return post.main([project, str(rc)])
+        return finish(project, command, args, rc)
     if command == "build":
         rc = cmd_build(project, args)
-        gv.record_history(project, command, args, rc)
-        return rc
+        return finish(project, command, args, rc)
     if command not in COMMANDS and command not in ("warm", "scenarios"):
         print("unknown command '%s' (gv-unreal help)" % command, file=sys.stderr)
         return 2
     if not uproject(project):
         print("no .uproject here or above: run it in an Unreal project, or pass --project DIR", file=sys.stderr)
         return 2
-    marker = os.path.join(project, "reports", "gv", ".last")
     if os.path.exists(marker):
         os.remove(marker)
     unreal, note = find_unreal(project)
@@ -1118,7 +1141,7 @@ def main(argv):
         print("a warm editor is already open on this project")
         return 0
     warm = warm_pid(project)
-    own = command in GRAPHICS_CHECKS or command in ("test", "scenarios")  # needs an editor of its own (rendering, the test runner)
+    own = force_build or command in GRAPHICS_CHECKS or command in ("test", "scenarios")
     if warm and not own:
         rc = run_warm(project, command, args, timeout)
         return finish(project, command, args, rc)
@@ -1126,7 +1149,7 @@ def main(argv):
         print("  (the warm editor steps aside: this needs an editor of its own)")
         cmd_stop(project, quiet=True)
     try:
-        return main_cold(unreal, project, command, args, timeout)
+        return main_cold(unreal, project, command, args, timeout, force_build)
     finally:
         if warm:
             idle = open(os.path.join(serve_dir(project), "idle"), encoding="utf-8").read().strip() \
@@ -1137,7 +1160,7 @@ def main(argv):
 
 def finish(project, command, args, rc):
     marker = os.path.join(project, "reports", "gv", ".last")
-    known = [a for a in args if a in ("--accept-known", "--new")]
+    known = [a for a in args if a in ("--accept-known", "--new")] if rc in (0, 1) else []
     if os.path.exists(marker):  # known findings and the trend line (core/postrun.py)
         import postrun as post
         rc = post.main([project, str(rc)] + known)
@@ -1145,9 +1168,9 @@ def finish(project, command, args, rc):
     return rc
 
 
-def main_cold(unreal, project, command, args, timeout):
+def main_cold(unreal, project, command, args, timeout, force_build=False):
     """Runs the command in an editor of its own (the C++ built first)."""
-    ok, built = build_modules(unreal, project, max(timeout, 3600))
+    ok, built = build_modules(unreal, project, max(timeout, 3600), force=force_build)
     if not ok:
         print(built, file=sys.stderr)
         print("%s NOT RUN: the project's C++ isn't built" % command.upper())

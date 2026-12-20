@@ -2,6 +2,7 @@
 GV_CORE), asset lookups and globs."""
 import contextlib
 import fnmatch
+import importlib.util
 import io
 import json
 import os
@@ -56,6 +57,16 @@ def project():
     except OSError:
         pass
     return own
+
+
+def load_adapter(path, name):
+    """Load a fresh instance of the project's adapter for this play session."""
+    spec = importlib.util.spec_from_file_location(name, os.path.join(project(), path))
+    if spec is None or spec.loader is None:
+        raise ValueError("expected a Python adapter: %s" % path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 
 def config(argv):

@@ -239,7 +239,8 @@ class Player:
                 self.run = self.queue.pop(0)
                 if not unreal.EditorAssetLibrary.does_asset_exist(self.run.scene):
                     raise RuntimeError("map not found: %s" % self.run.scene)
-                editor().load_level(self.run.scene)
+                if not editor().load_level(self.run.scene):
+                    raise RuntimeError("could not open map: %s" % self.run.scene)
                 self.run.prepare = getattr(self.run, "prepare", None)
                 if self.run.prepare:
                     self.run.prepare()
@@ -658,7 +659,7 @@ def bot(argv):
             f, l = bot_results(run, state, c, name)
             found += f
             lines += [("  " if len(plays) > 1 else "") + x for x in l]
-            goals += len([x for x in state["results"] if x[1] != "effects"])
+            goals += sum(1 for _, what, _ in state["results"] if what in ("reached", "stuck", "timeout"))
             seconds += (run.frame + 1) / FPS
         looked = "Looked at %d goal(s)." % goals if len(plays) == 1 else "Played %d runs towards %d goal(s) in %.1f s of game time." % (len(plays), goals, seconds)
         finish("bot", max(1, goals), found, lines, looked, cfg)
@@ -686,9 +687,13 @@ def bot_run(cfg):
     def goal_actors(w):
         everyone = unreal.GameplayStatics.get_all_actors_of_class(w, unreal.Actor)
         out = []
-        for p in prefixes:  # in the order listed; within a prefix, by name
-            for a in sorted([a for a in everyone if a.get_actor_label() == p or (p.endswith("_") and a.get_actor_label().startswith(p))],
-                            key=lambda a: a.get_actor_label()):
+        if not prefixes:
+            state["results"].append(("", "missing", "no goal selectors configured"))
+        for p in prefixes:  # validate each selector before deduplicating overlapping matches
+            matches = [a for a in everyone if a.get_actor_label() == p or (p.endswith("_") and a.get_actor_label().startswith(p))]
+            if not matches:
+                state["results"].append((p, "missing", "no goal actors matched %r" % p))
+            for a in sorted(matches, key=lambda a: a.get_actor_label()):
                 if a not in out:
                     out.append(a)
         return out
@@ -696,9 +701,16 @@ def bot_run(cfg):
     def on_frame(run, w, sub):
         if state["goals"] is None:
             state["goals"] = goal_actors(w)
-            if not state["goals"]:
-                state["results"].append(("", "missing", "no goal actors labelled %s" % prefixes))
-                return False
+        # Run.step ends after this frame even if we are still waiting for an effect.
+        if run.frame > timeout:
+            remaining = state["i"]
+            if state["pending"] is not None:
+                label, watches, _, _ = state["pending"]
+                state["results"].append((label, "effect_timeout", watches))
+                remaining += 1  # this goal was reached, only its effect is outstanding
+            for g in state["goals"][remaining:]:
+                state["results"].append((g.get_actor_label(), "timeout", run.frame))
+            return False
         if state["pending"] is not None:
             label, watches, before, until = state["pending"]
             if run.frame < until:
@@ -733,10 +745,6 @@ def bot_run(cfg):
             state["i"] += 1
             state["best"], state["since"] = None, run.frame
             return True
-        if run.frame > timeout:
-            for g in state["goals"][state["i"]:]:
-                state["results"].append((g.get_actor_label(), "timeout", run.frame))
-            return False
         if platformer:
             steer_platformer(run, w, pawn, here, there, reach, move, jump, state, stuck_frames, cfg)
             return True
@@ -785,10 +793,16 @@ def bot_results(run, state, cfg, name):
                 elif same(before, after):
                     found.append(common.finding("bot_no_effect", "fail", "gameplay", "%s: reached %s, but %s didn't change (still %s %s s later): the goal does nothing" % (
                         name, label, name_, after, cfg.get("effect_seconds", 1.0)), label))
+        elif what == "effect_timeout":
+            for wt in info:
+                target = watch_key(wt) if wt.get("count") else "%s.%s" % (wt.get("actor", ""), wt.get("property", ""))
+                found.append(common.finding("bot_timeout", "fail", "gameplay",
+                    "%s: reached %s, but the %s s timeout expired before checking %s" % (
+                        name, label, cfg.get("timeout_seconds", 60), target), label))
         elif what == "timeout":
             found.append(common.finding("bot_timeout", "fail", "layout", "%s: %s not reached in %s s" % (name, label, cfg.get("timeout_seconds", 60)), label))
         else:
-            found.append(common.finding("bot_missing", "fail", "", "%s: %s" % (name, info)))
+            found.append(common.finding("bot_missing", "fail", "", "%s: %s" % (name, info), label))
     found += errors_to_findings("bot_error", run, name)
     file = os.path.join(common.project(), "reports", "gv", "bot", "%s.json" % name)
     save_json(file, run.replay())

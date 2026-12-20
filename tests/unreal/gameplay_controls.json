@@ -1,0 +1,10 @@
+{
+  "scene": "/Game/Maps/L_Play",
+  "steps": [
+    {"name": "move forward", "kind": "interaction", "input": "/Game/Input/IA_Move",
+     "value": [1, 0], "hold_frames": 45, "wait_frames": 5,
+     "expect": [{"key": "Player:location.x", "op": ">", "value": 1}]},
+    {"name": "jump", "kind": "interaction", "call": "Player:Jump", "wait_frames": 12,
+     "expect": [{"key": "Player:location.z", "op": ">", "value": 1.1}]}
+  ]
+}

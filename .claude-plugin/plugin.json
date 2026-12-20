@@ -1,7 +1,7 @@
 {
   "name": "game-dev-verify",
   "version": "1.0.0",
-  "description": "AI agents can write your game; they can't see it. 39 checks that look inside the running engine (levels, animation and held items, UI and touch, screenshots, input replay, a playtest bot and random input, save/load, physics, translations, load time, audio, assets, co-op, perf, a graded design brief, a dashboard) and 27 skills that run them and never relax a limit to pass. Godot 4.7+, Unity 6 and Unreal 5.9.",
+  "description": "41 checks and 27 skills for Godot 4.7+, Unity 6 and Unreal 5.9. Measure levels, animation, UI, physics, co-op, performance and more. Unreal checks cover Blueprint logic, combat, damage, inventory, interactions and objectives.",
   "author": {
     "name": "Game-Dev-Verify"
   },

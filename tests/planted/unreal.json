@@ -26,5 +26,7 @@
  {"exit": 1, "fails": {"bot_stuck": 1}, "run": "bot verify/bot.json", "warns": {}},
  {"exit": 1, "fails": {"bot_no_effect": 1}, "run": "bot verify/bot_effects.json", "warns": {}},
  {"exit": 1, "fails": {"bot_stuck": 1}, "run": "bot verify/bot_side.json", "warns": {}},
+ {"exit": 1, "fails": {"gameplay_combat": 1, "gameplay_damage": 1, "gameplay_interaction": 1, "gameplay_inventory": 1, "gameplay_objective": 1}, "run": "gameplay verify/gameplay.json", "warns": {}},
+ {"exit": 1, "fails": {"blueprint_interface": 1, "blueprint_unconnected": 1, "blueprint_unreachable_event": 1}, "run": "blueprint verify/blueprint.json", "warns": {}},
  {"exit": 0, "fails": {}, "run": "test", "warns": {}}
 ]

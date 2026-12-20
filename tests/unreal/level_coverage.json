@@ -1,0 +1,11 @@
+{
+  "scene": "/Game/Maps/L_Level",
+  "markers": {"spawn": "Spawn_", "goal": "MissingGoal_", "door": "MissingDoor_"},
+  "bodies": {"player": [0.3, 1.8]},
+  "must_fit": ["player"],
+  "checks": {
+    "reach": {"from": "spawn", "to": ["goal"]},
+    "door_clearance": {"markers": "door"},
+    "budget": {"lights": 500}
+  }
+}

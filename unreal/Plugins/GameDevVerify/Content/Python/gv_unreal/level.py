@@ -8,6 +8,8 @@ bounds volume is added around the level if it has none; nothing is saved.
   stuck            a marker inside solid geometry: whatever spawns there is stuck              FAIL
   budget           more triangles, meshes, lights or shadow-casting lights than the budget     WARN
   navmesh          the navigation build produced nothing to walk on                            FAIL
+  level_missing_marker  a configured check has no matching actors for a required marker         FAIL
+  level_missing_body    door clearance has no bodies or a required body has no dimensions       FAIL
 Config: {"scene": "/Game/Maps/Level1", "agent": {"radius": 0.35, "height": 1.8, "climb": 0.35, "slope": 45},
   "bodies": {"small": [0.3, 1.0]}, "must_fit": ["small"], "markers": {"spawn": "Spawn_", "door": "Door_", "goal": "Goal_"},
   "checks": {"reach": {"from": "spawn", "to": ["goal"]}, "door_clearance": {"markers": "door", "depth": 1.0},
@@ -73,7 +75,9 @@ class Level:
         if not scene or not unreal.EditorAssetLibrary.does_asset_exist(scene):
             self.found.append(common.finding("navmesh", "fail", "", "map not found: %s (set \"scene\" in the config)" % scene))
             return self.finish(count=0)
-        unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).load_level(scene)
+        if not unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).load_level(scene):
+            self.found.append(common.finding("navmesh", "fail", "", "could not open map: %s" % scene))
+            return self.finish(count=0)
         self.handle = unreal.register_slate_post_tick_callback(self.tick)
 
     def tick(self, _dt):
@@ -150,11 +154,21 @@ class Level:
         marks = self.markers()
         self.lines.append("%s: %s" % (self.name, ", ".join("%d %s" % (len(v), k) for k, v in marks.items())))
         w = world()
+
+        def required(kind, check):
+            matches = marks.get(kind, [])
+            if not matches:
+                prefix = self.cfg.get("markers", {}).get(kind)
+                self.found.append(common.finding("level_missing_marker", "fail", "layout",
+                    "%s: %s needs %s markers, found 0 (prefix %r)" % (self.name, check, kind, prefix), kind))
+            return matches
+
         reach = checks.get("reach")
         if reach:
-            for kind in reach.get("to", []):
-                for goal in marks.get(kind, []):
-                    for start in marks.get(reach.get("from", ""), []):
+            starts = required(reach.get("from", ""), "reach.from")
+            for kind in reach.get("to") or [""]:
+                for goal in required(kind, "reach.to"):
+                    for start in starts:
                         self.count += 1
                         why = self.path(w, start.get_actor_location(), goal.get_actor_location())
                         if why:
@@ -164,8 +178,13 @@ class Level:
         if door:
             depth = door.get("depth", 1.0) * 100
             must = self.cfg.get("must_fit", [])
-            for d in marks.get(door.get("markers", "door"), []):
-                for body, size in self.cfg.get("bodies", {}).items():
+            bodies = self.cfg.get("bodies", {})
+            missing = [body for body in must if body not in bodies]
+            if not bodies or missing:
+                self.found.append(common.finding("level_missing_body", "fail", "layout",
+                    "%s: door_clearance needs body dimensions for %s" % (self.name, ", ".join(missing) or "at least one body")))
+            for d in required(door.get("markers", "door"), "door_clearance"):
+                for body, size in bodies.items():
                     self.count += 1
                     r, h = size[0] * 100, size[1] * 100
                     fwd = d.get_actor_forward_vector()
@@ -183,8 +202,8 @@ class Level:
                         o += 10
         stuck = checks.get("stuck")
         if stuck:
-            for kind in stuck.get("markers", []):
-                for m in marks.get(kind, []):
+            for kind in stuck.get("markers") or [""]:
+                for m in required(kind, "stuck"):
                     self.count += 1
                     hit = capsule_blocked(m.get_actor_location(), self.radius * 0.9, self.height, [m])
                     if hit:

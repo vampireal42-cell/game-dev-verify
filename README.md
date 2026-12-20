@@ -10,9 +10,9 @@
 <a href="#unity"><img src="https://img.shields.io/badge/Unity-6-222c37.svg" alt="Unity 6"></a>
 <a href="#unreal"><img src="https://img.shields.io/badge/Unreal-5.9-313131.svg" alt="Unreal 5.9"></a>
 <a href="#install"><img src="https://img.shields.io/badge/Claude%20Code-plugin-d97757.svg" alt="Claude Code plugin"></a>
-<a href="#the-checks"><img src="https://img.shields.io/badge/checks-39-blue.svg" alt="39 checks"></a>
+<a href="#the-checks"><img src="https://img.shields.io/badge/checks-41-blue.svg" alt="41 checks"></a>
 <a href="#skills-for-agents"><img src="https://img.shields.io/badge/skills-27-blue.svg" alt="27 skills"></a>
-<a href="#this-repos-own-tests"><img src="https://img.shields.io/badge/planted%20bugs%20caught-222-brightgreen.svg" alt="222 planted bugs caught"></a>
+<a href="#this-repos-own-tests"><img src="https://img.shields.io/badge/planted%20bugs%20caught-230-brightgreen.svg" alt="230 planted bugs caught"></a>
 </p>
 
 <p align="center">
@@ -30,7 +30,7 @@ works. It doesn't know that the player no longer fits through the door, that the
 the character's face, or that the Quit button falls off the screen at 1280x800. Neither do you, until
 you play it.
 
-Game-Dev-Verify is **checks, not hands**: 39 checks that look inside the running engine and answer with
+Game-Dev-Verify includes 41 checks that look inside the running engine and answer with
 numbers, and 27 skills that tell an agent which checks to run, how to read them, and what it must never
 do to make them pass. Free, open source, headless, and every run has a time limit.
 
@@ -38,9 +38,9 @@ do to make them pass. Free, open source, headless, and every run has a time limi
 
 | Engine | Command | What runs | Planted-bug suite |
 |---|---|---|---|
-| **Godot 4.7+** | `gv` | Every check, in the engine headless; tried on six real open-source games ([docs/real-games.md](docs/real-games.md)) | 23 runs, 63 bugs, on every push |
-| **Unity 6** | `gv-unity` | Every check but the live "eyes" bridge, in the editor in batch mode; co-op as real built players over Netcode for GameObjects | 32 runs, 96 bugs |
-| **Unreal 5.9** | `gv-unreal` | Every check but the eyes bridge and the three 2D checks, Blueprint and C++ projects; co-op as a listen server and clients; also live in the open editor through Unreal's MCP server | 28 runs, 63 bugs |
+| **Godot 4.7+** | `gv` | All 39 core checks in the engine headless, tried on six real open-source games ([docs/real-games.md](docs/real-games.md)) | 23 runs, 63 bugs, on every push |
+| **Unity 6** | `gv-unity` | Core checks except the live "eyes" bridge, in the editor in batch mode. Co-op uses real built players over Netcode for GameObjects. | 32 runs, 96 bugs |
+| **Unreal 5.9** | `gv-unreal` | Core checks except the eyes bridge and three 2D checks, plus [Blueprint logic](docs/unreal.md#blueprint-logic) and [gameplay scenarios](docs/unreal.md#gameplay-scenarios). Supports Blueprint and C++ projects, listen-server co-op and Unreal MCP. | 30 runs, 71 bugs |
 
 Unreal has no 2D checks on purpose: Paper2D, its 2D plugin, gets little development and few Unreal games use it;
 2.5D games made of 3D meshes are covered by level, physics and anim. Reports, the dashboard, known findings and
@@ -129,7 +129,7 @@ changed.
 
 ## The checks
 
-39 checks in six groups. Each one has a command, a config with your game's numbers, and an example in
+The 39 core checks fall into six groups. Each one has a command, a config with your game's numbers, and an example in
 [examples/](examples/) that is right in one place and wrong in the others. Every check, in full:
 [docs/checks.md](docs/checks.md).
 
@@ -223,6 +223,14 @@ tools/gv-unreal.sh init action-3d   # starter configs in verify/
 tools/gv-unreal.sh all        # load, then every check with a config in verify/, in one editor
 ```
 
+Use `tools/gv-unreal.sh blueprint` to find disconnected execution paths, unreachable custom events and
+missing Blueprint Interface handlers. See [Blueprint logic](docs/unreal.md#blueprint-logic) for the example and settings.
+
+Unreal also has [gameplay scenarios](docs/unreal.md#gameplay-scenarios). Run
+`tools/gv-unreal.sh gameplay verify/gameplay.json` to verify combat, damage, inventory, interactions and
+objectives. The [example](unreal/Example/verify/gameplay.json) checks ammo and health after a shot,
+opens a chest, collects a key and catches a quest that pays twice.
+
 Every command, the skills, the warm editor, and running checks in the open editor through Unreal's own MCP
 server: [docs/unreal.md](docs/unreal.md).
 
@@ -230,7 +238,7 @@ server: [docs/unreal.md](docs/unreal.md).
 
 `bin/gv.sh demo` runs every example check and compares each run with [tests/planted/](tests/planted/): every
 planted bug must be found, exactly, and nothing else (a finding nobody planted is a false alarm). Godot: 23 runs,
-63 planted bugs, on every push. Unity: 32 runs, 96. Unreal: 28 runs, 63. `bin/gv.sh check` runs everything
+63 planted bugs, on every push. Unity: 32 runs, 96. Unreal: 30 runs, 71. `bin/gv.sh check` runs everything
 else. More, and the nightly run for Unity and Unreal: [docs/testing.md](docs/testing.md).
 
 ## Using it with an agent studio

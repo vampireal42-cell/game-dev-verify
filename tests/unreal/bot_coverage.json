@@ -1,0 +1,20 @@
+{
+  "runs": [
+    {
+      "name": "missing_goal",
+      "scene": "/Game/Maps/L_Play",
+      "goals": ["Goal_A_Corner", "Goal_DoesNotExist", "MissingPrefix_"],
+      "timeout_seconds": 12
+    },
+    {
+      "name": "unfinished_effect",
+      "scene": "/Game/Maps/L_Effects",
+      "goals": ["Goal_A_Corner"],
+      "timeout_seconds": 6,
+      "effect_seconds": 7,
+      "effects": {
+        "Goal_A_Corner": [{"actor": "Lamp_A", "property": "PointLightComponent.intensity"}]
+      }
+    }
+  ]
+}

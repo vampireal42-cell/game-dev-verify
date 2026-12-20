@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Unreal's `blueprint` check follows execution wires and local custom event calls, and checks
+  Blueprint Interface handlers. With three new planted Blueprint defects and the gameplay
+  scenarios, the Unreal example now has 30 runs and 71 planted failures.
+
+- Unreal's `gameplay` check runs ordered actions in Play In Editor and measures combat, damage,
+  inventory, interactions and objectives. It accepts Enhanced Input, actor functions and project
+  adapters. The example adds five planted failures and a clean sequence.
+
+- Unreal verification now reports missing bot goals, effects still pending at timeout and missing level
+  markers. Automation checks return 2 if no test completed. C++ changes trigger an editor build and
+  full load on Windows. Shared checks such as a11y now apply known findings before recording history.
+
 - bot (Godot): "hazards" (node paths or group:NAME: spikes, lava, enemies) are jumped like gaps, seen up to three
   reaches ahead, so a spiked pit with a floor no longer looks like ground; "movers" (moving platforms that close
   gaps): at a gap with one nearby the bot waits until it closes the gap, walks on, rides it and walks off at the

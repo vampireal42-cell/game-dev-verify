@@ -1,0 +1,57 @@
+{
+  "scene": "/Game/Maps/L_Save",
+  "adapter": "verify/gameplay_adapter.py",
+  "runs": [
+    {
+      "name": "clear the room",
+      "steps": [
+        {"name": "equip", "kind": "combat", "do": "equip",
+         "expect": [{"key": "ammo", "value": 3}, {"key": "Game:Health", "value": 100}]},
+        {"name": "locked chest", "kind": "interaction", "do": "open",
+         "expect": [{"key": "Chest_1:Opened", "value": false}]},
+        {"name": "single shot", "kind": "combat", "do": "fire", "args": {"power": 40},
+         "expect": [{"key": "ammo", "op": "delta", "value": -1}, {"key": "Game:Health", "op": "delta", "value": -40}]},
+        {"name": "lethal hit", "kind": "damage", "do": "fire", "args": {"power": 75},
+         "expect": [{"key": "Game:Health", "value": 0}]},
+        {"name": "unlock chest", "kind": "interaction", "do": "open",
+         "expect": [{"key": "Chest_1:Opened", "value": true}]},
+        {"name": "collect key", "kind": "inventory", "do": "loot",
+         "expect": [{"key": "items", "op": "has", "value": "key"}, {"key": "keys", "op": "delta", "value": 1}]},
+        {"name": "claim reward", "kind": "objective", "do": "claim",
+         "expect": [{"key": "completed", "value": true}, {"key": "Game:Gold", "op": "delta", "value": 10}]}
+      ]
+    },
+    {
+      "name": "weapon rules",
+      "steps": [
+        {"name": "fresh loadout", "kind": "combat", "do": "equip",
+         "expect": [{"key": "keys", "value": 0}, {"key": "completed", "value": false}]},
+        {"name": "burst fire", "kind": "combat", "do": "fire", "args": {"power": 10, "shots": 2},
+         "expect": [{"key": "ammo", "op": "delta", "value": -2}]},
+        {"name": "armoured hit", "kind": "damage", "do": "fire", "args": {"power": 100, "armoured": true},
+         "expect": [{"key": "Game:Health", "op": "delta", "value": -50}]}
+      ]
+    },
+    {
+      "name": "chest and reward",
+      "steps": [
+        {"name": "equip", "kind": "combat", "do": "equip",
+         "expect": [{"key": "Game:Health", "value": 100}]},
+        {"name": "defeat guard", "kind": "damage", "do": "fire", "args": {"power": 100},
+         "expect": [{"key": "Game:Health", "value": 0}]},
+        {"name": "interact button", "kind": "interaction", "input": "/Game/Input/IA_Interact", "wait_frames": 10,
+         "expect": [{"key": "Chest_1:Opened", "value": true}]},
+        {"name": "open directly", "kind": "interaction", "do": "open",
+         "expect": [{"key": "Chest_1:Opened", "value": true}]},
+        {"name": "first pickup", "kind": "inventory", "do": "loot",
+         "expect": [{"key": "keys", "value": 1}]},
+        {"name": "repeat pickup", "kind": "inventory", "do": "loot",
+         "expect": [{"key": "keys", "op": "delta", "value": 0}]},
+        {"name": "first reward", "kind": "objective", "do": "claim",
+         "expect": [{"key": "Game:Gold", "value": 10}]},
+        {"name": "repeat reward", "kind": "objective", "do": "claim",
+         "expect": [{"key": "Game:Gold", "op": "delta", "value": 0}]}
+      ]
+    }
+  ]
+}

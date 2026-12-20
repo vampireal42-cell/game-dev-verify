@@ -41,6 +41,8 @@ skills; the reports, exit codes, dashboard, known findings, design-brief grader 
 | `replay` | ✅ | ✅ | ✅ |
 | `monkey` | ✅ | ✅ | ✅ |
 | `bot` | ✅ | ✅ | ✅ |
+| `blueprint` | — | — | ✅ |
+| `gameplay` | — | — | ✅ |
 | `determinism` | ✅ | ✅ | ✅ |
 | `coop` | ✅ | ✅ | ✅ |
 | `save` | ✅ | ✅ | ✅ |
@@ -134,6 +136,8 @@ and enables it with its two engine plugins.
 
 | Command | What it checks |
 |---|---|
+| `blueprint` | [K2 graphs](unreal.md#blueprint-logic), execution wires, custom event reachability and Blueprint Interface handlers |
+| `gameplay` | [Gameplay scenarios](unreal.md#gameplay-scenarios) with measured outcomes in Play In Editor |
 | `load` | Every asset under `/Game` loaded, every Blueprint compiled, every map opened. The log's errors and warnings are sorted by the asset being loaded (a marker is logged before each); the asset registry's dependencies catch references Unreal drops quietly (a material instance whose parent is gone). `load_missing_reference`, `load_missing_class`, `load_blueprint_error`, `load_empty_mesh`, `load_broken_asset`, `load_error` |
 | `test` | Automation tests (`-ExecCmds "Automation RunTests Project."`), read from the exported `index.json`: `test_failed`, `test_skipped`. `Project.Maps.PIE` comes with the engine and plays each map |
 | `input` | Enhanced Input: Input Actions and mapping contexts (unmapped, deleted, shared keys, no gamepad, no keyboard), the player input class, player-mappable keys |

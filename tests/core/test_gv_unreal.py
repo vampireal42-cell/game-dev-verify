@@ -3,9 +3,12 @@ import importlib
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 sys.path.insert(0, os.path.join(ROOT, "bin"))
@@ -58,11 +61,87 @@ class ReadTests(unittest.TestCase):
                     {"fullTestPath": "Project.A.Later", "state": "NotRun", "entries": []},
                 ]}, fh)
             res = gvx.read_tests(path, "Project.")
-            self.assertEqual(res["count"], 3)
+            self.assertEqual(res["count"], 2, "only completed tests count")
             self.assertEqual([f["check"] for f in res["findings"]], ["test_failed", "test_skipped"])
             self.assertIn("Expected 2, was 3", res["findings"][0]["text"])
         finally:
             shutil.rmtree(d)
+
+    def test_no_completed_automation_is_not_a_pass(self):
+        with tempfile.TemporaryDirectory() as root:
+            index = Path(root, "reports", "gv", "unreal_tests", "index.json")
+
+            def editor(*args):
+                index.write_text(json.dumps({"tests": [{"fullTestPath": "Project." + s, "state": s} for s in states]}))
+                return 0, ""
+
+            with mock.patch.object(gvx, "run_unreal", editor):
+                for states in ([], ["NotRun", "Skipped"], ["InProcess"], ["Success", "Skipped"]):
+                    with self.subTest(states=states):
+                        expected = 0 if "Success" in states else 2
+                        self.assertEqual(gvx.cmd_test("ue", root, [], 30), expected)
+                        self.assertEqual(gvx.cmd_scenarios("ue", root, [], 30), expected)
+                        if expected == 2:
+                            self.assertFalse(Path(root, "Saved", "gv_history", "results.tsv").exists())
+                self.assertEqual(gvx.cmd_scenarios("ue", root, ["--repeat", "0"], 30), 2)
+
+
+class Changed(unittest.TestCase):
+    def test_force_asks_unreal_build_tool_even_with_a_newer_dll(self):
+        with tempfile.TemporaryDirectory() as root:
+            project = Path(root)
+            (project / "Game.uproject").write_text("{}")
+            for name in ("Source/GameEditor.Target.cs", "Binaries/Win64/UnrealEditor-Game.dll",
+                         "Engine/Build/BatchFiles/Build.bat"):
+                path = project / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+            editor = (project / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe").as_posix()
+            with mock.patch.object(gvx.os, "name", "nt"), mock.patch.object(gvx.subprocess, "run") as run:
+                run.return_value.returncode = 0
+                self.assertEqual(gvx.build_modules(editor, root, 60), (True, ""))
+                run.assert_not_called()
+                ok, message = gvx.build_modules(editor, root, 60, force=True)
+                self.assertTrue(ok, message)
+                self.assertEqual(run.call_args.args[0][1:4], ["GameEditor", "Win64", "Development"])
+
+    def test_cpp_change_requires_a_fresh_build_and_full_load(self):
+        with tempfile.TemporaryDirectory() as root:
+            def git(*args):
+                subprocess.run(["git", "-C", root, *args], check=True, capture_output=True)
+
+            git("init", "-q")
+            Path(root, "Game.uproject").write_text("{}")
+            Path(root, "Source").mkdir()
+            source = Path(root, "Source", "Player.cpp")
+            source.write_text("// original")
+            git("add", ".")
+            git("-c", "user.name=Test", "-c", "user.email=t@example.com", "commit", "-qm", "base")
+            argv = ["--project", root, "changed"]
+            self.assertEqual(gvx.main(argv), 0)
+            source.write_text("// changed")
+            self.assertEqual(gvx.main(argv), 2, "no editor target to build")
+            Path(root, "Source", "GameEditor.Target.cs").touch()
+            Path(root, "Content").mkdir()
+            Path(root, "Content", "Map.umap").touch()
+            with mock.patch.object(gvx, "find_unreal", return_value=("ue", "")), \
+                    mock.patch.object(gvx, "build_modules", return_value=(False, "build failed")) as build, \
+                    mock.patch.object(gvx, "cmd_load", return_value=1) as load:
+                self.assertEqual(gvx.main(argv), 2)
+                load.assert_not_called()
+                build.return_value = (True, "")
+                self.assertEqual(gvx.main(argv), 1)
+                self.assertTrue(build.call_args.kwargs["force"])
+                self.assertNotIn("--only-file", load.call_args.args[2])
+                with mock.patch.object(gvx, "warm_pid", return_value=123), \
+                        mock.patch.object(gvx, "cmd_stop") as stop, mock.patch.object(gvx, "cmd_warm") as warm:
+                    self.assertEqual(gvx.main(argv), 1)
+                    stop.assert_called_once()
+                    warm.assert_called_once()
+                source.write_text("// original")
+                Path(root, "Source", "GameEditor.Target.cs").unlink()
+                self.assertEqual(gvx.main(argv), 1)
+                self.assertIn("--only-file", load.call_args.args[2])
 
 
 class Finding(unittest.TestCase):
@@ -144,6 +223,34 @@ class Presets(unittest.TestCase):
                     self.fail("%s: %s.json sets %s, which the example's config doesn't" % (preset, name, k))
 
 class CoreChecks(unittest.TestCase):
+    def test_known_findings_and_history_on_shared_checks(self):
+        with tempfile.TemporaryDirectory() as root:
+            folder = Path(root, "verify")
+            folder.mkdir()
+            pair = {"name": "keys", "colors": ["#d03030", "#30a030"], "min_delta": 15}
+            config = folder / "a11y.json"
+            config.write_text(json.dumps({"colors": [pair]}))
+            args = ["--project", root, "a11y", "verify/a11y.json"]
+            self.assertEqual(gvx.main(args + ["--accept-known"]), 1)
+            self.assertTrue((folder / "known/a11y.json").exists())
+            self.assertEqual(gvx.main(args + ["--new"]), 0)
+            config.write_text(json.dumps({"colors": [pair, dict(pair, name="teams")]}))
+            self.assertEqual(gvx.main(args + ["--new"]), 1)
+            history = Path(root, "reports/gv/history.jsonl").read_text().splitlines()
+            self.assertEqual([json.loads(line)["exit"] for line in history], [1, 0, 1])
+            baseline = folder / "known/a11y.json"
+            previous = baseline.read_bytes()
+            config.write_text("{}")
+            self.assertEqual(gvx.main(args + ["--accept-known"]), 2)
+            self.assertEqual(baseline.read_bytes(), previous, "an empty check must not erase the baseline")
+
+    def test_export_applies_known_before_recording_history(self):
+        with tempfile.TemporaryDirectory() as root:
+            args = ["--project", root, "export"]
+            self.assertEqual(gvx.main(args + ["--accept-known"]), 1, "no default map")
+            self.assertEqual(gvx.main(args + ["--new"]), 0)
+            self.assertEqual(gvx.gv.last_run(root)["exit"], 0)
+
     def test_a11y_and_l10n_run_without_the_editor(self):
         root = tempfile.mkdtemp()
         try:

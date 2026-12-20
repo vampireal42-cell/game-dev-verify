@@ -17,7 +17,7 @@ import unreal
 from gv_unreal import common, dispatch
 
 # Checks that only read assets: everything else opens maps (and so needs the open one saved).
-NO_MAPS = ("input", "assets", "anim")
+NO_MAPS = ("blueprint", "input", "assets", "anim")
 
 
 def editor_world():

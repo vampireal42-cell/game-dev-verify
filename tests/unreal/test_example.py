@@ -58,6 +58,10 @@ class UnrealExample(unittest.TestCase):
         rc, found = self.run_check("level", "verify/level.json")
         self.assertFalse(any(f["check"] == "door_clearance" and "small (" in f["text"] for f in found), "the small body fits through the gate")
 
+    def test_budget_cannot_hide_missing_level_markers(self):
+        self.expect(["level", "../../tests/unreal/level_coverage.json"],
+                    [("level_missing_marker", "MissingGoal_"), ("level_missing_marker", "MissingDoor_")])
+
     def test_audio(self):
         self.expect(["audio", "verify/audio.json"], [("peak", "click"), ("loudness", "hum"), ("audio_bus", "click"), ("audio_unused", "old_jingle"),
                                                      ("audio_heard_everywhere", "Hum_Generator"), ("audio_range", "Door_Creak")],
@@ -90,6 +94,49 @@ class UnrealExample(unittest.TestCase):
 
     def test_bot(self):
         self.expect(["bot", "verify/bot.json"], [("bot_stuck", "Goal_B_Pen")], clean=["Goal_A_Corner"])
+
+    def test_blueprint(self):
+        rc, found = self.run_check("blueprint", "verify/blueprint.json")
+        self.assertEqual(rc, 1)
+        expected = {"blueprint_unconnected": "PrintString", "blueprint_unreachable_event": "Forgotten",
+                    "blueprint_interface": "BPI_Use.Interact"}
+        self.assertCountEqual([f["check"] for f in found], expected)
+        for f in found:
+            self.assertIn("BP_Broken", f["node"])
+            self.assertEqual(f["level"], "fail")
+            self.assertIn(expected[f["check"]], f["text"])
+        with open(os.path.join(EXAMPLE, "reports", "gv", "blueprint.json"), encoding="utf-8") as fh:
+            report = json.load(fh)
+        self.assertEqual(report["count"], 8)
+        self.assertIn("BP_Game", str(report["lines"]))
+        self.assertIn("BP_Working", str(report["lines"]))
+        self.assertIn("BP_Hero", str(report["lines"]))
+
+    def test_gameplay_controls_without_an_adapter(self):
+        rc, found = self.run_check("gameplay", "../../tests/unreal/gameplay_controls.json")
+        self.assertEqual(rc, 0, found)
+        self.assertEqual(found, [])
+
+    def test_gameplay(self):
+        rc, found = self.run_check("gameplay", "verify/gameplay.json")
+        self.assertEqual(rc, 1)
+        expected = {"combat": "burst fire", "damage": "armoured hit", "inventory": "repeat pickup",
+                    "interaction": "interact button", "objective": "repeat reward"}
+        self.assertEqual(len(found), len(expected), found)
+        for kind, step in expected.items():
+            self.assertTrue(any(f["check"] == "gameplay_" + kind and step in f["text"] for f in found), found)
+        with open(os.path.join(EXAMPLE, "reports", "gv", "gameplay.json"), encoding="utf-8") as fh:
+            data = json.load(fh)
+        self.assertEqual(data["count"], len(data["assertions"]))
+        clean = [a for a in data["assertions"] if a["run"] == "clear the room"]
+        self.assertEqual({a["kind"] for a in clean}, set(expected))
+        self.assertTrue(all(a["passed"] for a in clean), clean)
+        self.assertEqual({a["step"] for a in data["assertions"] if not a["passed"]}, set(expected.values()))
+
+    def test_bot_checks_every_selector_and_pending_effect(self):
+        self.expect(["bot", "../../tests/unreal/bot_coverage.json"],
+                    [("bot_missing", "Goal_DoesNotExist"), ("bot_missing", "MissingPrefix_"),
+                     ("bot_timeout", "Lamp_A.PointLightComponent.intensity")])
 
     def test_physics(self):
         self.expect(["physics", "verify/physics.json"], [("physics_fell", "Crate_OnLid"), ("physics_explosion", "Crate_Stack"), ("physics_tunnel", "Wall_Thin")],
@@ -192,6 +239,8 @@ class UnrealToolset(unittest.TestCase):
     def test_list_checks(self):
         listed = self.mcp.tool("list_checks")
         self.assertIn("ui", [c["check"] for c in listed["checks"]])
+        self.assertIn("gameplay", [c["check"] for c in listed["checks"]])
+        self.assertIn("blueprint", [c["check"] for c in listed["checks"]])
         self.assertIn("verify/ui.json", listed["configs"])
 
     def test_run_check_in_the_open_editor(self):
