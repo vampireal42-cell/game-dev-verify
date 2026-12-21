@@ -1,0 +1,23 @@
+{
+  "scene": "/Game/Maps/L_Coop",
+  "adapter": "verify/gas_prediction_adapter.py",
+  "network": {"latency_ms": 50},
+  "frames": 180,
+  "stable_frames": 5,
+  "steps": [
+    {"name": "confirmed cost", "ability": "/Script/GameDevVerifyGAS.GVPredictedBlast",
+     "outcome": "accept", "predict": {"attribute:GVSampleStats.Mana": -10}},
+    {"name": "server discount", "ability": "/Script/GameDevVerifyGAS.GVDiscountBlast",
+     "outcome": "accept", "predict": {"attribute:GVSampleStats.Mana": -10},
+     "settle": {"attribute:GVSampleStats.Mana": -6}},
+    {"name": "refund denied cast", "ability": "/Script/GameDevVerifyGAS.GVDeniedBlast",
+     "outcome": "reject", "predict": {"attribute:GVSampleStats.Mana": -10}},
+    {"name": "missing local cost", "ability": "/Script/GameDevVerifyGAS.GVLateCostBlast",
+     "outcome": "accept", "predict": {"attribute:GVSampleStats.Mana": -10}},
+    {"name": "charged twice", "ability": "/Script/GameDevVerifyGAS.GVDoubleCostBlast",
+     "outcome": "accept", "predict": {"attribute:GVSampleStats.Mana": -10}},
+    {"name": "stale pending tag", "ability": "/Script/GameDevVerifyGAS.GVLeakyBlast",
+     "outcome": "reject", "predict": {"attribute:GVSampleStats.Mana": -10,
+                                      "tag:GameDevVerify.Prediction.Pending": 1}}
+  ]
+}

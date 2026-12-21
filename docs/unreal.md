@@ -19,6 +19,7 @@ tools/gv-unreal.sh coop verify/coop.json        # a listen server and clients in
 tools/gv-unreal.sh multiplayer verify/multiplayer.json # replication, authority, RPCs, player sync and desync
 tools/gv-unreal.sh dedicated verify/dedicated.json   # late joins and reconnects
 tools/gv-unreal.sh gas verify/gas.json               # Gameplay Ability System
+tools/gv-unreal.sh gas_prediction verify/gas_prediction.json  # client prediction and reconciliation
 tools/gv-unreal.sh travel verify/travel.json         # level changes and persistent progress
 tools/gv-unreal.sh ui verify/ui.json            # UMG at several screen sizes: off screen, cut text, contrast, focus
 tools/gv-unreal.sh save verify/save.json        # the game's save and load, round trip: values that don't come back
@@ -185,7 +186,59 @@ sessions use `runs` as in the example.
 
 The report in `reports/gv/gas.json` records frames, values and delta baselines. Missing grants
 cannot satisfy a blocked cast. Unknown tags and absent attributes cannot satisfy a zero check.
-These scenarios run in standalone PIE and do not test network prediction or reconciliation.
+Use the standalone check for local rules and [GAS prediction](#gas-prediction) for networked casts.
+
+## GAS prediction
+
+Run `tools/gv-unreal.sh gas_prediction verify/gas_prediction.json` with Unreal’s C++ toolchain.
+The CLI builds the same GAS editor helper as `gas`. It starts a listen server and one remote
+client in a single PIE process. The client casts its own granted ability through GAS. The
+verifier matches the server's copy of that player's pawn by PlayerState ID and checks that
+both Ability System Components have the same replicated ability spec handle.
+
+```json
+{
+  "scene": "/Game/Maps/Arena",
+  "network": {"latency_ms": 50},
+  "frames": 180,
+  "stable_frames": 5,
+  "steps": [
+    {"name": "discount", "ability": "/Game/GA_Dash.GA_Dash_C", "outcome": "accept",
+     "predict": {"attribute:HeroStats.Stamina": -10},
+     "settle": {"attribute:HeroStats.Stamina": -6}},
+    {"name": "blocked by server", "ability": "/Game/GA_Locked.GA_Locked_C", "outcome": "reject",
+     "predict": {"attribute:HeroStats.Stamina": -10}}
+  ]
+}
+```
+
+Use instanced `LocalPredicted` abilities with replicated grants on the owning pawn or its
+PlayerState. If setup is needed, set `adapter` to a Python file with `setup(server_pawn)`.
+The verifier runs it once on the server. Your game determines whether the server accepts
+or rejects each request. The config describes the expected result.
+
+* `predict` gives the expected **changes** in numeric `attribute:`, `tag:` or `stacks:` keys.
+  Both peers must first agree on the baseline. At least one value must change immediately
+  on the client while the server is still unchanged. One step tests one cast.
+* `accept` requires exactly one server commit with the client's prediction key and a client
+  catch-up callback. Both peers must converge on the predicted deltas, or the `settle` deltas
+  if supplied. Specify the same keys in both objects. The example predicts a cost of 10 and
+  checks an authoritative cost of 6.
+* `reject` requires a rejection callback for that key, zero matching server commits and a
+  return to both baselines. A local refusal or an unchanged client cannot pass as a rollback.
+
+The check samples the last `stable_frames` (default 5) of each `frames` window (default 90)
+at a fixed 60 Hz simulation rate. Adjust the window for latency and the duration of tracked
+effects. Per-step `tolerance` defaults to 0.0001. Network emulation accepts `latency_ms`,
+`jitter_ms` and fractional `loss`. `connect_timeout` and `total_timeout` default to 20 and 120 seconds.
+The report in `reports/gv/gas_prediction.json` includes the player ID, prediction and commit
+keys, event frames, baseline, immediate observation and first failing or final sample.
+Zero completed casts returns exit 2.
+
+The [sample](../unreal/Example/verify/gas_prediction.json) includes a confirmed cost, a server
+discount and a denied cast. It also plants a missing prediction, a double charge and a loose
+tag that survives rejection. This check covers immediate predictions on one owning client.
+It does not cover overlapping casts, prediction chains or packaged network sessions.
 
 ## Dedicated server
 

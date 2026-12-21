@@ -180,6 +180,7 @@ class Finding(unittest.TestCase):
         self.assertTrue((network / "Source/GameDevVerifyNetwork/Private/GVDedicatedLibrary.cpp").is_file())
         gas = Path(self.dir, "tools", "unreal-gas", "GameDevVerifyGAS")
         self.assertTrue((gas / "Source/GameDevVerifyGAS/Private/GVAbilityLibrary.cpp").is_file())
+        self.assertTrue((gas / "Source/GameDevVerifyGAS/Private/GVPredictionTrace.cpp").is_file())
         self.assertEqual(gvx.plugin_dir(self.dir), os.path.join(self.dir, "Plugins", "GameDevVerify"))
 
     def test_only_exact_runtime_checks_request_the_native_plugin(self):

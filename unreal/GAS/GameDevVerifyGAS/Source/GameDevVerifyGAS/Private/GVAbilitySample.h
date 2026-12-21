@@ -13,8 +13,13 @@ class UGVSampleStats : public UAttributeSet
     GENERATED_BODY()
 
 public:
-    UPROPERTY()
+    UPROPERTY(ReplicatedUsing=OnRep_Mana)
     FGameplayAttributeData Mana = FGameplayAttributeData(20.f);
+
+    UFUNCTION()
+    void OnRep_Mana(const FGameplayAttributeData& Previous);
+
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
 };
 
 UCLASS()

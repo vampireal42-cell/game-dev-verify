@@ -63,7 +63,7 @@ def main():
         d.text((vx, y), verdict, font=mono(24), fill=RED if verdict == "FAIL" else GREEN)
         d.text((vx + d.textlength(verdict, font=mono(24)), y), rest, font=mono(24), fill=MUTED)
         y += 34
-    stat = "46 checks · 27 skills · %d planted bugs caught · MIT" % bugs
+    stat = "47 checks · 27 skills · %d planted bugs caught · MIT" % bugs
     d.text(((W - d.textlength(stat, font=reg(24))) / 2, 596), stat, font=reg(24), fill=MUTED)
     tag = version()
     if tag:  # a pill after the title

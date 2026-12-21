@@ -48,6 +48,7 @@ skills; the reports, exit codes, dashboard, known findings, design-brief grader 
 | `multiplayer` | — | — | ✅ |
 | `dedicated` | — | — | ✅ |
 | `gas` | — | — | ✅ |
+| `gas_prediction` | — | — | ✅ |
 | `travel` | — | — | ✅ |
 | `coop` | ✅ | ✅ | ✅ |
 | `save` | ✅ | ✅ | ✅ |
@@ -145,6 +146,7 @@ and enables it with its two engine plugins.
 | `multiplayer` | [Listen server and clients](unreal.md#multiplayer) with replication, server authority, RPC effects, player synchronisation and desync checks |
 | `dedicated` | [Dedicated PIE server](unreal.md#dedicated-server) with late joins, disconnects, reconnects and state checks |
 | `gas` | [Gameplay Ability System](unreal.md#gameplay-ability-system) activation, costs, cooldowns, tags and effects |
+| `gas_prediction` | [GAS prediction](unreal.md#gas-prediction), server commits, corrections and rollback |
 | `travel` | [Map travel](unreal.md#map-travel), local possession and persistent state across level changes |
 | `ai` | [Enemy AI](unreal.md#enemy-ai) including Behavior Trees, detection, navigation paths, pursuit and damage events |
 | `blueprint` | [K2 graphs](unreal.md#blueprint-logic), execution wires, custom event reachability and Blueprint Interface handlers |

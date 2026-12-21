@@ -120,6 +120,59 @@ class UnrealExample(unittest.TestCase):
                     rc, found = self.run_check(command, os.path.relpath(path, EXAMPLE))
                     self.assertEqual((rc, found), (0, []))
 
+    def test_gas_prediction(self):
+        rc, found = self.run_check("gas_prediction", "verify/gas_prediction.json")
+        self.assertEqual(rc, 1)
+        self.assertCountEqual([(f["check"], f["node"]) for f in found],
+                              [("gas_prediction", "missing local cost"), ("gas_reconciliation", "charged twice"),
+                               ("gas_rollback", "stale pending tag")])
+        with open(os.path.join(EXAMPLE, "reports", "gv", "gas_prediction.json"), encoding="utf-8") as fh:
+            data = json.load(fh)
+        self.assertEqual(data["count"], 6)
+        steps = data["steps"]
+        self.assertEqual([s["passed"] for s in steps], [True, True, True, False, False, False])
+        self.assertEqual(len({s["events"]["client_key"] for s in steps}), 6)
+        self.assertEqual(len({s["player_id"] for s in steps}), 1)
+        for s in steps:
+            initial, final = s["initial_events"], s["events"]
+            self.assertGreater(initial["client_key"], 0)
+            self.assertEqual(initial["client_key"], final["client_key"])
+            self.assertEqual(s["before"]["host"], s["immediate"]["host"])
+            self.assertFalse(initial["server_commits"] or initial["caught_up"] or initial["rejected"])
+            if s["step"]["outcome"] == "accept":
+                self.assertEqual(final["client_key"], final["server_key"])
+                self.assertEqual(final["server_commits"], 1)
+                self.assertTrue(final["caught_up"] and not final["rejected"])
+                self.assertGreater(s["event_frames"]["server_commits"], 0)
+            else:
+                self.assertTrue(final["rejected"])
+                self.assertEqual(final["server_commits"], 0)
+                self.assertGreater(s["event_frames"]["rejected"], 0)
+        mana = "attribute:GVSampleStats.Mana"
+        for step, expected in zip(steps[:3], [(100, 90, 90), (90, 80, 84), (84, 74, 84)]):
+            actual = tuple(step[phase]["client"][mana] for phase in ("before", "immediate", "observed"))
+            self.assertEqual(actual, expected)
+            self.assertEqual(step["observed"]["host"], step["observed"]["client"])
+        self.assertEqual(steps[3]["immediate"]["client"], steps[3]["before"]["client"])
+        self.assertEqual(steps[4]["observed"]["host"][mana], steps[4]["before"]["host"][mana] - 20)
+        tag = "tag:GameDevVerify.Prediction.Pending"
+        self.assertEqual(steps[5]["observed"]["client"][tag], 1)
+        self.assertEqual(steps[5]["observed"]["host"][tag], 0)
+
+    def test_healthy_gas_prediction(self):
+        with open(os.path.join(EXAMPLE, "verify", "gas_prediction.json"), encoding="utf-8") as fh:
+            cfg = json.load(fh)
+        cfg["steps"] = cfg["steps"][:3]
+        cfg["network"] = {"latency_ms": 25, "jitter_ms": 5}
+        saved = os.path.join(EXAMPLE, "Saved")
+        os.makedirs(saved, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=saved) as folder:
+            path = os.path.join(folder, "prediction.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(cfg, fh)
+            rc, found = self.run_check("gas_prediction", os.path.relpath(path, EXAMPLE))
+            self.assertEqual((rc, found), (0, []))
+
     def test_travel(self):
         rc, found = self.run_check("travel", "verify/travel.json")
         self.assertEqual(rc, 1)
@@ -378,6 +431,7 @@ class UnrealToolset(unittest.TestCase):
         self.assertIn("dedicated", [c["check"] for c in listed["checks"]])
         self.assertIn("gas", [c["check"] for c in listed["checks"]])
         self.assertIn("travel", [c["check"] for c in listed["checks"]])
+        self.assertIn("gas_prediction", [c["check"] for c in listed["checks"]])
         self.assertIn("verify/ui.json", listed["configs"])
 
     def test_run_check_in_the_open_editor(self):

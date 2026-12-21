@@ -45,6 +45,19 @@ def load_class(path):
     return cls
 
 
+def read_field(lib, system, key):
+    field, _, path = key.partition(":")
+    if field == "attribute":
+        return lib.read_attribute(system, path)
+    if field == "tag":
+        value = lib.count_tag(system, path)
+    elif field == "stacks":
+        value = lib.effect_stacks(system, load_class(path))
+    else:
+        raise ValueError("unsupported GAS key " + key)
+    return value if value >= 0 else None
+
+
 class Scenario(gameplay.Scenario):
     check = "gas"
     validate = staticmethod(validate)
@@ -91,7 +104,6 @@ class Scenario(gameplay.Scenario):
         granted = self.lib.has_ability(system, self.cls)
         values = {}
         for key in keys:
-            field, _, path = key.partition(":")
             if key == "activated":
                 value = self.activated
             elif key == "granted":
@@ -100,14 +112,10 @@ class Scenario(gameplay.Scenario):
                 value = self.lib.ability_active(system, self.cls) if granted else None
             elif key == "cooldown":
                 value = self.lib.cooldown_seconds(system, self.cls) if granted else None
-            elif field == "attribute":
-                value = self.lib.read_attribute(system, path)
-            elif field == "tag":
-                value = self.lib.count_tag(system, path)
+                if value is not None and value < 0:
+                    value = None
             else:
-                value = self.lib.effect_stacks(system, load_class(path))
-            if field in ("tag", "stacks", "cooldown") and value is not None and value < 0:
-                value = None
+                value = read_field(self.lib, system, key)
             values[key] = value
         return values
 
