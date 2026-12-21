@@ -53,9 +53,10 @@ def ping(world):
 
 
 class Session:
-    """Shared listen-server lifecycle. Subclasses advance their own checks after connection."""
+    """Shared network play lifecycle. Subclasses advance their own checks after connection."""
 
     check = "coop"
+    server = "listen server"
 
     def __init__(self, cfg):
         self.cfg = cfg
@@ -78,14 +79,18 @@ class Session:
             except Exception as e:  # noqa: BLE001
                 unreal.log_warning("GV| play setting %s: %s" % (k, e))
 
+    def configure(self):
+        self.set_play(play_net_mode=unreal.PlayNetMode.PIE_LISTEN_SERVER, play_number_of_clients=self.clients + 1,
+                      run_under_one_process=True)
+
     def start(self):
         scene = self.cfg.get("scene", "")
         if not unreal.EditorAssetLibrary.does_asset_exist(scene):
             return self.end("map not found: %s" % scene)
         if not play.editor().load_level(scene):
             return self.end("could not open map: %s" % scene)
-        self.set_play(play_net_mode=unreal.PlayNetMode.PIE_LISTEN_SERVER, play_number_of_clients=self.clients + 1,
-                      run_under_one_process=True)
+        self.configure()
+
         net = self.cfg.get("network", {})
         for cmd, v in (("NetEmulation.PktLag", net.get("latency_ms")), ("NetEmulation.PktLagVariance", net.get("jitter_ms")),
                        ("NetEmulation.PktLoss", None if net.get("loss") is None else round(float(net["loss"]) * 100))):
@@ -116,12 +121,12 @@ class Session:
             worlds = self.peers()
             if self.stage == "connect":
                 if self.connected(worlds):
-                    self.lines.append("connected: host + %d client(s) in %.1f s" % (self.clients, now - self.started))
+                    self.lines.append("connected: %s + %d client(s) in %.1f s" % (self.server, self.clients, now - self.started))
                     self.stage = "do"
                 elif now > self.until:
                     have = len(worlds)
-                    return self.end("only %d of %d peers connected in %s s (play settings: listen server, %d players)" % (
-                        have, self.clients + 1, self.cfg.get("connect_timeout", 20), self.clients + 1), code="coop_peer")
+                    return self.end("%d of %d worlds present but %s failed to connect in %s s" % (
+                        have, self.clients + 1, self.server, self.cfg.get("connect_timeout", 20)), code=self.check + "_peer")
                 return
             self.advance(worlds, now)
         except Exception as e:  # noqa: BLE001 - reported, and the editor still stops

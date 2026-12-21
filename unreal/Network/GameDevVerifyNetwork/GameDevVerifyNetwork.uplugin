@@ -1,0 +1,9 @@
+{
+    "FileVersion": 3,
+    "Version": 1,
+    "VersionName": "1.0",
+    "FriendlyName": "Game-Dev-Verify Dedicated Sessions",
+    "Category": "Testing",
+    "CanContainContent": false,
+    "Modules": [{"Name": "GameDevVerifyNetwork", "Type": "Editor", "LoadingPhase": "Default"}]
+}

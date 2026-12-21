@@ -46,6 +46,7 @@ skills; the reports, exit codes, dashboard, known findings, design-brief grader 
 | `gameplay` | — | — | ✅ |
 | `determinism` | ✅ | ✅ | ✅ |
 | `multiplayer` | — | — | ✅ |
+| `dedicated` | — | — | ✅ |
 | `coop` | ✅ | ✅ | ✅ |
 | `save` | ✅ | ✅ | ✅ |
 | `export` | ✅ | ✅ | ✅ |
@@ -140,6 +141,7 @@ and enables it with its two engine plugins.
 | Command | What it checks |
 |---|---|
 | `multiplayer` | [Listen server and clients](unreal.md#multiplayer) with replication, server authority, RPC effects, player synchronisation and desync checks |
+| `dedicated` | [Dedicated PIE server](unreal.md#dedicated-server) with late joins, disconnects, reconnects and state checks |
 | `ai` | [Enemy AI](unreal.md#enemy-ai) including Behavior Trees, detection, navigation paths, pursuit and damage events |
 | `blueprint` | [K2 graphs](unreal.md#blueprint-logic), execution wires, custom event reachability and Blueprint Interface handlers |
 | `gameplay` | [Gameplay scenarios](unreal.md#gameplay-scenarios) with measured outcomes in Play In Editor |

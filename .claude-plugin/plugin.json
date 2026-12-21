@@ -1,7 +1,7 @@
 {
   "name": "game-dev-verify",
   "version": "1.0.0",
-  "description": "43 checks and 27 skills for Godot 4.7+, Unity 6 and Unreal 5.9. Measure levels, animation, UI, physics, co-op, performance and more. Unreal checks cover multiplayer, Blueprint logic, enemy AI, combat, damage, inventory, interactions and objectives.",
+  "description": "44 checks and 27 skills for Godot 4.7+, Unity 6 and Unreal 5.9. Measure levels, animation, UI, physics, co-op, performance and more. Unreal checks cover multiplayer, Blueprint logic, enemy AI, combat, damage, inventory, interactions and objectives.",
   "author": {
     "name": "Game-Dev-Verify"
   },

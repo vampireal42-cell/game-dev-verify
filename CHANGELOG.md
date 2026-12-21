@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Unreal’s `dedicated` check verifies late joins and reconnects on a dedicated PIE server.
+  The sample catches two stale round counters and verifies replicated movement and visibility.
+
 - Unreal's `multiplayer` check measures replication, server authority, RPC effects, player
   synchronisation and desync across a listen server and clients. The example adds seven healthy
   steps and six planted defects, bringing the Unreal suite to 32 runs and 83 planted failures.

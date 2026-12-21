@@ -17,6 +17,7 @@ tools/gv-unreal.sh anim verify/anim.json        # animations on the wrong skelet
 tools/gv-unreal.sh fit verify/anim.json         # where each held item should sit in the hand over every frame, as a socket transform
 tools/gv-unreal.sh coop verify/coop.json        # a listen server and clients in the editor: steps, what each peer sees, desync, lag
 tools/gv-unreal.sh multiplayer verify/multiplayer.json # replication, authority, RPCs, player sync and desync
+tools/gv-unreal.sh dedicated verify/dedicated.json   # late joins and reconnects
 tools/gv-unreal.sh ui verify/ui.json            # UMG at several screen sizes: off screen, cut text, contrast, focus
 tools/gv-unreal.sh save verify/save.json        # the game's save and load, round trip: values that don't come back
 tools/gv-unreal.sh monkey verify/monkey.json    # random input presses: Blueprint runtime errors, falling out
@@ -105,6 +106,34 @@ Checks that only observe built-in state can omit the adapter.
 See `reports/gv/multiplayer.json` for player IDs, per-peer baselines, observations and the first
 failed frame in the checked window. A lost peer, changed player ID or failed action interrupts the
 session. Zero completed steps gives exit 2. Use `coop` for existing smoke-test configs.
+
+## Dedicated server
+
+Run `tools/gv-unreal.sh dedicated verify/dedicated.json` with Unreal’s C++ toolchain installed.
+The CLI builds GameDevVerifyNetwork under `Saved/GVNetwork` and starts a fresh editor.
+Play In Editor runs an Unreal dedicated server with no local player and real loopback clients
+in one process. This covers game networking within PIE. Packaged server startup, remote machines,
+online account identity and persistent account recovery need separate testing.
+
+Start with the [config](../unreal/Example/verify/dedicated.json) and
+[adapter](../unreal/Example/verify/dedicated_adapter.py). Set `clients` to the initial count (default 1).
+Each step needs a unique `name`, a server action `do`, optional `args` and a nonempty `expect`
+object mapping adapter state keys to new values. The adapter receives the same arguments as
+`coop`. The dedicated server has role `host`, index 0. Clients are numbered from 1.
+
+* `late_join` runs the action and confirms each value changed on the server before asking Unreal
+  to add the next client.
+* `reconnect` takes an existing `client` such as `client2` offline by opening the map locally.
+  The server and remaining clients must drop that player from their rosters before the action.
+  The same PIE slot reconnects to the running server's port. A new PlayerState ID is allowed.
+
+Each peer must agree on IDs, names, pawn classes, ownership and positions within 10 cm.
+Expected state must agree for `stable_frames` (default 5) within `frames` (default 90)
+after the rosters synchronise. Set a step's numeric `tolerance` if needed. The connection
+deadline is `connect_timeout` (20 seconds) per phase and `total_timeout` (120 seconds)
+for the session. See `reports/gv/dedicated.json` for before and after values, IDs and slots.
+The example deliberately leaves its round tag on the server while visibility and movement
+replicate. A run with zero completed transitions returns exit 2.
 
 ## Blueprint logic
 

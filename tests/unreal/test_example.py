@@ -95,6 +95,26 @@ class UnrealExample(unittest.TestCase):
     def test_bot(self):
         self.expect(["bot", "verify/bot.json"], [("bot_stuck", "Goal_B_Pen")], clean=["Goal_A_Corner"])
 
+    def test_dedicated(self):
+        rc, found = self.run_check("dedicated", "verify/dedicated.json")
+        self.assertEqual(rc, 1)
+        self.assertCountEqual([f["check"] for f in found], ["dedicated_late_join", "dedicated_reconnect"])
+        with open(os.path.join(EXAMPLE, "reports", "gv", "dedicated.json"), encoding="utf-8") as fh:
+            join, back = json.load(fh)["steps"]
+        self.assertEqual(set(join["previous_ids"]), {"client1"})
+        self.assertEqual(join["player_ids"], back["previous_ids"])
+        self.assertEqual(join["slots"], back["slots"])
+        self.assertEqual(back["absent_ids"], {"client1": join["player_ids"]["client1"]})
+        for step, key, value in [(join, "visible", True), (back, "x_metres", 5)]:
+            self.assertEqual(set(step["errors"]), {"round"})
+            self.assertNotEqual(step["before"][key], value)
+            self.assertEqual(step["before_join"][key], value)
+            self.assertEqual(set(step["observed"]), {"host", "client1", "client2"})
+            for peer, state in step["observed"].items():
+                self.assertEqual(state[key], value)
+                self.assertEqual(set(step["rosters"][peer]), set(step["player_ids"].values()))
+            self.assertTrue(all(not p["local"] for p in step["rosters"]["host"].values()))
+
     def test_multiplayer(self):
         rc, found = self.run_check("multiplayer", "verify/multiplayer.json")
         self.assertEqual(rc, 1)
@@ -298,6 +318,7 @@ class UnrealToolset(unittest.TestCase):
         self.assertIn("blueprint", [c["check"] for c in listed["checks"]])
         self.assertIn("ai", [c["check"] for c in listed["checks"]])
         self.assertIn("multiplayer", [c["check"] for c in listed["checks"]])
+        self.assertIn("dedicated", [c["check"] for c in listed["checks"]])
         self.assertIn("verify/ui.json", listed["configs"])
 
     def test_run_check_in_the_open_editor(self):

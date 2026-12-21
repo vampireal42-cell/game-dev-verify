@@ -5,12 +5,12 @@ import unreal
 
 from gv_unreal import common
 
-CHECKS = ("blueprint", "input", "assets", "level", "audio", "shots", "physics", "anim", "ui", "save", "measure", "startup", "data", "pieces", "sheet", "fit", "coop", "gameplay", "ai", "multiplayer")
+CHECKS = ("blueprint", "input", "assets", "level", "audio", "shots", "physics", "anim", "ui", "save", "measure", "startup", "data", "pieces", "sheet", "fit", "coop", "gameplay", "ai", "multiplayer", "dedicated")
 # Checks that need the editor running (ticks, physics, navigation): they call common.done() themselves.
-EDITOR = ("level", "shots", "sheet", "coop", "physics", "ui", "save", "monkey", "determinism", "replay", "bot", "perf", "soak", "gameplay", "ai", "multiplayer")
+EDITOR = ("level", "shots", "sheet", "coop", "physics", "ui", "save", "monkey", "determinism", "replay", "bot", "perf", "soak", "gameplay", "ai", "multiplayer", "dedicated")
 PLAY = ("monkey", "determinism", "replay", "bot")
 # Played on fixed 1/60 s frames: the play checks, and physics (a probe ball passes a thick wall on one slow frame).
-FIXED_STEP = PLAY + ("physics", "perf", "soak", "gameplay", "ai", "multiplayer")
+FIXED_STEP = PLAY + ("physics", "perf", "soak", "gameplay", "ai", "multiplayer", "dedicated")
 MEASURED = ("perf", "soak")  # played like PLAY, measured as they go
 ALL = ("load",) + CHECKS + PLAY + MEASURED
 

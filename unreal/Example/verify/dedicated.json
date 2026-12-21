@@ -1,0 +1,11 @@
+{
+    "scene": "/Game/Maps/L_Coop",
+    "adapter": "verify/dedicated_adapter.py",
+    "clients": 1,
+    "steps": [
+        {"name": "join after unlock", "kind": "late_join", "do": "unlock",
+         "expect": {"visible": true, "round": 1}},
+        {"name": "return after checkpoint", "kind": "reconnect", "client": "client2", "do": "advance",
+         "expect": {"x_metres": 5, "round": 2}}
+    ]
+}
