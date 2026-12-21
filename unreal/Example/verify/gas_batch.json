@@ -1,0 +1,30 @@
+{
+  "scene": "/Game/Maps/L_Coop",
+  "sample": true,
+  "frames": 180,
+  "stable_frames": 5,
+  "casts": [
+    {"name": "first", "ability": "/Script/GameDevVerifyGAS.GVPredictedBlast", "outcome": "accept",
+     "predict": {"attribute:GVSampleStats.Mana": -10}},
+    {"name": "overlap discount", "ability": "/Script/GameDevVerifyGAS.GVDiscountBlast", "outcome": "accept",
+     "predict": {"attribute:GVSampleStats.Mana": -10}, "settle": {"attribute:GVSampleStats.Mana": -6}},
+    {"name": "denied sibling", "ability": "/Script/GameDevVerifyGAS.GVDeniedBlast", "outcome": "reject",
+     "predict": {"attribute:GVSampleStats.Mana": -10}},
+    {"name": "combo", "ability": "/Script/GameDevVerifyGAS.GVComboBlast", "outcome": "accept",
+     "predict": {"attribute:GVSampleStats.Mana": -10}},
+    {"name": "link", "parent": "combo", "ability": "/Script/GameDevVerifyGAS.GVComboLink",
+     "outcome": "accept", "predict": {"attribute:GVSampleStats.Mana": -10}},
+    {"name": "follow up", "parent": "link", "ability": "/Script/GameDevVerifyGAS.GVPredictedBlast",
+     "outcome": "accept", "predict": {"attribute:GVSampleStats.Mana": -10}},
+    {"name": "denied combo", "ability": "/Script/GameDevVerifyGAS.GVDeniedCombo", "outcome": "reject",
+     "predict": {"attribute:GVSampleStats.Mana": -10}},
+    {"name": "denied follow up", "parent": "denied combo", "ability": "/Script/GameDevVerifyGAS.GVDeniedBlast",
+     "outcome": "reject", "predict": {"attribute:GVSampleStats.Mana": -10}},
+    {"name": "late sibling", "ability": "/Script/GameDevVerifyGAS.GVLateCostBlast", "outcome": "accept",
+     "predict": {"attribute:GVSampleStats.Mana": -10}},
+    {"name": "broken combo", "ability": "/Script/GameDevVerifyGAS.GVBrokenCombo", "outcome": "accept",
+     "predict": {"attribute:GVSampleStats.Mana": -10}},
+    {"name": "missing follow up", "parent": "broken combo", "ability": "/Script/GameDevVerifyGAS.GVDeniedBlast",
+     "outcome": "reject", "predict": {"attribute:GVSampleStats.Mana": -10}}
+  ]
+}

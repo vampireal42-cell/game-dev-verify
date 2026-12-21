@@ -120,6 +120,56 @@ class UnrealExample(unittest.TestCase):
                     rc, found = self.run_check(command, os.path.relpath(path, EXAMPLE))
                     self.assertEqual((rc, found), (0, []))
 
+    def check_batch(self, config, packaged, planted):
+        args = ["gas_batch", config]
+        if packaged:
+            args += ["--exe", os.environ["GV_GAS_EXE"]]
+        rc, found = self.run_check(*args)
+        self.assertEqual(rc, int(planted), found)
+        wanted = [("gas_batch_prediction", "late sibling"), ("gas_batch_chain", "missing follow up")]
+        self.assertCountEqual([(f["check"], f["node"]) for f in found], wanted if planted else [])
+        with open(os.path.join(EXAMPLE, "reports", "gv", "gas_batch.json"), encoding="utf-8") as fh:
+            data = json.load(fh)
+        self.assertEqual(data["mode"], "packaged" if packaged else "PIE")
+        host, client = (data["evidence"][peer] for peer in ("host", "client"))
+        self.assertEqual(host["pid"] != client["pid"], packaged)
+        self.assertEqual(host["player"], client["player"])
+        self.assertEqual((host["cooked"], client["cooked"]), (packaged, packaged))
+        events = client["events"]
+        self.assertEqual(len(events), 10 if planted else 8)
+        self.assertEqual(len({e["key"] for e in events}), len(events))
+        root, link, end = events[3:6]
+        self.assertEqual(link["base"], root["key"])
+        self.assertEqual(end["base"], root["key"])
+        self.assertEqual(end["parent"], link["key"])
+        self.assertEqual(events[7]["base"], events[6]["key"])
+        self.assertEqual([i for i, e in enumerate(events) if "rejected" in e], [2, 6, 7])
+        self.assertCountEqual([e["key"] for e in host["events"]],
+                              [e["key"] for e in events if "rejected" not in e])
+        mana = "attribute:GVSampleStats.Mana"
+        self.assertEqual(client["immediate"][mana], 10 if planted else 20)
+        for peer in (host, client):
+            self.assertEqual(peer["before"][mana], 100)
+            self.assertEqual([s[mana] for s in peer["history"]], [34 if planted else 54] * 5)
+
+    def exercise_batches(self, packaged):
+        self.check_batch("verify/gas_batch.json", packaged, True)
+        with open(os.path.join(EXAMPLE, "verify", "gas_batch.json"), encoding="utf-8") as fh:
+            cfg = json.load(fh)
+        cfg["casts"] = cfg["casts"][:8]
+        with tempfile.TemporaryDirectory(dir=os.path.join(EXAMPLE, "Saved")) as folder:
+            path = os.path.join(folder, "clean.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(cfg, fh)
+            self.check_batch(os.path.relpath(path, EXAMPLE), packaged, False)
+
+    def test_gas_batch(self):
+        self.exercise_batches(False)
+
+    @unittest.skipUnless(os.environ.get("GV_GAS_EXE"), "set GV_GAS_EXE to the packaged Development binary")
+    def test_packaged_gas_batch(self):
+        self.exercise_batches(True)
+
     def test_gas_prediction(self):
         rc, found = self.run_check("gas_prediction", "verify/gas_prediction.json")
         self.assertEqual(rc, 1)
@@ -432,6 +482,7 @@ class UnrealToolset(unittest.TestCase):
         self.assertIn("gas", [c["check"] for c in listed["checks"]])
         self.assertIn("travel", [c["check"] for c in listed["checks"]])
         self.assertIn("gas_prediction", [c["check"] for c in listed["checks"]])
+        self.assertIn("gas_batch", [c["check"] for c in listed["checks"]])
         self.assertIn("verify/ui.json", listed["configs"])
 
     def test_run_check_in_the_open_editor(self):

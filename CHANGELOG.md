@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Unreal’s `gas_batch` check verifies simultaneous predictions and nested GAS activations in PIE and in two cooked Development game processes.
+
 - Unreal’s `gas_prediction` check traces an owning client’s prediction key through server commitment, correction or rejection and checks both peers for stale effects and incorrect costs.
 
 - Unreal’s `travel` check follows routes in one play session and detects lost progress across level changes.

@@ -48,6 +48,36 @@ class UGVLeakyBlast : public UGVDeniedBlast
 };
 
 UCLASS()
+class UGVComboBlast : public UGVPredictedBlast
+{
+    GENERATED_BODY()
+public:
+    virtual void ActivateAbility(FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* Info,
+                                 FGameplayAbilityActivationInfo Activation, const FGameplayEventData* Event) override;
+    virtual bool CanActivateAbility(FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* Info,
+                                    const FGameplayTagContainer* Source, const FGameplayTagContainer* Target,
+                                    FGameplayTagContainer* Relevant) const override;
+};
+
+UCLASS()
+class UGVComboLink : public UGVComboBlast
+{
+    GENERATED_BODY()
+};
+
+UCLASS()
+class UGVDeniedCombo : public UGVComboBlast
+{
+    GENERATED_BODY()
+};
+
+UCLASS()
+class UGVBrokenCombo : public UGVComboBlast
+{
+    GENERATED_BODY()
+};
+
+UCLASS()
 class UGVPredictionSample : public UBlueprintFunctionLibrary
 {
     GENERATED_BODY()

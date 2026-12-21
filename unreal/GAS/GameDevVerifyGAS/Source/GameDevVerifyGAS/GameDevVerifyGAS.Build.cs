@@ -6,7 +6,7 @@ public class GameDevVerifyGAS : ModuleRules
     {
         PCHUsage = PCHUsageMode.NoPCHs;
         PublicDependencyModuleNames.AddRange(new[] {
-            "Core", "CoreUObject", "Engine", "GameplayAbilities", "GameplayTasks", "GameplayTags"
+            "Core", "CoreUObject", "Engine", "GameplayAbilities", "GameplayTasks", "GameplayTags", "Json"
         });
     }
 }

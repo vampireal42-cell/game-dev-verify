@@ -55,9 +55,31 @@ void UGVPredictedBlast::ApplyCost(FGameplayAbilitySpecHandle Handle, const FGame
     }
 }
 
+bool UGVComboBlast::CanActivateAbility(FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* Info,
+                                     const FGameplayTagContainer* Source, const FGameplayTagContainer* Target,
+                                     FGameplayTagContainer* Relevant) const
+{
+    return Info && !(Info->IsNetAuthority() && IsA<UGVDeniedCombo>()) &&
+        Super::CanActivateAbility(Handle, Info, Source, Target, Relevant);
+}
+
+void UGVComboBlast::ActivateAbility(FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* Info,
+                                    FGameplayAbilityActivationInfo Activation, const FGameplayEventData* Event)
+{
+    const bool Committed = CommitAbility(Handle, Info, Activation);
+    if (Committed && !Info->IsNetAuthority() && !IsA<UGVBrokenCombo>())
+    {
+        // Trigger inside the parent's live prediction window, while its decision is still pending.
+        auto* Child = IsA<UGVDeniedCombo>() ? UGVDeniedBlast::StaticClass() :
+            (IsA<UGVComboLink>() ? UGVPredictedBlast::StaticClass() : UGVComboLink::StaticClass());
+        Info->AbilitySystemComponent->TryActivateAbilityByClass(Child, false);
+    }
+    EndAbility(Handle, Info, Activation, true, !Committed);
+}
+
 bool UGVPredictionSample::GrantSampleAbilities(AActor* Pawn)
 {
-    if (!IsValid(Pawn) || !Pawn->GetWorld() || Pawn->GetWorld()->WorldType != EWorldType::PIE ||
+    if (!IsValid(Pawn) || !Pawn->GetWorld() || !Pawn->GetWorld()->IsGameWorld() ||
         !Pawn->HasAuthority() || Pawn->FindComponentByClass<UAbilitySystemComponent>())
         return false;
     auto* System = NewObject<UAbilitySystemComponent>(Pawn);
@@ -68,7 +90,9 @@ bool UGVPredictionSample::GrantSampleAbilities(AActor* Pawn)
     System->SetNumericAttributeBase(ManaAttribute(), 100.f);
     for (UClass* Ability : {UGVPredictedBlast::StaticClass(), UGVDeniedBlast::StaticClass(),
                             UGVDiscountBlast::StaticClass(), UGVLateCostBlast::StaticClass(),
-                            UGVDoubleCostBlast::StaticClass(), UGVLeakyBlast::StaticClass()})
+                            UGVDoubleCostBlast::StaticClass(), UGVLeakyBlast::StaticClass(),
+                            UGVComboBlast::StaticClass(), UGVComboLink::StaticClass(),
+                            UGVDeniedCombo::StaticClass(), UGVBrokenCombo::StaticClass()})
         System->GiveAbility(FGameplayAbilitySpec(Ability, 1));
     Pawn->ForceNetUpdate();
     return true;

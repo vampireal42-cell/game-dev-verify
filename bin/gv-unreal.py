@@ -67,6 +67,7 @@ usage: gv-unreal [--project DIR] COMMAND [args]
   gas CONFIG                    verify ability activation, costs, cooldowns, effects and gameplay tags
   travel CONFIG                 check map transitions, player possession and persistent state
   gas_prediction CONFIG         verify client prediction, server confirmation, correction and rollback
+  gas_batch CONFIG [--exe EXE]  check overlapping casts and chains in PIE or a packaged Development game
   coop CONFIG                   a listen server and N clients played in the editor: steps, expectations, desync (verify/coop_adapter.py)
   brief FILE.md [--seconds S]  each line of a design brief graded built, broken, missing or unchecked from the check its tag names
   handheld [CONFIG]      a PC handheld (Steam Deck): every ui check at 1280x800, actions with no gamepad
@@ -99,13 +100,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gv  # noqa: E402  (bin/gv.py: history, post-run, dashboard, stopping a process tree; it adds core/ to the path)
 
-COMMANDS = {"blueprint", "load", "test", "input", "assets", "level", "audio", "shots", "physics", "anim", "ui", "save", "measure", "monkey", "determinism", "replay", "bot", "gameplay", "ai", "multiplayer", "dedicated", "gas", "travel", "gas_prediction", "perf", "soak", "startup", "data", "pieces", "sheet", "fit", "coop"}
+COMMANDS = {"blueprint", "load", "test", "input", "assets", "level", "audio", "shots", "physics", "anim", "ui", "save", "measure", "monkey", "determinism", "replay", "bot", "gameplay", "ai", "multiplayer", "dedicated", "gas", "travel", "gas_prediction", "gas_batch", "perf", "soak", "startup", "data", "pieces", "sheet", "fit", "coop"}
 # Checks that need the editor running (navigation builds over ticks, physics): started with -ExecCmds "py ..."
 # instead of as a commandlet, and stopped when they log GV|done.
-EDITOR_CHECKS = {"pieces", "sheet", "coop", "level", "shots", "physics", "ui", "save", "monkey", "determinism", "replay", "bot", "gameplay", "ai", "multiplayer", "dedicated", "gas", "travel", "gas_prediction", "perf", "soak"}
+EDITOR_CHECKS = {"pieces", "sheet", "coop", "level", "shots", "physics", "ui", "save", "monkey", "determinism", "replay", "bot", "gameplay", "ai", "multiplayer", "dedicated", "gas", "travel", "gas_prediction", "gas_batch", "perf", "soak"}
 GRAPHICS_CHECKS = {"shots", "sheet"}
 # Played one fixed 1/60 s frame at a time, as fast as the machine goes, so runs repeat exactly.
-PLAY_CHECKS = {"monkey", "determinism", "replay", "bot", "gameplay", "ai", "multiplayer", "dedicated", "gas", "travel", "gas_prediction", "perf", "soak", "coop"}
+PLAY_CHECKS = {"monkey", "determinism", "replay", "bot", "gameplay", "ai", "multiplayer", "dedicated", "gas", "travel", "gas_prediction", "gas_batch", "perf", "soak", "coop"}
 # Also on fixed 1/60 s frames: physics, whose probe balls would pass a thick wall on one slow frame.
 FIXED_STEP_CHECKS = PLAY_CHECKS | {"physics"}
 
@@ -628,7 +629,7 @@ def cmd_check(unreal, project, command, args, timeout):
         extra = ["-ExecCmds=py " + line, "-TestExit=GV|done"] + (["-UseFixedTimeStep", "-FPS=60"] if command in FIXED_STEP_CHECKS else [])
     else:
         extra = ["-run=pythonscript", "-script=" + line]
-    if command in ("dedicated", "gas", "gas_prediction"):
+    if command in ("dedicated", "gas", "gas_prediction", "gas_batch"):
         module, host = ("Network", "GVNetwork") if command == "dedicated" else ("GAS", "GVAbilities")
         try:
             extra.extend(build_editor_plugin(unreal, project, timeout, module, host))
@@ -844,7 +845,7 @@ def cmd_install(target):
     return 0
 
 
-DEMO = ["load", "export", "health", "rpc", "data verify/data.json", "pieces verify/pieces.json", "sheet verify/sheet.json", "brief verify/brief.md", "handheld", "input", "assets verify/assets.json", "level verify/level.json", "audio verify/audio.json", "physics verify/physics.json", "shots verify/shots.json", "anim verify/anim.json", "fit verify/anim.json", "coop verify/coop.json", "coop verify/coop_net.json", "multiplayer verify/multiplayer.json", "dedicated verify/dedicated.json", "gas verify/gas.json", "travel verify/travel.json", "gas_prediction verify/gas_prediction.json", "ui verify/ui.json", "save verify/save.json", "monkey verify/monkey.json", "determinism verify/determinism.json", "replay verify/replay.json", "bot verify/bot.json", "bot verify/bot_effects.json", "bot verify/bot_side.json", "gameplay verify/gameplay.json", "blueprint verify/blueprint.json", "ai verify/ai.json", "test"]
+DEMO = ["load", "export", "health", "rpc", "data verify/data.json", "pieces verify/pieces.json", "sheet verify/sheet.json", "brief verify/brief.md", "handheld", "input", "assets verify/assets.json", "level verify/level.json", "audio verify/audio.json", "physics verify/physics.json", "shots verify/shots.json", "anim verify/anim.json", "fit verify/anim.json", "coop verify/coop.json", "coop verify/coop_net.json", "multiplayer verify/multiplayer.json", "dedicated verify/dedicated.json", "gas verify/gas.json", "travel verify/travel.json", "gas_prediction verify/gas_prediction.json", "gas_batch verify/gas_batch.json", "ui verify/ui.json", "save verify/save.json", "monkey verify/monkey.json", "determinism verify/determinism.json", "replay verify/replay.json", "bot verify/bot.json", "bot verify/bot_effects.json", "bot verify/bot_side.json", "gameplay verify/gameplay.json", "blueprint verify/blueprint.json", "ai verify/ai.json", "test"]
 
 
 def presets_dir():
@@ -1201,6 +1202,10 @@ def main(argv):
     if command == "brief":
         rc = cmd_brief(project, args)
         return finish(project, command, args, rc)
+    if command == "gas_batch" and "--exe" in args:
+        import gas_batch
+        rc = gas_batch.packaged(project, args)
+        return finish(project, command, args, rc)
     if command == "build":
         rc = cmd_build(project, args)
         return finish(project, command, args, rc)
@@ -1224,7 +1229,7 @@ def main(argv):
         return 0
     warm = warm_pid(project)
     own = (force_build or command in GRAPHICS_CHECKS or command in ("test", "scenarios")
-           or command in ("dedicated", "gas", "gas_prediction") or (command == "ai" and needs_tree_plugin(project, args)))
+           or command in ("dedicated", "gas", "gas_prediction", "gas_batch") or (command == "ai" and needs_tree_plugin(project, args)))
     if warm and not own:
         rc = run_warm(project, command, args, timeout)
         return finish(project, command, args, rc)

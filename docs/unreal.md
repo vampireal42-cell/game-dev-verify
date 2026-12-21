@@ -1,7 +1,7 @@
 # Game-Dev-Verify on Unreal
 
 Unreal Engine 5 has its own command and skills. The main plugin runs editor Python.
-[Runtime tree identity](#runtime-tree-identity), [dedicated servers](#dedicated-server) and [GAS](#gameplay-ability-system) also build editor modules with Unreal’s C++ toolchain.
+[Runtime tree identity](#runtime-tree-identity), [dedicated servers](#dedicated-server) and [GAS](#gameplay-ability-system) also build native helpers with Unreal’s C++ toolchain.
 
 ```bash
 game-dev-verify/bin/gv-unreal.sh install /path/to/unreal/project  # plugin, tools/gv-unreal.sh, gvx-* skills
@@ -20,6 +20,7 @@ tools/gv-unreal.sh multiplayer verify/multiplayer.json # replication, authority,
 tools/gv-unreal.sh dedicated verify/dedicated.json   # late joins and reconnects
 tools/gv-unreal.sh gas verify/gas.json               # Gameplay Ability System
 tools/gv-unreal.sh gas_prediction verify/gas_prediction.json  # client prediction and reconciliation
+tools/gv-unreal.sh gas_batch verify/gas_batch.json   # simultaneous casts and nested prediction keys
 tools/gv-unreal.sh travel verify/travel.json         # level changes and persistent progress
 tools/gv-unreal.sh ui verify/ui.json            # UMG at several screen sizes: off screen, cut text, contrast, focus
 tools/gv-unreal.sh save verify/save.json        # the game's save and load, round trip: values that don't come back
@@ -145,7 +146,7 @@ It does not exercise streaming cells, seamless multiplayer travel or restarting 
 ## Gameplay Ability System
 
 Run `tools/gv-unreal.sh gas verify/gas.json` with Unreal’s C++ toolchain installed. The CLI
-builds the GameDevVerifyGAS editor module under `Saved/GVAbilities` and loads GameplayAbilities
+builds GameDevVerifyGAS for the editor under `Saved/GVAbilities` and loads GameplayAbilities
 for this editor process. The [example](../unreal/Example/verify/gas.json) grants two sample
 abilities through an [adapter](../unreal/Example/verify/gas_adapter.py) on fresh PIE pawns.
 For an ability already granted by your game, you can skip the adapter.
@@ -237,8 +238,77 @@ Zero completed casts returns exit 2.
 
 The [sample](../unreal/Example/verify/gas_prediction.json) includes a confirmed cost, a server
 discount and a denied cast. It also plants a missing prediction, a double charge and a loose
-tag that survives rejection. This check covers immediate predictions on one owning client.
-It does not cover overlapping casts, prediction chains or packaged network sessions.
+tag that survives rejection. To test multiple predictions in flight, use [GAS batches](#gas-batches).
+
+## GAS batches
+
+Run `tools/gv-unreal.sh gas_batch verify/gas_batch.json` in a project with Unreal’s C++
+toolchain. The default run uses PIE. For two independent Development game processes, supply
+`--exe` as shown below. Both modes use a listen server and one owning client on the same machine.
+
+The [sample](../unreal/Example/verify/gas_batch.json) predicts several abilities in one frame,
+including repeated ability classes, a server discount, a rejected sibling, a three-level combo
+and a rejected combo. It deliberately omits one prediction and one follow-up. Its `sample: true`
+setting grants test abilities on the example pawn. Omit that setting for your own game and
+grant the abilities through normal game logic.
+
+```json
+{
+  "scene": "/Game/Maps/Arena",
+  "casts": [
+    {"name": "strike", "ability": "/Game/GA_Strike.GA_Strike_C",
+     "outcome": "accept", "predict": {"attribute:HeroStats.Stamina": -10}},
+    {"name": "combo", "parent": "strike", "ability": "/Game/GA_Combo.GA_Combo_C",
+     "outcome": "accept", "predict": {"attribute:HeroStats.Stamina": -5}},
+    {"name": "dash", "ability": "/Game/GA_Dash.GA_Dash_C",
+     "outcome": "reject", "predict": {"attribute:HeroStats.Stamina": -15}}
+  ]
+}
+```
+
+* List casts in activation order. Only root casts are launched by the verifier. Your game
+  must activate each child synchronously inside its parent's prediction window. Name the
+  immediate parent with `parent` and list descendants before the next sibling.
+* Each local activation needs a distinct prediction key. The probe checks the active parent,
+  the base key of the chain and the combined client change before the server replies. Each
+  ability should commit its own cost before activating children.
+* The `predict` and optional `settle` deltas use the same fields as `gas_prediction`.
+  Each acceptance needs one server commit for that class and key. Each rejection needs the
+  client rejection event and no matching server activation. Both copies must reach the sum
+  of accepted costs, including corrections and refunds. The default observation window is
+  180 ticks with 5 stable ticks at the end. Use `frames`, `stable_frames`, `tolerance` and
+  `total_timeout` (seconds, default 120) to tune the check.
+* See `reports/gv/gas_batch.json` for the process IDs, player ID, per-key observations, immediate
+  client state and final samples. A missing game, disconnected peer or incomplete session
+  cannot produce a pass. PIE and packaged checks write to the same report path.
+
+### Packaged Development sessions
+
+For your own packaged project, copy `unreal/GAS/GameDevVerifyGAS` from the checkout (or
+`tools/unreal-gas/GameDevVerifyGAS` after installation) into the project's `Plugins` folder.
+Enable GameDevVerifyGAS and GameplayAbilities, then rebuild and cook a Development game
+including the test map and ability assets. The runtime probe is opt-in. The module excludes
+Shipping and Test targets. Standard `gv-unreal install` alone leaves it outside the game.
+
+```powershell
+tools\gv-unreal.cmd gas_batch verify/gas_batch.json --exe "D:\Build\Windows\Arena\Binaries\Win64\Arena.exe"
+```
+
+The command starts the actual game binary twice with `-nullrhi` on loopback. It checks for
+two separate cooked processes, a shared player ID and the expected map. Game logs go to
+`Saved/Logs/gas-batch-host.log` and `Saved/Logs/gas-batch-client.log`. Use a test map that
+can start a listen session directly and give the client a pawn. This does not exercise a
+standalone dedicated server binary, remote machines, matchmaking or asynchronous ability tasks.
+
+To reproduce the packaged regression test from this checkout on Win64, use an empty output
+directory outside the sample project. The helper builds both native targets and stages a
+cooked game. The integration test checks the planted defects and then runs the clean batch.
+
+```powershell
+python tests/unreal/package_gas.py "C:\Program Files\Epic Games\UE_5.9\Engine" tmp/GVNet
+$env:GV_GAS_EXE = (Resolve-Path "tmp/GVNet/Saved/StagedBuilds/Windows/GVNet/Binaries/Win64/GVNet.exe").Path
+python tests/unreal/test_example.py UnrealExample.test_packaged_gas_batch
+```
 
 ## Dedicated server
 

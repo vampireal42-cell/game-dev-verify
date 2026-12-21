@@ -4,9 +4,6 @@
 #include "Abilities/GameplayAbility.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerState.h"
-#include "Modules/ModuleManager.h"
-
-IMPLEMENT_MODULE(FDefaultModuleImpl, GameDevVerifyGAS)
 
 UAbilitySystemComponent* UGVAbilityLibrary::FindSystem(AActor* Actor)
 {

@@ -6,5 +6,6 @@
     "Category": "Testing",
     "CanContainContent": false,
     "Plugins": [{"Name": "GameplayAbilities", "Enabled": true}],
-    "Modules": [{"Name": "GameDevVerifyGAS", "Type": "Editor", "LoadingPhase": "Default"}]
+    "Modules": [{"Name": "GameDevVerifyGAS", "Type": "Runtime", "LoadingPhase": "Default",
+                 "TargetConfigurationAllowList": ["Development", "DebugGame", "Debug"]}]
 }
