@@ -26,7 +26,7 @@ finding code, exactly. A planted bug it no longer finds fails the suite, and so 
 false alarm). Some example parts are clean on purpose, or are traps from real games (a mouse-only action, a
 fullscreen key with no gamepad button), so a false alarm shows up there too. After a change that should change
 what a demo finds, `demo --record` rewrites the file; read its diff before committing it. Godot: 23 runs, 63
-planted failures (run on every push). Unity: 32 runs, 96. Unreal: 30 runs, 71.
+planted failures (run on every push). Unity: 32 runs, 96. Unreal: 31 runs, 76.
 
 **Nightly.** Godot's suite runs on GitHub's free machines on every push and every night
 ([.github/workflows/check.yml](../.github/workflows/check.yml)). Unity and Unreal need a machine with the editors:

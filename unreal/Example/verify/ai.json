@@ -1,0 +1,44 @@
+{
+  "trees": [
+    {"asset": "/Game/AI/BT_Guard", "tasks": ["BTTask_MoveTo", "BTTask_Wait"], "object_keys": ["Enemy"]}
+  ],
+  "scene": "/Game/Maps/L_Play",
+  "adapter": "verify/ai_adapter.py",
+  "enemy": "Guard",
+  "target": "Player",
+  "rebuild_navigation": true,
+  "frames": 150,
+  "runs": [
+    {
+      "name": "working guard",
+      "checks": {
+        "behavior_tree": true,
+        "detection": {"blackboard": "/Game/AI/BB_Guard", "blackboard_key": "Enemy"},
+        "pathfinding": true,
+        "chase": {"min_progress_m": 5, "within_m": 1.5},
+        "attack": {"min_damage": 15, "max_range_m": 1.5}
+      }
+    },
+    {"name": "stopped tree", "args": {"stop_tree": true}, "frames": 30, "checks": {"behavior_tree": true}},
+    {
+      "name": "short sight", "args": {"sight_cm": 100}, "frames": 60,
+      "checks": {"detection": {"blackboard": "/Game/AI/BB_Guard", "blackboard_key": "Enemy"}}
+    },
+    {
+      "name": "sealed pen", "args": {"pen": true}, "frames": 60,
+      "checks": {
+        "pathfinding": true,
+        "detection": {"blackboard": "/Game/AI/BB_Guard", "blackboard_key": "Enemy", "expected": false},
+        "attack": false
+      }
+    },
+    {
+      "name": "frozen guard", "args": {"frozen": true},
+      "checks": {"chase": {"min_progress_m": 3}, "attack": false}
+    },
+    {
+      "name": "melee from across the room", "args": {"attack_cm": 900},
+      "checks": {"attack": {"min_damage": 15, "max_range_m": 1.5}}
+    }
+  ]
+}

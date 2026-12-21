@@ -95,6 +95,32 @@ class UnrealExample(unittest.TestCase):
     def test_bot(self):
         self.expect(["bot", "verify/bot.json"], [("bot_stuck", "Goal_B_Pen")], clean=["Goal_A_Corner"])
 
+    def test_ai(self):
+        rc, found = self.run_check("ai", "verify/ai.json")
+        self.assertEqual(rc, 1)
+        expected = {"ai_behavior_tree": "stopped tree", "ai_detection": "short sight",
+                    "ai_pathfinding": "sealed pen", "ai_chase": "frozen guard",
+                    "ai_attack": "melee from across the room"}
+        self.assertCountEqual([f["check"] for f in found], expected)
+        for f in found:
+            self.assertEqual(f["node"], expected[f["check"]])
+            self.assertEqual(f["level"], "fail")
+        with open(os.path.join(EXAMPLE, "reports", "gv", "ai.json"), encoding="utf-8") as fh:
+            data = json.load(fh)
+        self.assertEqual(data["count"], 14)
+        results = {(r["run"], r["kind"]): r for r in data["assertions"]}
+        self.assertTrue(results["/Game/AI/BT_Guard", "behavior_tree"]["passed"])
+        for check in expected:
+            self.assertTrue(results["working guard", check[3:]]["passed"])
+        hit = results["working guard", "attack"]["hits"][0]
+        self.assertEqual(hit["damage"], 15)
+        self.assertLessEqual(hit["range_m"], 1.5)
+        self.assertIn("partial", results["sealed pen", "pathfinding"]["detail"])
+        self.assertTrue(results["sealed pen", "detection"]["passed"])
+        self.assertEqual(results["sealed pen", "attack"]["hits"], [])
+        self.assertIsNone(results["sealed pen", "detection"]["first_seen_frame"])
+        self.assertGreaterEqual(results["working guard", "chase"]["best_progress_m"], 5)
+
     def test_blueprint(self):
         rc, found = self.run_check("blueprint", "verify/blueprint.json")
         self.assertEqual(rc, 1)
@@ -241,6 +267,7 @@ class UnrealToolset(unittest.TestCase):
         self.assertIn("ui", [c["check"] for c in listed["checks"]])
         self.assertIn("gameplay", [c["check"] for c in listed["checks"]])
         self.assertIn("blueprint", [c["check"] for c in listed["checks"]])
+        self.assertIn("ai", [c["check"] for c in listed["checks"]])
         self.assertIn("verify/ui.json", listed["configs"])
 
     def test_run_check_in_the_open_editor(self):

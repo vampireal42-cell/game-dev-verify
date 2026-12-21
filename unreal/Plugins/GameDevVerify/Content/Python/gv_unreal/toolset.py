@@ -26,6 +26,7 @@ ABOUT = {
     "replay": "recorded inputs again: errors, actors that end somewhere else (config: a replay file or a list)",
     "bot": "walks to each goal with the real move action: reached, stuck",
     "blueprint": "disconnected execution paths, unreachable custom events and broken Blueprint Interface handlers",
+    "ai": "check behavior tree tasks and observe enemy detection, pathfinding, chasing and attacks in PIE",
     "gameplay": "play configured actions and check combat, damage, inventory, interactions and objectives in PIE",
     "startup": "each map opened after an empty one: load time, memory, ~texture memory, the biggest files",
     "perf": "time per frame in play (offscreen rendering included) with random inputs: budget, hitches",

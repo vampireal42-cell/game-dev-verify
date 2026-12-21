@@ -26,6 +26,7 @@ usage: gv-unreal [--project DIR] COMMAND [args]
   replay CONFIG|FILE     recorded inputs played again: errors, and actors that end somewhere else
   bot CONFIG             walks to each goal along the navigation mesh with the move action: reached, stuck
   blueprint [CONFIG]     check execution links, custom event reachability and Blueprint Interfaces
+  ai CONFIG              verify behavior trees, detection, navigation, pursuit and attacks in play
   gameplay CONFIG        play scenarios and verify combat, damage, inventory, interactions and objectives
   test [--filter NAME]   the project's automation tests (default filter: Project.)
   startup [CONFIG]       each map opened after an empty one: load time, memory, ~texture memory, the biggest
@@ -93,13 +94,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gv  # noqa: E402  (bin/gv.py: history, post-run, dashboard, stopping a process tree; it adds core/ to the path)
 
-COMMANDS = {"blueprint", "load", "test", "input", "assets", "level", "audio", "shots", "physics", "anim", "ui", "save", "measure", "monkey", "determinism", "replay", "bot", "gameplay", "perf", "soak", "startup", "data", "pieces", "sheet", "fit", "coop"}
+COMMANDS = {"blueprint", "load", "test", "input", "assets", "level", "audio", "shots", "physics", "anim", "ui", "save", "measure", "monkey", "determinism", "replay", "bot", "gameplay", "ai", "perf", "soak", "startup", "data", "pieces", "sheet", "fit", "coop"}
 # Checks that need the editor running (navigation builds over ticks, physics): started with -ExecCmds "py ..."
 # instead of as a commandlet, and stopped when they log GV|done.
-EDITOR_CHECKS = {"pieces", "sheet", "coop", "level", "shots", "physics", "ui", "save", "monkey", "determinism", "replay", "bot", "gameplay", "perf", "soak"}
+EDITOR_CHECKS = {"pieces", "sheet", "coop", "level", "shots", "physics", "ui", "save", "monkey", "determinism", "replay", "bot", "gameplay", "ai", "perf", "soak"}
 GRAPHICS_CHECKS = {"shots", "sheet"}
 # Played one fixed 1/60 s frame at a time, as fast as the machine goes, so runs repeat exactly.
-PLAY_CHECKS = {"monkey", "determinism", "replay", "bot", "gameplay", "perf", "soak", "coop"}
+PLAY_CHECKS = {"monkey", "determinism", "replay", "bot", "gameplay", "ai", "perf", "soak", "coop"}
 # Also on fixed 1/60 s frames: physics, whose probe balls would pass a thick wall on one slow frame.
 FIXED_STEP_CHECKS = PLAY_CHECKS | {"physics"}
 
@@ -762,7 +763,7 @@ def cmd_install(target):
     return 0
 
 
-DEMO = ["load", "export", "health", "rpc", "data verify/data.json", "pieces verify/pieces.json", "sheet verify/sheet.json", "brief verify/brief.md", "handheld", "input", "assets verify/assets.json", "level verify/level.json", "audio verify/audio.json", "physics verify/physics.json", "shots verify/shots.json", "anim verify/anim.json", "fit verify/anim.json", "coop verify/coop.json", "coop verify/coop_net.json", "ui verify/ui.json", "save verify/save.json", "monkey verify/monkey.json", "determinism verify/determinism.json", "replay verify/replay.json", "bot verify/bot.json", "bot verify/bot_effects.json", "bot verify/bot_side.json", "gameplay verify/gameplay.json", "blueprint verify/blueprint.json", "test"]
+DEMO = ["load", "export", "health", "rpc", "data verify/data.json", "pieces verify/pieces.json", "sheet verify/sheet.json", "brief verify/brief.md", "handheld", "input", "assets verify/assets.json", "level verify/level.json", "audio verify/audio.json", "physics verify/physics.json", "shots verify/shots.json", "anim verify/anim.json", "fit verify/anim.json", "coop verify/coop.json", "coop verify/coop_net.json", "ui verify/ui.json", "save verify/save.json", "monkey verify/monkey.json", "determinism verify/determinism.json", "replay verify/replay.json", "bot verify/bot.json", "bot verify/bot_effects.json", "bot verify/bot_side.json", "gameplay verify/gameplay.json", "blueprint verify/blueprint.json", "ai verify/ai.json", "test"]
 
 
 def presets_dir():

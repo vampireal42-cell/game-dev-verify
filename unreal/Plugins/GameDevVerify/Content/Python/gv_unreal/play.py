@@ -244,6 +244,13 @@ class Player:
                 self.run.prepare = getattr(self.run, "prepare", None)
                 if self.run.prepare:
                     self.run.prepare()
+                self.stage, self.waited = "preparing", 0
+            if self.stage == "preparing":
+                if getattr(self.run, "ready", None) and not self.run.ready(self.waited):
+                    self.waited += 1
+                    if self.waited > 3000:
+                        raise RuntimeError("level preparation timed out on %s" % self.run.scene)
+                    return
                 self.run.mark_log()
                 editor().editor_request_begin_play()
                 self.stage, self.waited = "starting", 0

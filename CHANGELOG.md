@@ -2,9 +2,12 @@
 
 ## Unreleased
 
+- Unreal's `ai` check inspects Behavior Tree tasks and blackboard keys and observes detection,
+  pathfinding, pursuit and damage in Play In Editor. The sample guard exercises five planted
+  failures and a working encounter. The Unreal example now has 31 runs and 76 planted failures.
+
 - Unreal's `blueprint` check follows execution wires and local custom event calls, and checks
-  Blueprint Interface handlers. With three new planted Blueprint defects and the gameplay
-  scenarios, the Unreal example now has 30 runs and 71 planted failures.
+  Blueprint Interface handlers. Its sample includes three planted defects.
 
 - Unreal's `gameplay` check runs ordered actions in Play In Editor and measures combat, damage,
   inventory, interactions and objectives. It accepts Enhanced Input, actor functions and project

@@ -5,6 +5,8 @@ description: Play an Unreal game automatically with game-dev-verify instead of b
 
 Input-driven checks inject the project's Enhanced Input actions into the player. Every frame is 1/60 s. Close the Unreal editor on the project before running headlessly. `unreal/Example/verify` in game-dev-verify has working configs.
 
+**Enemy AI**. Run `tools/gv-unreal.sh ai verify/ai.json` for enemy changes. Include a working encounter and a negative case with a hidden or unreachable target. Check the actual target, full navigation path, distance closed by the enemy and damage attributed to it. Report missing controllers or sensors as incomplete coverage.
+
 **Gameplay rules**. Run `tools/gv-unreal.sh gameplay verify/gameplay.json` after changing combat, damage, inventory, interactions or objectives. For each step choose an `input`, a no-argument `call` on an actor or a `do` action in the project's adapter. Use `expect` to check real properties or adapter state. Use `delta` to prove the action caused a change. Check both the normal path and boundary cases such as a second pickup or an already claimed reward. Read the assertions in `reports/gv/gameplay.json` and report the run, step, frame and measured values. Treat a timeout or missing state as incomplete evidence. Never set the expected state in an adapter to satisfy a check.
 
 1. **Random input** (`tools/gv-unreal.sh monkey verify/monkey.json`): presses the actions the project's mapping contexts map (or `actions`: globs on asset paths), at random, one run per seed in `seeds`, for `frames` frames. Leave out actions that end or pause the run (`skip`, e.g. `*IA_Pause*`).

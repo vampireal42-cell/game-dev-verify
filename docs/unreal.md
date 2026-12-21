@@ -21,6 +21,7 @@ tools/gv-unreal.sh save verify/save.json        # the game's save and load, roun
 tools/gv-unreal.sh monkey verify/monkey.json    # random input presses: Blueprint runtime errors, falling out
 tools/gv-unreal.sh bot verify/bot.json          # walks to each goal with the real controls
 tools/gv-unreal.sh blueprint verify/blueprint.json # execution paths, custom events and interface handlers
+tools/gv-unreal.sh ai verify/ai.json           # Behavior Trees, detection, paths, chasing and attacks
 tools/gv-unreal.sh gameplay verify/gameplay.json # verify what changes after each action in play
 tools/gv-unreal.sh test       # the project's automation tests (Project.Maps.PIE plays each map)
 tools/gv-unreal.sh export     # default map, cook list, data files not staged, game modules that need the editor
@@ -82,6 +83,56 @@ The [sample config](../unreal/Example/verify/blueprint.json) includes `BP_Broken
 `Print String` disconnected, never calls `Forgotten` and omits `BPI_Use.Interact`. In `BP_Working`,
 `Interact` calls `UseItem`, which reaches `Print String`. See `reports/gv/blueprint.md` or
 `reports/gv/blueprint.json` for the asset, graph and node paths. A scan that inspects zero graphs exits 2.
+
+## Enemy AI
+
+Run `tools/gv-unreal.sh ai verify/ai.json` or `tools\gv-unreal.cmd ai verify/ai.json`. The command
+can inspect Behavior Tree assets, run encounters in Play In Editor, or do both. Use a map with a
+player start, an AI-controlled pawn and navigation data. This example watches a guard that uses
+AI Perception's sight sense.
+
+```json
+{
+  "trees": [
+    {"asset": "/Game/AI/BT_Guard", "tasks": ["BTTask_MoveTo"], "object_keys": ["Enemy"]}
+  ],
+  "scene": "/Game/Maps/Arena",
+  "enemy": "Guard",
+  "target": "Player",
+  "frames": 180,
+  "checks": {
+    "behavior_tree": true,
+    "detection": {},
+    "pathfinding": true,
+    "chase": {"min_progress_m": 3, "within_m": 1.5},
+    "attack": {"min_damage": 10, "max_range_m": 1.5}
+  }
+}
+```
+
+Use the enemy's Outliner label. The target defaults to the player pawn. Each encounter runs for
+`frames` game frames at 60 Hz. For multiple encounters, put a `runs` array in the config. Each
+entry inherits the top-level settings and overrides entire fields, including `checks`. Each run
+starts in a fresh play session. Use `"rebuild_navigation": true` to rebuild the editor map's
+navigation in memory before play. The check waits for Unreal to release the map's navigation lock.
+
+| Finding | Evidence |
+|---|---|
+| `ai_behavior_tree` | `trees` walks each asset from the root, checks for empty children, looks for the listed task class names and verifies object keys on the tree's blackboard. The separate runtime check requires an unpaused, running Behavior Tree component at the end of play. It cannot identify which asset is running. |
+| `ai_detection` | The target appears in the controller's current sight results at least once. To observe a game's selected target instead, use `{"blackboard": "/Game/AI/BB_Guard", "blackboard_key": "Enemy"}`. Point to the controller's blackboard asset. Add `"expected": false` to require no detection throughout the run. |
+| `ai_pathfinding` | At the start of play the enemy needs a valid, complete navigation path ending within 0.5 m of the target's feet. A partial route to a wall fails. |
+| `ai_chase` | The enemy must close at least `min_progress_m` (default 0.1 m) and reach `within_m` if specified, on the same frame. A player approaching a motionless guard cannot satisfy the check. |
+| `ai_attack` | The target's `OnTakeAnyDamage` event must record positive damage from this pawn or its controller. `min_damage` sets the total and `max_range_m` limits every hit's distance. Use `false` to forbid hits. Games using custom damage events can check health changes with `gameplay`. |
+
+The [sample config](../unreal/Example/verify/ai.json) uses an optional [adapter](../unreal/Example/verify/ai_adapter.py)
+to spawn a guard on `L_Play`. Its `setup(world, args)` runs once before observation. Its optional
+`tick(world, frame)` uses line of sight to set the guard's blackboard target and applies melee
+damage. The tree's Move To task drives the guard. The verifier observes the resulting movement
+and damage. Projects with an existing enemy can omit the adapter.
+
+Read `reports/gv/ai.md` for the findings and `reports/gv/ai.json` for each assertion, including
+first sighting, pursuit distances and individual damage events. Missing actors, unavailable
+sensors and interrupted runs produce errors. Zero completed assertions gives exit 2.
 
 ## Gameplay scenarios
 
