@@ -10,9 +10,9 @@
 <a href="#unity"><img src="https://img.shields.io/badge/Unity-6-222c37.svg" alt="Unity 6"></a>
 <a href="#unreal"><img src="https://img.shields.io/badge/Unreal-5.9-313131.svg" alt="Unreal 5.9"></a>
 <a href="#install"><img src="https://img.shields.io/badge/Claude%20Code-plugin-d97757.svg" alt="Claude Code plugin"></a>
-<a href="#the-checks"><img src="https://img.shields.io/badge/checks-44-blue.svg" alt="44 checks"></a>
+<a href="#the-checks"><img src="https://img.shields.io/badge/checks-45-blue.svg" alt="45 checks"></a>
 <a href="#skills-for-agents"><img src="https://img.shields.io/badge/skills-27-blue.svg" alt="27 skills"></a>
-<a href="#this-repos-own-tests"><img src="https://img.shields.io/badge/planted%20bugs%20caught-244-brightgreen.svg" alt="242 planted bugs caught"></a>
+<a href="#this-repos-own-tests"><img src="https://img.shields.io/badge/planted%20bugs%20caught-249-brightgreen.svg" alt="242 planted bugs caught"></a>
 </p>
 
 <p align="center">
@@ -30,7 +30,7 @@ works. It doesn't know that the player no longer fits through the door, that the
 the character's face, or that the Quit button falls off the screen at 1280x800. Neither do you, until
 you play it.
 
-Game-Dev-Verify includes 44 checks that look inside the running engine and answer with
+Game-Dev-Verify includes 45 checks that look inside the running engine and answer with
 numbers, and 27 skills that tell an agent which checks to run, how to read them, and what it must never
 do to make them pass. Free, open source, headless, and every run has a time limit.
 
@@ -40,7 +40,7 @@ do to make them pass. Free, open source, headless, and every run has a time limi
 |---|---|---|---|
 | **Godot 4.7+** | `gv` | All 39 core checks in the engine headless, tried on six real open-source games ([docs/real-games.md](docs/real-games.md)) | 23 runs, 63 bugs, on every push |
 | **Unity 6** | `gv-unity` | Core checks except the live "eyes" bridge, in the editor in batch mode. Co-op uses real built players over Netcode for GameObjects. | 32 runs, 96 bugs |
-| **Unreal 5.9** | `gv-unreal` | Core checks except the eyes bridge and three 2D checks, plus [Blueprint logic](docs/unreal.md#blueprint-logic), [enemy AI](docs/unreal.md#enemy-ai) and [gameplay scenarios](docs/unreal.md#gameplay-scenarios). Supports Blueprint and C++ projects, [multiplayer verification](docs/unreal.md#multiplayer) and Unreal MCP. | 33 runs, 85 bugs |
+| **Unreal 5.9** | `gv-unreal` | Core checks except the eyes bridge and three 2D checks, plus [Blueprint logic](docs/unreal.md#blueprint-logic), [enemy AI](docs/unreal.md#enemy-ai) and [gameplay scenarios](docs/unreal.md#gameplay-scenarios). Supports Blueprint and C++ projects, [multiplayer verification](docs/unreal.md#multiplayer) and Unreal MCP. | 34 runs, 90 bugs |
 
 Unreal has no 2D checks on purpose: Paper2D, its 2D plugin, gets little development and few Unreal games use it;
 2.5D games made of 3D meshes are covered by level, physics and anim. Reports, the dashboard, known findings and
@@ -230,6 +230,7 @@ Run `tools/gv-unreal.sh multiplayer verify/multiplayer.json` to check replicatio
 RPC effects, player synchronisation and desync. The [example](unreal/Example/verify/multiplayer.json)
 uses Unreal’s network driver with a listen server and two clients.
 Use `tools/gv-unreal.sh dedicated verify/dedicated.json` for [late joins and reconnects](docs/unreal.md#dedicated-server) on a dedicated PIE server.
+Use `tools/gv-unreal.sh gas verify/gas.json` to check [Gameplay Ability System](docs/unreal.md#gameplay-ability-system) costs, cooldowns, effects and tags.
 
 Run `tools/gv-unreal.sh ai verify/ai.json` to check Behaviour Trees and observe enemy detection,
 pathfinding, chasing and attacks. The [example](unreal/Example/verify/ai.json) exercises a working guard
@@ -247,7 +248,7 @@ server: [docs/unreal.md](docs/unreal.md).
 
 `bin/gv.sh demo` runs every example check and compares each run with [tests/planted/](tests/planted/): every
 planted bug must be found, exactly, and nothing else (a finding nobody planted is a false alarm). Godot: 23 runs,
-63 planted bugs, on every push. Unity: 32 runs, 96. Unreal: 33 runs, 85. `bin/gv.sh check` runs everything
+63 planted bugs, on every push. Unity: 32 runs, 96. Unreal: 34 runs, 90. `bin/gv.sh check` runs everything
 else. More, and the nightly run for Unity and Unreal: [docs/testing.md](docs/testing.md).
 
 ## Using it with an agent studio

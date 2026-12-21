@@ -1,0 +1,44 @@
+{
+  "scene": "/Game/Maps/L_Coop",
+  "adapter": "verify/gas_adapter.py",
+  "runs": [
+    {
+      "name": "blast",
+      "ability": "/Script/GameDevVerifyGAS.GVSampleBlast",
+      "steps": [
+        {"name": "grant", "do": "setup", "expect": [
+          {"key": "granted", "value": true}, {"key": "attribute:GVSampleStats.Mana", "value": 20}]},
+        {"name": "cast", "activate": true, "expect": [
+          {"key": "activated", "value": true}, {"key": "active", "value": false},
+          {"key": "attribute:GVSampleStats.Mana", "op": "delta", "value": -10},
+          {"key": "cooldown", "op": ">", "value": 0},
+          {"key": "tag:GameDevVerify.Cooldown.Blast", "value": 1},
+          {"key": "stacks:/Script/GameDevVerifyGAS.GVSampleCooldown", "value": 1}]},
+        {"name": "blocked by cooldown", "activate": true, "expect": [
+          {"key": "activated", "value": false}, {"key": "attribute:GVSampleStats.Mana", "op": "delta", "value": 0}]},
+        {"name": "expires", "wait_frames": 45, "expect": [
+          {"key": "cooldown", "value": 0}, {"key": "tag:GameDevVerify.Cooldown.Blast", "value": 0},
+          {"key": "stacks:/Script/GameDevVerifyGAS.GVSampleCooldown", "value": 0}]},
+        {"name": "cast again", "activate": true, "expect": [
+          {"key": "activated", "value": true}, {"key": "attribute:GVSampleStats.Mana", "value": 0}]},
+        {"name": "ready but empty", "wait_frames": 45, "expect": [{"key": "cooldown", "value": 0}]},
+        {"name": "insufficient mana", "activate": true, "expect": [
+          {"key": "activated", "value": false}, {"key": "attribute:GVSampleStats.Mana", "value": 0}]}
+      ]
+    },
+    {
+      "name": "broken blast",
+      "ability": "/Script/GameDevVerifyGAS.GVSampleBrokenBlast",
+      "steps": [
+        {"name": "grant", "do": "setup", "expect": [{"key": "granted", "value": true}]},
+        {"name": "free cast", "activate": true, "expect": [
+          {"key": "activated", "value": true},
+          {"key": "attribute:GVSampleStats.Mana", "op": "delta", "value": -10},
+          {"key": "cooldown", "op": ">", "value": 0},
+          {"key": "tag:GameDevVerify.Cooldown.Blast", "value": 1},
+          {"key": "stacks:/Script/GameDevVerifyGAS.GVSampleCooldown", "value": 1}]},
+        {"name": "early recast", "activate": true, "expect": [{"key": "activated", "value": false}]}
+      ]
+    }
+  ]
+}

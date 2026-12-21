@@ -64,6 +64,7 @@ usage: gv-unreal [--project DIR] COMMAND [args]
   fit CONFIG                    where each held item should sit in the hand (the anim config's characters), as a socket transform
   multiplayer CONFIG            verify replication, authority, RPCs, player sync and desync across PIE worlds
   dedicated CONFIG              verify late join and reconnect state on a dedicated PIE server
+  gas CONFIG                    verify ability activation, costs, cooldowns, effects and gameplay tags
   coop CONFIG                   a listen server and N clients played in the editor: steps, expectations, desync (verify/coop_adapter.py)
   brief FILE.md [--seconds S]  each line of a design brief graded built, broken, missing or unchecked from the check its tag names
   handheld [CONFIG]      a PC handheld (Steam Deck): every ui check at 1280x800, actions with no gamepad
@@ -96,13 +97,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gv  # noqa: E402  (bin/gv.py: history, post-run, dashboard, stopping a process tree; it adds core/ to the path)
 
-COMMANDS = {"blueprint", "load", "test", "input", "assets", "level", "audio", "shots", "physics", "anim", "ui", "save", "measure", "monkey", "determinism", "replay", "bot", "gameplay", "ai", "multiplayer", "dedicated", "perf", "soak", "startup", "data", "pieces", "sheet", "fit", "coop"}
+COMMANDS = {"blueprint", "load", "test", "input", "assets", "level", "audio", "shots", "physics", "anim", "ui", "save", "measure", "monkey", "determinism", "replay", "bot", "gameplay", "ai", "multiplayer", "dedicated", "gas", "perf", "soak", "startup", "data", "pieces", "sheet", "fit", "coop"}
 # Checks that need the editor running (navigation builds over ticks, physics): started with -ExecCmds "py ..."
 # instead of as a commandlet, and stopped when they log GV|done.
-EDITOR_CHECKS = {"pieces", "sheet", "coop", "level", "shots", "physics", "ui", "save", "monkey", "determinism", "replay", "bot", "gameplay", "ai", "multiplayer", "dedicated", "perf", "soak"}
+EDITOR_CHECKS = {"pieces", "sheet", "coop", "level", "shots", "physics", "ui", "save", "monkey", "determinism", "replay", "bot", "gameplay", "ai", "multiplayer", "dedicated", "gas", "perf", "soak"}
 GRAPHICS_CHECKS = {"shots", "sheet"}
 # Played one fixed 1/60 s frame at a time, as fast as the machine goes, so runs repeat exactly.
-PLAY_CHECKS = {"monkey", "determinism", "replay", "bot", "gameplay", "ai", "multiplayer", "dedicated", "perf", "soak", "coop"}
+PLAY_CHECKS = {"monkey", "determinism", "replay", "bot", "gameplay", "ai", "multiplayer", "dedicated", "gas", "perf", "soak", "coop"}
 # Also on fixed 1/60 s frames: physics, whose probe balls would pass a thick wall on one slow frame.
 FIXED_STEP_CHECKS = PLAY_CHECKS | {"physics"}
 
@@ -625,11 +626,12 @@ def cmd_check(unreal, project, command, args, timeout):
         extra = ["-ExecCmds=py " + line, "-TestExit=GV|done"] + (["-UseFixedTimeStep", "-FPS=60"] if command in FIXED_STEP_CHECKS else [])
     else:
         extra = ["-run=pythonscript", "-script=" + line]
-    if command == "dedicated":
+    if command in ("dedicated", "gas"):
+        module, host = ("Network", "GVNetwork") if command == "dedicated" else ("GAS", "GVAbilities")
         try:
-            extra.extend(build_editor_plugin(unreal, project, timeout, "Network", "GVNetwork"))
+            extra.extend(build_editor_plugin(unreal, project, timeout, module, host))
         except (OSError, subprocess.TimeoutExpired) as exc:
-            print("DEDICATED NOT RUN: %s" % exc)
+            print("%s NOT RUN: %s" % (command.upper(), exc))
             return 2
     if command == "ai" and needs_tree_plugin(project, args):
         try:
@@ -820,13 +822,13 @@ def cmd_install(target):
     if os.path.isdir(presets):
         shutil.rmtree(presets)
     shutil.copytree(os.path.join(repo, "unreal", "presets"), presets)
-    for module in ("AI", "Network"):
+    for module in ("AI", "Network", "GAS"):
         name = "GameDevVerify" + module
         shutil.copytree(os.path.join(repo, "unreal", module, name),
                         os.path.join(tools, "unreal-" + module.lower(), name), dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns("Binaries", "Intermediate"))
     print("copied tools/gv-unreal.py (with .sh, .cmd), tools/core, Unreal presets and editor helpers")
-    print("exact runtime Behavior Tree and dedicated checks build editor modules with UnrealBuildTool")
+    print("exact runtime Behavior Tree, GAS and dedicated checks build editor modules with UnrealBuildTool")
     for skill in sorted(os.listdir(os.path.join(repo, "skills"))):
         if skill.startswith("gvx-"):
             d = os.path.join(target, ".claude", "skills", skill)
@@ -840,7 +842,7 @@ def cmd_install(target):
     return 0
 
 
-DEMO = ["load", "export", "health", "rpc", "data verify/data.json", "pieces verify/pieces.json", "sheet verify/sheet.json", "brief verify/brief.md", "handheld", "input", "assets verify/assets.json", "level verify/level.json", "audio verify/audio.json", "physics verify/physics.json", "shots verify/shots.json", "anim verify/anim.json", "fit verify/anim.json", "coop verify/coop.json", "coop verify/coop_net.json", "multiplayer verify/multiplayer.json", "dedicated verify/dedicated.json", "ui verify/ui.json", "save verify/save.json", "monkey verify/monkey.json", "determinism verify/determinism.json", "replay verify/replay.json", "bot verify/bot.json", "bot verify/bot_effects.json", "bot verify/bot_side.json", "gameplay verify/gameplay.json", "blueprint verify/blueprint.json", "ai verify/ai.json", "test"]
+DEMO = ["load", "export", "health", "rpc", "data verify/data.json", "pieces verify/pieces.json", "sheet verify/sheet.json", "brief verify/brief.md", "handheld", "input", "assets verify/assets.json", "level verify/level.json", "audio verify/audio.json", "physics verify/physics.json", "shots verify/shots.json", "anim verify/anim.json", "fit verify/anim.json", "coop verify/coop.json", "coop verify/coop_net.json", "multiplayer verify/multiplayer.json", "dedicated verify/dedicated.json", "gas verify/gas.json", "ui verify/ui.json", "save verify/save.json", "monkey verify/monkey.json", "determinism verify/determinism.json", "replay verify/replay.json", "bot verify/bot.json", "bot verify/bot_effects.json", "bot verify/bot_side.json", "gameplay verify/gameplay.json", "blueprint verify/blueprint.json", "ai verify/ai.json", "test"]
 
 
 def presets_dir():
@@ -1151,7 +1153,7 @@ def main(argv):
         if files is None:
             print("CHANGED NOT RUN: " + why)
             return 2
-        sources = [f for f in files if not f.startswith(("tools/unreal-ai/", "tools/unreal-network/")) and "source" in f.lower().split("/") and
+        sources = [f for f in files if not f.startswith(("tools/unreal-ai/", "tools/unreal-network/", "tools/unreal-gas/")) and "source" in f.lower().split("/") and
                    f.lower().endswith((".cpp", ".cc", ".cxx", ".c", ".h", ".hpp", ".inl", ".build.cs", ".target.cs"))]
         if sources:
             # A header or deleted file can invalidate any Blueprint. Let UnrealBuildTool decide what to recompile.
@@ -1220,7 +1222,7 @@ def main(argv):
         return 0
     warm = warm_pid(project)
     own = (force_build or command in GRAPHICS_CHECKS or command in ("test", "scenarios")
-           or command == "dedicated" or (command == "ai" and needs_tree_plugin(project, args)))
+           or command in ("dedicated", "gas") or (command == "ai" and needs_tree_plugin(project, args)))
     if warm and not own:
         rc = run_warm(project, command, args, timeout)
         return finish(project, command, args, rc)

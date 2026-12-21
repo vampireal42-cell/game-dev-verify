@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Unreal’s `gas` check measures ability grants, activation, attributes, cooldowns, tags and effect stacks in PIE.
+
 - Unreal’s `dedicated` check verifies late joins and reconnects on a dedicated PIE server.
   The sample catches two stale round counters and verifies replicated movement and visibility.
 

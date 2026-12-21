@@ -95,6 +95,22 @@ class UnrealExample(unittest.TestCase):
     def test_bot(self):
         self.expect(["bot", "verify/bot.json"], [("bot_stuck", "Goal_B_Pen")], clean=["Goal_A_Corner"])
 
+    def test_gas(self):
+        rc, found = self.run_check("gas", "verify/gas.json")
+        self.assertEqual(rc, 1)
+        self.assertCountEqual([f["check"] for f in found],
+                              ["gas_activation", "gas_attribute", "gas_cooldown", "gas_tag", "gas_stacks"])
+        with open(os.path.join(EXAMPLE, "reports", "gv", "gas.json"), encoding="utf-8") as fh:
+            data = json.load(fh)
+        self.assertEqual(data["count"], 25)
+        good = [row for row in data["assertions"] if row["run"] == "blast"]
+        self.assertEqual(len(good), 18)
+        self.assertTrue(all(row["passed"] for row in good))
+        self.assertEqual([row["actual"] for row in good if row["key"] == "activated"], [True, False, True, False])
+        mana = [row["actual"] for row in good if row["kind"] == "attribute"]
+        self.assertEqual(mana, [20, 10, 10, 0, 0])
+        self.assertTrue(all(row["run"] == "broken blast" for row in data["assertions"] if not row["passed"]))
+
     def test_dedicated(self):
         rc, found = self.run_check("dedicated", "verify/dedicated.json")
         self.assertEqual(rc, 1)
@@ -319,6 +335,7 @@ class UnrealToolset(unittest.TestCase):
         self.assertIn("ai", [c["check"] for c in listed["checks"]])
         self.assertIn("multiplayer", [c["check"] for c in listed["checks"]])
         self.assertIn("dedicated", [c["check"] for c in listed["checks"]])
+        self.assertIn("gas", [c["check"] for c in listed["checks"]])
         self.assertIn("verify/ui.json", listed["configs"])
 
     def test_run_check_in_the_open_editor(self):

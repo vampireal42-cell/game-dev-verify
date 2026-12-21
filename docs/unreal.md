@@ -18,6 +18,7 @@ tools/gv-unreal.sh fit verify/anim.json         # where each held item should si
 tools/gv-unreal.sh coop verify/coop.json        # a listen server and clients in the editor: steps, what each peer sees, desync, lag
 tools/gv-unreal.sh multiplayer verify/multiplayer.json # replication, authority, RPCs, player sync and desync
 tools/gv-unreal.sh dedicated verify/dedicated.json   # late joins and reconnects
+tools/gv-unreal.sh gas verify/gas.json               # Gameplay Ability System
 tools/gv-unreal.sh ui verify/ui.json            # UMG at several screen sizes: off screen, cut text, contrast, focus
 tools/gv-unreal.sh save verify/save.json        # the game's save and load, round trip: values that don't come back
 tools/gv-unreal.sh monkey verify/monkey.json    # random input presses: Blueprint runtime errors, falling out
@@ -106,6 +107,52 @@ Checks that only observe built-in state can omit the adapter.
 See `reports/gv/multiplayer.json` for player IDs, per-peer baselines, observations and the first
 failed frame in the checked window. A lost peer, changed player ID or failed action interrupts the
 session. Zero completed steps gives exit 2. Use `coop` for existing smoke-test configs.
+
+## Gameplay Ability System
+
+Run `tools/gv-unreal.sh gas verify/gas.json` with Unreal’s C++ toolchain installed. The CLI
+builds the GameDevVerifyGAS editor module under `Saved/GVAbilities` and loads GameplayAbilities
+for this editor process. The [example](../unreal/Example/verify/gas.json) grants two sample
+abilities through an [adapter](../unreal/Example/verify/gas_adapter.py) on fresh PIE pawns.
+For an ability already granted by your game, you can skip the adapter.
+
+```json
+{
+  "scene": "/Game/Maps/Arena",
+  "actor": "Player",
+  "ability": "/Game/Abilities/GA_Dash.GA_Dash_C",
+  "steps": [
+    {"name": "dash", "activate": true, "expect": [
+      {"key": "activated", "value": true},
+      {"key": "attribute:HeroStats.Stamina", "op": "delta", "value": -20},
+      {"key": "cooldown", "op": ">", "value": 0}
+    ]},
+    {"name": "recast blocked", "activate": true, "expect": [
+      {"key": "activated", "value": false},
+      {"key": "tag:Cooldown.Dash", "value": 1}
+    ]}
+  ]
+}
+```
+
+Set `actor` to an actor label or use the default `Player` pawn. The helper also checks a
+pawn’s PlayerState for an Ability System Component. Use a full native or Blueprint class path
+for `ability`. Each step can try local activation, invoke `do` through the gameplay adapter,
+or simply wait. Sampling follows `wait_frames` (default 1 at 60 Hz). For multiple independent
+sessions use `runs` as in the example.
+
+| Key | Observation |
+| --- | --- |
+| `granted`, `active` | Whether the class has a granted spec and whether that spec is active |
+| `activated` | Result of this step's activation request. Pair it with a cost or effect assertion to check commitment |
+| `attribute:SetClass.Property` | Current numeric value, including modifiers. Use `delta` for resource costs |
+| `cooldown` | Seconds remaining according to the ability |
+| `tag:Cooldown.Dash` | Owned tag count, including matching children |
+| `stacks:/Game/GE_Buff.GE_Buff_C` | Total stacks of active effects of this exact class |
+
+The report in `reports/gv/gas.json` records frames, values and delta baselines. Missing grants
+cannot satisfy a blocked cast. Unknown tags and absent attributes cannot satisfy a zero check.
+These scenarios run in standalone PIE and do not test network prediction or reconciliation.
 
 ## Dedicated server
 

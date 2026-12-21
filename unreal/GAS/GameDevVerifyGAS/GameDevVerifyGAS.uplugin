@@ -1,0 +1,10 @@
+{
+    "FileVersion": 3,
+    "Version": 1,
+    "VersionName": "1.0",
+    "FriendlyName": "Game-Dev-Verify Gameplay Abilities",
+    "Category": "Testing",
+    "CanContainContent": false,
+    "Plugins": [{"Name": "GameplayAbilities", "Enabled": true}],
+    "Modules": [{"Name": "GameDevVerifyGAS", "Type": "Editor", "LoadingPhase": "Default"}]
+}
