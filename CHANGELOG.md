@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Unreal’s `travel` check follows routes in one play session and detects lost progress across level changes.
+
 - Unreal’s `gas` check measures ability grants, activation, attributes, cooldowns, tags and effect stacks in PIE.
 
 - Unreal’s `dedicated` check verifies late joins and reconnects on a dedicated PIE server.

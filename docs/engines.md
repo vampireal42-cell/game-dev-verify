@@ -48,6 +48,7 @@ skills; the reports, exit codes, dashboard, known findings, design-brief grader 
 | `multiplayer` | — | — | ✅ |
 | `dedicated` | — | — | ✅ |
 | `gas` | — | — | ✅ |
+| `travel` | — | — | ✅ |
 | `coop` | ✅ | ✅ | ✅ |
 | `save` | ✅ | ✅ | ✅ |
 | `export` | ✅ | ✅ | ✅ |
@@ -134,8 +135,8 @@ The editor can't have the project open while a check runs (batch mode would refu
 
 `bin/gv-unreal.py` (`.sh`, `.cmd`) runs `UnrealEditor-Cmd PROJECT -run=pythonscript` headless (`-NullRHI`)
 with the checks in a content-only plugin, `unreal/Plugins/GameDevVerify`: editor Python (the engine's
-Python Editor Script Plugin). [Runtime tree identity](unreal.md#runtime-tree-identity) also builds
-an editor module in `Saved/GVTree`. The engine comes from `UNREAL`, else
+Python Editor Script Plugin). [Runtime tree identity](unreal.md#runtime-tree-identity), [dedicated servers](unreal.md#dedicated-server) and
+[GAS](unreal.md#gameplay-ability-system) build optional editor modules under `Saved/`. The engine comes from `UNREAL`, else
 the version the `.uproject` names, from the Epic launcher's list. `gv-unreal install` copies the plugin
 and enables it with its two engine plugins.
 
@@ -144,6 +145,7 @@ and enables it with its two engine plugins.
 | `multiplayer` | [Listen server and clients](unreal.md#multiplayer) with replication, server authority, RPC effects, player synchronisation and desync checks |
 | `dedicated` | [Dedicated PIE server](unreal.md#dedicated-server) with late joins, disconnects, reconnects and state checks |
 | `gas` | [Gameplay Ability System](unreal.md#gameplay-ability-system) activation, costs, cooldowns, tags and effects |
+| `travel` | [Map travel](unreal.md#map-travel), local possession and persistent state across level changes |
 | `ai` | [Enemy AI](unreal.md#enemy-ai) including Behavior Trees, detection, navigation paths, pursuit and damage events |
 | `blueprint` | [K2 graphs](unreal.md#blueprint-logic), execution wires, custom event reachability and Blueprint Interface handlers |
 | `gameplay` | [Gameplay scenarios](unreal.md#gameplay-scenarios) with measured outcomes in Play In Editor |

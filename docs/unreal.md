@@ -1,7 +1,7 @@
 # Game-Dev-Verify on Unreal
 
-Unreal Engine 5 has its own command and skills. The main plugin runs editor Python. Checking
-the identity of a running Behavior Tree also uses a small [editor module](#runtime-tree-identity).
+Unreal Engine 5 has its own command and skills. The main plugin runs editor Python.
+[Runtime tree identity](#runtime-tree-identity), [dedicated servers](#dedicated-server) and [GAS](#gameplay-ability-system) also build editor modules with Unreal’s C++ toolchain.
 
 ```bash
 game-dev-verify/bin/gv-unreal.sh install /path/to/unreal/project  # plugin, tools/gv-unreal.sh, gvx-* skills
@@ -19,6 +19,7 @@ tools/gv-unreal.sh coop verify/coop.json        # a listen server and clients in
 tools/gv-unreal.sh multiplayer verify/multiplayer.json # replication, authority, RPCs, player sync and desync
 tools/gv-unreal.sh dedicated verify/dedicated.json   # late joins and reconnects
 tools/gv-unreal.sh gas verify/gas.json               # Gameplay Ability System
+tools/gv-unreal.sh travel verify/travel.json         # level changes and persistent progress
 tools/gv-unreal.sh ui verify/ui.json            # UMG at several screen sizes: off screen, cut text, contrast, focus
 tools/gv-unreal.sh save verify/save.json        # the game's save and load, round trip: values that don't come back
 tools/gv-unreal.sh monkey verify/monkey.json    # random input presses: Blueprint runtime errors, falling out
@@ -37,7 +38,7 @@ tools/gv-unreal.sh sheet verify/sheet.json      # front, side and top views with
 tools/gv-unreal.sh brief verify/brief.md        # each line of the design brief: built, broken, missing or unchecked
 tools/gv-unreal.sh changed    # changed assets and dependents, or a fresh editor build and full load for C++
 tools/gv-unreal.sh map        # PROJECT_MAP.md: maps, Blueprints, widgets, input, C++ classes for agents
-tools/gv-unreal.sh all        # load, then every check with a config in verify/, in one editor
+tools/gv-unreal.sh all        # load, then every check with a config in verify/
 tools/gv-unreal.sh init action-3d   # starter configs in verify/ (or topdown-3d); then measure fills them in
 tools/gv-unreal.sh measure    # the player's size and speeds, markers, cameras, rigs, widgets, input, save events
 ```
@@ -107,6 +108,38 @@ Checks that only observe built-in state can omit the adapter.
 See `reports/gv/multiplayer.json` for player IDs, per-peer baselines, observations and the first
 failed frame in the checked window. A lost peer, changed player ID or failed action interrupts the
 session. Zero completed steps gives exit 2. Use `coop` for existing smoke-test configs.
+
+## Map travel
+
+Run `tools/gv-unreal.sh travel verify/travel.json` to follow a route within one standalone
+Play In Editor session. The [example](../unreal/Example/verify/travel.json) changes the gold
+balance and opens a chest, visits a second map and returns to check both values.
+
+```json
+{
+  "scene": "/Game/Maps/Town",
+  "change": {"Hero:Gold": 250},
+  "steps": [
+    {"name": "take portal", "call": "Portal:Enter", "to": "/Game/Maps/Cave",
+     "expect": {"Gate:Locked": false}},
+    {"name": "return", "to": "/Game/Maps/Town", "preserve": ["Hero:Gold"]}
+  ]
+}
+```
+
+Supply full map package paths. A step can trigger your game’s zero-argument function or custom
+event with `call`. Without it the verifier opens the destination directly. Each destination
+must differ from the preceding map. The verifier waits for the correct map, the same GameInstance
+and a locally possessed pawn. You can also require a full `pawn_class` path and check actor
+properties with `expect`, including `Player:position` in metres.
+
+Optional `change` values use the same actor labels and properties as `save`. The verifier
+writes them in the starting play world and checks that every value actually changed.
+Use `preserve` on a later arrival to compare against those measured values. Each step needs
+`stable_frames` consecutive matching frames (default 5) within `frames` (default 300).
+`tolerance` applies to numeric observations and defaults to zero. See `reports/gv/travel.json`
+for maps, possession, positions, state and elapsed frames. This covers hard level changes.
+It does not exercise streaming cells, seamless multiplayer travel or restarting the process.
 
 ## Gameplay Ability System
 

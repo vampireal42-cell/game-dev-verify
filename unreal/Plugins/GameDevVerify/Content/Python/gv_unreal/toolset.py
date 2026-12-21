@@ -36,6 +36,7 @@ ABOUT = {
     "multiplayer": "measure replication, server authority, RPC effects, player synchronisation and desync in PIE",
     "dedicated": "check late joins and reconnects against a live dedicated PIE server",
     "gas": "verify ability activation, costs, cooldowns, effects and gameplay tags",
+    "travel": "check map transitions, player possession and persistent state",
     "coop": "a listen server and N clients played in the editor: the config's steps, expectations and desync between peers",
     "sheet": "front, side and top views of meshes with bounds, size, bones and named points, in one picture",
 }

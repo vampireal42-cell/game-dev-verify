@@ -6,6 +6,7 @@ import os
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 import urllib.request
@@ -94,6 +95,46 @@ class UnrealExample(unittest.TestCase):
 
     def test_bot(self):
         self.expect(["bot", "verify/bot.json"], [("bot_stuck", "Goal_B_Pen")], clean=["Goal_A_Corner"])
+
+    def test_healthy_network_abilities_and_travel(self):
+        # Keep the working portions of the same scenarios and verify a clean exit for each.
+        saved = os.path.join(EXAMPLE, "Saved")
+        os.makedirs(saved, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=saved) as folder:
+            for command in ("travel", "gas", "dedicated"):
+                with self.subTest(command=command):
+                    with open(os.path.join(EXAMPLE, "verify", command + ".json"), encoding="utf-8") as fh:
+                        cfg = json.load(fh)
+                    if command == "travel":
+                        cfg.pop("change")
+                        cfg["steps"][1].pop("preserve")
+                    elif command == "gas":
+                        cfg["runs"] = cfg["runs"][:1]
+                    else:
+                        for step in cfg["steps"]:
+                            step["expect"].pop("round")
+                        cfg["steps"][1]["client"] = "client1"
+                    path = os.path.join(folder, command + ".json")
+                    with open(path, "w", encoding="utf-8") as fh:
+                        json.dump(cfg, fh)
+                    rc, found = self.run_check(command, os.path.relpath(path, EXAMPLE))
+                    self.assertEqual((rc, found), (0, []))
+
+    def test_travel(self):
+        rc, found = self.run_check("travel", "verify/travel.json")
+        self.assertEqual(rc, 1)
+        self.assertCountEqual([(f["check"], f["node"]) for f in found],
+                              [("travel_persistence", "Game:Gold"), ("travel_persistence", "Chest_1:Opened")])
+        with open(os.path.join(EXAMPLE, "reports", "gv", "travel.json"), encoding="utf-8") as fh:
+            data = json.load(fh)
+        there, back = data["steps"]
+        self.assertTrue(there["passed"])
+        self.assertEqual(there["actual_map"], "/Game/Maps/L_Coop")
+        self.assertEqual(back["actual_map"], "/Game/Maps/L_Save")
+        self.assertTrue(there["possessed"] and back["possessed"])
+        self.assertEqual(data["initial"], {"Game:Gold": 100, "Chest_1:Opened": False})
+        self.assertEqual(data["changed"], {"Game:Gold": 250, "Chest_1:Opened": True})
+        self.assertEqual(back["observed"], dict(data["initial"], **{"Chest_2:Opened": False}))
 
     def test_gas(self):
         rc, found = self.run_check("gas", "verify/gas.json")
@@ -336,6 +377,7 @@ class UnrealToolset(unittest.TestCase):
         self.assertIn("multiplayer", [c["check"] for c in listed["checks"]])
         self.assertIn("dedicated", [c["check"] for c in listed["checks"]])
         self.assertIn("gas", [c["check"] for c in listed["checks"]])
+        self.assertIn("travel", [c["check"] for c in listed["checks"]])
         self.assertIn("verify/ui.json", listed["configs"])
 
     def test_run_check_in_the_open_editor(self):

@@ -1,0 +1,10 @@
+{
+    "scene": "/Game/Maps/L_Save",
+    "change": {"Game:Gold": 250, "Chest_1:Opened": true},
+    "steps": [
+        {"name": "leave town", "to": "/Game/Maps/L_Coop",
+         "pawn_class": "/Game/Play/BP_Hero.BP_Hero_C", "expect": {"CoopBox:hidden": true}},
+        {"name": "return to town", "to": "/Game/Maps/L_Save",
+         "preserve": ["Game:Gold", "Chest_1:Opened"], "expect": {"Chest_2:Opened": false}}
+    ]
+}
