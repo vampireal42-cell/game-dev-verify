@@ -2,10 +2,14 @@
 
 ## Unreleased
 
+- Unreal's `multiplayer` check measures replication, server authority, RPC effects, player
+  synchronisation and desync across a listen server and clients. The example adds seven healthy
+  steps and six planted defects, bringing the Unreal suite to 32 runs and 83 planted failures.
+
 - Unreal's `ai` check inspects Behavior Tree tasks and blackboard keys and observes detection,
   pathfinding, pursuit and damage in Play In Editor. Set `checks.behavior_tree.asset` to verify
   the live root tree and `from_frame` to catch switches during a run. Exact checks build an
-  optional editor module with UnrealBuildTool. The example now has 31 runs and 77 planted failures.
+  optional editor module with UnrealBuildTool.
 
 - Unreal's `blueprint` check follows execution wires and local custom event calls, and checks
   Blueprint Interface handlers. Its sample includes three planted defects.

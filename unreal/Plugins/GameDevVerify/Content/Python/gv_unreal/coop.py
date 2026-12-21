@@ -52,12 +52,15 @@ def ping(world):
         return None
 
 
-class Coop:
+class Session:
+    """Shared listen-server lifecycle. Subclasses advance their own checks after connection."""
+
+    check = "coop"
+
     def __init__(self, cfg):
         self.cfg = cfg
         self.clients = int(cfg.get("clients", 1))
         self.labels = ["host"] + ["client%d" % (i + 1) for i in range(self.clients)]
-        self.adapter = common.load_adapter(cfg.get("adapter", "verify/coop_adapter.py"), "gv_coop_adapter")
         self.steps = list(cfg.get("steps", []))
         self.problems, self.lines = [], []
         self.stage, self.i, self.until = "start", 0, 0.0
@@ -79,7 +82,8 @@ class Coop:
         scene = self.cfg.get("scene", "")
         if not unreal.EditorAssetLibrary.does_asset_exist(scene):
             return self.end("map not found: %s" % scene)
-        play.editor().load_level(scene)
+        if not play.editor().load_level(scene):
+            return self.end("could not open map: %s" % scene)
         self.set_play(play_net_mode=unreal.PlayNetMode.PIE_LISTEN_SERVER, play_number_of_clients=self.clients + 1,
                       run_under_one_process=True)
         net = self.cfg.get("network", {})
@@ -104,30 +108,11 @@ class Coop:
         gs = unreal.GameplayStatics.get_game_state(worlds["host"]) if "host" in worlds else None
         return gs is not None and len(list(gs.get_editor_property("player_array"))) >= self.clients + 1
 
-    def states(self, worlds):
-        out = {}
-        self.run.read_log()
-        new = len(self.run.errors) - self.errors_seen
-        self.errors_seen = len(self.run.errors)
-        for label, w in worlds.items():
-            index = 0 if label == "host" else int(label[6:])
-            try:
-                s = dict(self.adapter.state(w, "host" if label == "host" else "client", index) or {})
-            except Exception as e:  # noqa: BLE001
-                self.problems.append("%s: the adapter's state() failed: %s" % (label, e))
-                continue
-            if label != "host":
-                s.setdefault("net", {})["rtt_ms"] = ping(w)
-            if label == "host" and new > 0:
-                s["engine_errors"] = new
-            out[label] = s
-        return out
-
     def tick(self, _dt):
         try:
             now = time.time()
             if now - self.started > float(self.cfg.get("total_timeout", 120)):
-                return self.end("the smoke ran past total_timeout (%s s)" % self.cfg.get("total_timeout", 120))
+                return self.end("the session ran past total_timeout (%s s)" % self.cfg.get("total_timeout", 120))
             worlds = self.peers()
             if self.stage == "connect":
                 if self.connected(worlds):
@@ -138,35 +123,9 @@ class Coop:
                     return self.end("only %d of %d peers connected in %s s (play settings: listen server, %d players)" % (
                         have, self.clients + 1, self.cfg.get("connect_timeout", 20), self.clients + 1), code="coop_peer")
                 return
-            if self.stage == "do":
-                if self.i >= len(self.steps):
-                    return self.end(None)
-                step = self.steps[self.i]
-                todo = common.core("coop_steps").actions(step, self.labels)
-                for label in self.labels:  # the host first, as on Godot
-                    if label in todo and label in worlds:
-                        index = 0 if label == "host" else int(label[6:])
-                        try:
-                            self.adapter.step(worlds[label], "host" if label == "host" else "client", index, todo[label], step.get("args", {}))
-                        except Exception as e:  # noqa: BLE001
-                            self.problems.append("step '%s': %s's action '%s' failed: %s" % (step.get("name", self.i), label, todo[label], e))
-                self.stage, self.until = "wait", now + float(step.get("wait", 0.5))
-                return
-            if self.stage == "wait" and now >= self.until:
-                step = self.steps[self.i]
-                states = self.states(worlds)
-                judged = common.core("coop_steps").judge(step, states, self.labels)
-                name = step.get("name", "step %d" % (self.i + 1))
-                for p in judged["problems"]:
-                    self.problems.append("step '%s': %s" % (name, p))
-                rtts = [states[l].get("net", {}).get("rtt_ms") for l in states if l != "host"]
-                rtt = [r for r in rtts if r is not None]
-                self.lines.append("%-24s %s%s" % (name, "ok" if not judged["problems"] else "%d problem(s)" % len(judged["problems"]),
-                                                  "  (rtt %.0f-%.0f ms)" % (min(rtt), max(rtt)) if rtt else ""))
-                self.i += 1
-                self.stage = "do"
+            self.advance(worlds, now)
         except Exception as e:  # noqa: BLE001 - reported, and the editor still stops
-            self.end("the smoke stopped: %s" % e)
+            self.end("the session stopped: %s" % e)
 
     def end(self, problem, code=None):
         if getattr(self, "ended", False):
@@ -174,7 +133,7 @@ class Coop:
         self.ended = True
         if problem:
             self.problems.append(problem)
-            unreal.log_warning("GV| coop: %s" % problem)
+            unreal.log_warning("GV| %s: %s" % (self.check, problem))
         try:
             unreal.unregister_slate_post_tick_callback(self.handle)
         except Exception:  # noqa: BLE001
@@ -195,6 +154,63 @@ class Coop:
                 self.settings.set_editor_property(k, v)
             except Exception:  # noqa: BLE001
                 pass
+        self.report(code)
+
+
+class Coop(Session):
+    def __init__(self, cfg):
+        super().__init__(cfg)
+        self.adapter = common.load_adapter(cfg.get("adapter", "verify/coop_adapter.py"), "gv_coop_adapter")
+
+    def states(self, worlds):
+        out = {}
+        self.run.read_log()
+        new = len(self.run.errors) - self.errors_seen
+        self.errors_seen = len(self.run.errors)
+        for label, w in worlds.items():
+            index = 0 if label == "host" else int(label[6:])
+            try:
+                s = dict(self.adapter.state(w, "host" if label == "host" else "client", index) or {})
+            except Exception as e:  # noqa: BLE001
+                self.problems.append("%s: the adapter's state() failed: %s" % (label, e))
+                continue
+            if label != "host":
+                s.setdefault("net", {})["rtt_ms"] = ping(w)
+            if label == "host" and new > 0:
+                s["engine_errors"] = new
+            out[label] = s
+        return out
+
+    def advance(self, worlds, now):
+        if self.stage == "do":
+            if self.i >= len(self.steps):
+                return self.end(None)
+            step = self.steps[self.i]
+            todo = common.core("coop_steps").actions(step, self.labels)
+            for label in self.labels:  # the host first, as on Godot
+                if label in todo and label in worlds:
+                    index = 0 if label == "host" else int(label[6:])
+                    try:
+                        self.adapter.step(worlds[label], "host" if label == "host" else "client", index, todo[label], step.get("args", {}))
+                    except Exception as e:  # noqa: BLE001
+                        self.problems.append("step '%s': %s's action '%s' failed: %s" % (step.get("name", self.i), label, todo[label], e))
+            self.stage, self.until = "wait", now + float(step.get("wait", 0.5))
+            return
+        if self.stage == "wait" and now >= self.until:
+            step = self.steps[self.i]
+            states = self.states(worlds)
+            judged = common.core("coop_steps").judge(step, states, self.labels)
+            name = step.get("name", "step %d" % (self.i + 1))
+            for p in judged["problems"]:
+                self.problems.append("step '%s': %s" % (name, p))
+            rtts = [states[l].get("net", {}).get("rtt_ms") for l in states if l != "host"]
+            rtt = [r for r in rtts if r is not None]
+            self.lines.append("%-24s %s%s" % (name, "ok" if not judged["problems"] else "%d problem(s)" % len(judged["problems"]),
+                                              "  (rtt %.0f-%.0f ms)" % (min(rtt), max(rtt)) if rtt else ""))
+            self.i += 1
+            self.stage = "do"
+
+    def report(self, code):
         steps = common.core("coop_steps")
         found = [common.finding(code or steps.finding(p), "fail", "network", p) for p in self.problems]
         self.lines.append("%d step(s), %.1f s" % (self.i, time.time() - self.started))

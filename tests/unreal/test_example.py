@@ -95,6 +95,29 @@ class UnrealExample(unittest.TestCase):
     def test_bot(self):
         self.expect(["bot", "verify/bot.json"], [("bot_stuck", "Goal_B_Pen")], clean=["Goal_A_Corner"])
 
+    def test_multiplayer(self):
+        rc, found = self.run_check("multiplayer", "verify/multiplayer.json")
+        self.assertEqual(rc, 1)
+        expected = {"multiplayer_replication": "paint never replicated", "multiplayer_rpc": "wrong RPC payload",
+                    "multiplayer_authority": "client writes protected flag", "multiplayer_player_sync": "remote pawn drift",
+                    "multiplayer_desync": "stale box transform"}
+        self.assertCountEqual([(f["check"], f["node"]) for f in found],
+                              list(expected.items()) + [("multiplayer_authority", "server accepts rename after roster lock")])
+        with open(os.path.join(EXAMPLE, "reports", "gv", "multiplayer.json"), encoding="utf-8") as fh:
+            data = json.load(fh)
+        self.assertEqual(data["count"], 13)
+        self.assertEqual(len(set(data["player_ids"].values())), 3)
+        steps = {s["step"]["name"]: s for s in data["steps"]}
+        for name in ("joined", "show box", "server owns box", "rename on server", "only owner loses HUD",
+                     "roster after rename", "box aligned"):
+            self.assertTrue(steps[name]["passed"], steps[name])
+        self.assertEqual(steps["rename on server"]["observed"]["host"], "RunnerOne")
+        self.assertEqual(steps["only owner loses HUD"]["observed"], {"host": True, "client1": False, "client2": True})
+        self.assertEqual(steps["client writes protected flag"]["frame"], 0)
+        self.assertEqual(steps["server accepts rename after roster lock"]["observed"]["host"]["value"], "AfterLock")
+        self.assertIn("client2", steps["remote pawn drift"]["reason"])
+        self.assertIn("client2", steps["stale box transform"]["reason"])
+
     def test_ai(self):
         rc, found = self.run_check("ai", "verify/ai.json")
         self.assertEqual(rc, 1)
@@ -274,6 +297,7 @@ class UnrealToolset(unittest.TestCase):
         self.assertIn("gameplay", [c["check"] for c in listed["checks"]])
         self.assertIn("blueprint", [c["check"] for c in listed["checks"]])
         self.assertIn("ai", [c["check"] for c in listed["checks"]])
+        self.assertIn("multiplayer", [c["check"] for c in listed["checks"]])
         self.assertIn("verify/ui.json", listed["configs"])
 
     def test_run_check_in_the_open_editor(self):

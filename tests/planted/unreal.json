@@ -18,6 +18,7 @@
  {"exit": 0, "fails": {}, "run": "fit verify/anim.json", "warns": {}},
  {"exit": 1, "fails": {"coop_desync": 2}, "run": "coop verify/coop.json", "warns": {}},
  {"exit": 0, "fails": {}, "run": "coop verify/coop_net.json", "warns": {}},
+ {"exit": 1, "fails": {"multiplayer_authority": 2, "multiplayer_desync": 1, "multiplayer_player_sync": 1, "multiplayer_replication": 1, "multiplayer_rpc": 1}, "run": "multiplayer verify/multiplayer.json", "warns": {}},
  {"exit": 1, "fails": {"contrast": 1, "focus_unreachable": 1, "font_size": 1, "offscreen": 1, "text_cut": 1}, "run": "ui verify/ui.json", "warns": {"focus_start": 1}},
  {"exit": 1, "fails": {"save_lost_value": 2}, "run": "save verify/save.json", "warns": {}},
  {"exit": 1, "fails": {"monkey_error": 3}, "run": "monkey verify/monkey.json", "warns": {}},

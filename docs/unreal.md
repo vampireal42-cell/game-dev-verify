@@ -16,6 +16,7 @@ tools/gv-unreal.sh shots verify/shots.json      # screenshots against baselines 
 tools/gv-unreal.sh anim verify/anim.json        # animations on the wrong skeleton; each character's sequences frame by frame: feet, pops, loops, held items
 tools/gv-unreal.sh fit verify/anim.json         # where each held item should sit in the hand over every frame, as a socket transform
 tools/gv-unreal.sh coop verify/coop.json        # a listen server and clients in the editor: steps, what each peer sees, desync, lag
+tools/gv-unreal.sh multiplayer verify/multiplayer.json # replication, authority, RPCs, player sync and desync
 tools/gv-unreal.sh ui verify/ui.json            # UMG at several screen sizes: off screen, cut text, contrast, focus
 tools/gv-unreal.sh save verify/save.json        # the game's save and load, round trip: values that don't come back
 tools/gv-unreal.sh monkey verify/monkey.json    # random input presses: Blueprint runtime errors, falling out
@@ -50,6 +51,60 @@ Each run starts the editor headless (about 15 to 60 s); `tools/gv-unreal.sh warm
 that follow (1 to 10 s a check, play checks longer; `stop` closes it, or it quits after 5 idle minutes). Use it for
 checks with no edits in between: an editor that's open doesn't see assets changed on disk by another. [unreal/Example](../unreal/Example) is a small
 project with a bug of each kind planted. Tested on Unreal 5.9.
+
+## Multiplayer
+
+Run `tools/gv-unreal.sh multiplayer verify/multiplayer.json` or
+`tools\gv-unreal.cmd multiplayer verify/multiplayer.json`. This starts a listen server and clients
+in separate Play In Editor worlds in one editor process, using Unreal's network driver. The
+[example](../unreal/Example/verify/multiplayer.json) includes a client requesting a name change
+from the server and the server sending a HUD update to one client.
+
+```json
+{
+  "scene": "/Game/Maps/L_Coop",
+  "adapter": "verify/multiplayer_adapter.py",
+  "clients": 2,
+  "frames": 90,
+  "stable_frames": 5,
+  "steps": [
+    {"name": "joined", "kind": "player_sync", "tolerance": 0.1},
+    {"name": "show box", "kind": "replication", "do": {"host": "show"},
+     "key": "CoopBox:hidden", "value": false},
+    {"name": "server owns box", "kind": "authority", "actor": "CoopBox",
+     "do": {"client1": "guarded_hide"}, "key": "CoopBox:hidden"},
+    {"name": "rename", "kind": "rpc", "do": {"client1": "rename"},
+     "args": {"name": "RunnerOne"}, "on": "host", "key": "players.client1.name", "value": "RunnerOne"},
+    {"name": "box aligned", "kind": "desync", "key": "CoopBox:location", "tolerance": 0.05}
+  ]
+}
+```
+
+Each step records a baseline, runs its action once on the selected peer, then observes the result.
+Use `host`, `client1`, `client2` and so on. The default window is 90 frames at 60 Hz. The last
+five frames must all pass. Override `frames` or `stable_frames` globally or per step. Authority
+checks run immediately after the action and on every frame, so a later server correction cannot
+hide a protected write. Increase the window for slower connections. The optional `network` object
+accepts `latency_ms`, `jitter_ms` and `loss` (0 to 1). The default connection and total timeouts
+are 20 and 120 wall-clock seconds.
+
+| Kind | What must hold |
+|---|---|
+| `replication` | A host action must change the specified key to the expected value on the host and every client. A missing baseline or one already at the expected value fails. |
+| `authority` | The actor must replicate and have authority only on the host. Use an Outliner label or `players.client1` for that player's PlayerState. With a client action, specify a protected key that must stay unchanged across peers. |
+| `rpc` | A client action must produce the expected change on the host, or a host action on the named client. Set `exclusive` to true to require every other peer's value to stay unchanged. This tests the observable effect of a game RPC. The separate `rpc` command reviews C++ declarations. |
+| `player_sync` | All peers must see the connected player IDs, names, pawn classes and correct local ownership. Pawn positions must match the host within `tolerance` metres (default 0.1). Roster order can differ. |
+| `desync` | Each client must agree with the host on a key, including nested lists and dictionaries. Numeric tolerance applies to each component and defaults to zero. Missing values fail. |
+
+Use `ActorLabel:property`, `ActorLabel:location` in metres or `players.client1.name` for built-in
+observations. The [adapter](../unreal/Example/verify/multiplayer_adapter.py) supplies game actions
+through `step(world, role, index, action, args)` and other keys through `state(world, role, index)`.
+The role is `host` (index 0) or `client` (index 1 onwards). Keep each action in its assigned world.
+Checks that only observe built-in state can omit the adapter.
+
+See `reports/gv/multiplayer.json` for player IDs, per-peer baselines, observations and the first
+failed frame in the checked window. A lost peer, changed player ID or failed action interrupts the
+session. Zero completed steps gives exit 2. Use `coop` for existing smoke-test configs.
 
 ## Blueprint logic
 
