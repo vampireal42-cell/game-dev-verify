@@ -101,15 +101,21 @@ class UnrealExample(unittest.TestCase):
         expected = {"ai_behavior_tree": "stopped tree", "ai_detection": "short sight",
                     "ai_pathfinding": "sealed pen", "ai_chase": "frozen guard",
                     "ai_attack": "melee from across the room"}
-        self.assertCountEqual([f["check"] for f in found], expected)
+        self.assertCountEqual([(f["check"], f["node"]) for f in found],
+                              list(expected.items()) + [("ai_behavior_tree", "wrong running tree")])
         for f in found:
-            self.assertEqual(f["node"], expected[f["check"]])
             self.assertEqual(f["level"], "fail")
         with open(os.path.join(EXAMPLE, "reports", "gv", "ai.json"), encoding="utf-8") as fh:
             data = json.load(fh)
-        self.assertEqual(data["count"], 14)
+        self.assertEqual(data["count"], 15)
         results = {(r["run"], r["kind"]): r for r in data["assertions"]}
         self.assertTrue(results["/Game/AI/BT_Guard", "behavior_tree"]["passed"])
+        self.assertEqual(results["working guard", "behavior_tree"]["actual_asset"], "/Game/AI/BT_Guard")
+        switched = results["wrong running tree", "behavior_tree"]
+        self.assertFalse(switched["passed"])
+        self.assertEqual(switched["expected"]["asset"], "/Game/AI/BT_Guard")
+        self.assertEqual(switched["actual_asset"], "/Game/AI/Alternate/BT_Guard")
+        self.assertEqual(switched["frame"], 30)
         for check in expected:
             self.assertTrue(results["working guard", check[3:]]["passed"])
         hit = results["working guard", "attack"]["hits"][0]

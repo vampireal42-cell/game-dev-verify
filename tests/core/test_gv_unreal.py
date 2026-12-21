@@ -173,7 +173,29 @@ class Finding(unittest.TestCase):
         self.assertEqual(enabled, {"PythonScriptPlugin", "EditorScriptingUtilities", "GameDevVerify"})
         self.assertTrue(os.path.isfile(os.path.join(self.dir, "Plugins", "GameDevVerify", "Content", "Python", "gv_run.py")))
         self.assertTrue(os.path.isfile(os.path.join(self.dir, "tools", "core", "report.py")))
+        helper = Path(self.dir, "tools", "unreal-ai", "GameDevVerifyAI")
+        self.assertTrue((helper / "GameDevVerifyAI.uplugin").is_file())
+        self.assertTrue((helper / "Source/GameDevVerifyAI/Private/GVBehaviorTreeLibrary.cpp").is_file())
         self.assertEqual(gvx.plugin_dir(self.dir), os.path.join(self.dir, "Plugins", "GameDevVerify"))
+
+    def test_only_exact_runtime_checks_request_the_native_plugin(self):
+        config = Path(self.dir, "ai.json")
+        exact = {"behavior_tree": {"asset": "/Game/BT"}}
+        for spec, needed in [({"trees": [{"asset": "/Game/BT"}]}, False),
+                             ({"checks": {"behavior_tree": True}}, False),
+                             ({"checks": exact}, True),
+                             ({"checks": exact, "runs": [{"name": "guard"}]}, True),
+                             ({"runs": [{"checks": {"pathfinding": True}}, {"checks": exact}]}, True)]:
+            config.write_text(json.dumps(spec), encoding="utf-8")
+            for args in (["ai.json"], ["--config", str(config)]):
+                self.assertEqual(gvx.needs_tree_plugin(self.dir, args), needed)
+
+    def test_unavailable_tree_plugin_does_not_run_a_weaker_check(self):
+        with mock.patch.object(gvx, "plugin_dir", return_value=self.dir), mock.patch.object(
+                gvx, "needs_tree_plugin", return_value=True), mock.patch.object(
+                gvx, "build_tree_plugin", side_effect=OSError("missing SDK")), mock.patch.object(gvx, "run_unreal") as run:
+            self.assertEqual(gvx.cmd_check("editor", self.dir, "ai", ["ai.json"], 10), 2)
+            run.assert_not_called()
 
     def test_explain(self):
         self.assertIn("C++", gvx.explain(1, "The following modules are missing or built with a different engine version"))

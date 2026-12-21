@@ -1,7 +1,7 @@
 # Game-Dev-Verify on Unreal
 
-Unreal Engine 5 has its own command and skill too. The checks are editor Python in a content-only
-plugin, so there is nothing to compile:
+Unreal Engine 5 has its own command and skills. The main plugin runs editor Python. Checking
+the identity of a running Behavior Tree also uses a small [editor module](#runtime-tree-identity).
 
 ```bash
 game-dev-verify/bin/gv-unreal.sh install /path/to/unreal/project  # plugin, tools/gv-unreal.sh, gvx-* skills
@@ -101,7 +101,7 @@ AI Perception's sight sense.
   "target": "Player",
   "frames": 180,
   "checks": {
-    "behavior_tree": true,
+    "behavior_tree": {"asset": "/Game/AI/BT_Guard", "from_frame": 5},
     "detection": {},
     "pathfinding": true,
     "chase": {"min_progress_m": 3, "within_m": 1.5},
@@ -118,7 +118,7 @@ navigation in memory before play. The check waits for Unreal to release the map'
 
 | Finding | Evidence |
 |---|---|
-| `ai_behavior_tree` | `trees` walks each asset from the root, checks for empty children, looks for the listed task class names and verifies object keys on the tree's blackboard. The separate runtime check requires an unpaused, running Behavior Tree component at the end of play. It cannot identify which asset is running. |
+| `ai_behavior_tree` | `trees` checks connected tasks, empty children and blackboard keys on disk. In play, `checks.behavior_tree` can verify the exact root asset running on the enemy's controller. |
 | `ai_detection` | The target appears in the controller's current sight results at least once. To observe a game's selected target instead, use `{"blackboard": "/Game/AI/BB_Guard", "blackboard_key": "Enemy"}`. Point to the controller's blackboard asset. Add `"expected": false` to require no detection throughout the run. |
 | `ai_pathfinding` | At the start of play the enemy needs a valid, complete navigation path ending within 0.5 m of the target's feet. A partial route to a wall fails. |
 | `ai_chase` | The enemy must close at least `min_progress_m` (default 0.1 m) and reach `within_m` if specified, on the same frame. A player approaching a motionless guard cannot satisfy the check. |
@@ -133,6 +133,30 @@ and damage. Projects with an existing enemy can omit the adapter.
 Read `reports/gv/ai.md` for the findings and `reports/gv/ai.json` for each assertion, including
 first sighting, pursuit distances and individual damage events. Missing actors, unavailable
 sensors and interrupted runs produce errors. Zero completed assertions gives exit 2.
+
+### Runtime tree identity
+
+Set `"behavior_tree": {"asset": "/Game/AI/BT_Guard"}` in the encounter's `checks` to verify the
+running root tree on the final frame. Add `"from_frame": 5` inside that object to check every frame
+from frame 5 through the end. Use 0 to include setup. The first mismatch stays in the report even
+if the expected tree resumes. The JSON assertion includes `expected.asset`, `actual_asset` and
+`frame`. A missing, stopped or paused tree fails and reports a null asset.
+
+The editor module calls `UBehaviorTreeComponent::GetRootTree()` on the live component. A legitimate
+subtree can run under that root. In the example, the guard switches to `/Game/AI/Alternate/BT_Guard`.
+It has the same short name, tasks and blackboard as the expected tree. The full package path
+distinguishes them. The original `"behavior_tree": true` still checks only that a tree is running
+and unpaused at the end, and needs no native module.
+
+The CLI uses UnrealBuildTool to build the optional editor module under `Saved/GVTree` and launches
+a separate editor for exact checks. This also applies to the Unreal demo. Install the C++ toolchain
+for your engine version first. On Windows this includes Visual Studio C++ tools and the Windows SDK.
+The game's project file and build targets stay unchanged. See `Saved/GVTree/build.log` if compilation
+fails. An unavailable module gives exit 2, without falling back to the running-state check.
+
+For Unreal MCP, first run the exact check from the CLI with the editor closed. Then start the
+editor with `-plugin="/absolute/path/to/project/Saved/GVTree/Plugins/GameDevVerifyAI/GameDevVerifyAI.uplugin"`
+and `-EnablePlugins=GameDevVerifyAI` to load the same helper.
 
 ## Gameplay scenarios
 

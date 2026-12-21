@@ -3,8 +3,9 @@
 ## Unreleased
 
 - Unreal's `ai` check inspects Behavior Tree tasks and blackboard keys and observes detection,
-  pathfinding, pursuit and damage in Play In Editor. The sample guard exercises five planted
-  failures and a working encounter. The Unreal example now has 31 runs and 76 planted failures.
+  pathfinding, pursuit and damage in Play In Editor. Set `checks.behavior_tree.asset` to verify
+  the live root tree and `from_frame` to catch switches during a run. Exact checks build an
+  optional editor module with UnrealBuildTool. The example now has 31 runs and 77 planted failures.
 
 - Unreal's `blueprint` check follows execution wires and local custom event calls, and checks
   Blueprint Interface handlers. Its sample includes three planted defects.

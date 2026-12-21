@@ -12,7 +12,7 @@
 <a href="#install"><img src="https://img.shields.io/badge/Claude%20Code-plugin-d97757.svg" alt="Claude Code plugin"></a>
 <a href="#the-checks"><img src="https://img.shields.io/badge/checks-42-blue.svg" alt="42 checks"></a>
 <a href="#skills-for-agents"><img src="https://img.shields.io/badge/skills-27-blue.svg" alt="27 skills"></a>
-<a href="#this-repos-own-tests"><img src="https://img.shields.io/badge/planted%20bugs%20caught-235-brightgreen.svg" alt="235 planted bugs caught"></a>
+<a href="#this-repos-own-tests"><img src="https://img.shields.io/badge/planted%20bugs%20caught-236-brightgreen.svg" alt="236 planted bugs caught"></a>
 </p>
 
 <p align="center">
@@ -40,7 +40,7 @@ do to make them pass. Free, open source, headless, and every run has a time limi
 |---|---|---|---|
 | **Godot 4.7+** | `gv` | All 39 core checks in the engine headless, tried on six real open-source games ([docs/real-games.md](docs/real-games.md)) | 23 runs, 63 bugs, on every push |
 | **Unity 6** | `gv-unity` | Core checks except the live "eyes" bridge, in the editor in batch mode. Co-op uses real built players over Netcode for GameObjects. | 32 runs, 96 bugs |
-| **Unreal 5.9** | `gv-unreal` | Core checks except the eyes bridge and three 2D checks, plus [Blueprint logic](docs/unreal.md#blueprint-logic), [enemy AI](docs/unreal.md#enemy-ai) and [gameplay scenarios](docs/unreal.md#gameplay-scenarios). Supports Blueprint and C++ projects, listen-server co-op and Unreal MCP. | 31 runs, 76 bugs |
+| **Unreal 5.9** | `gv-unreal` | Core checks except the eyes bridge and three 2D checks, plus [Blueprint logic](docs/unreal.md#blueprint-logic), [enemy AI](docs/unreal.md#enemy-ai) and [gameplay scenarios](docs/unreal.md#gameplay-scenarios). Supports Blueprint and C++ projects, listen-server co-op and Unreal MCP. | 31 runs, 77 bugs |
 
 Unreal has no 2D checks on purpose: Paper2D, its 2D plugin, gets little development and few Unreal games use it;
 2.5D games made of 3D meshes are covered by level, physics and anim. Reports, the dashboard, known findings and
@@ -212,8 +212,8 @@ Every command, the skills, and the warm editor that takes a check from ~20 s to 
 
 ## Unreal
 
-Unreal 5.9 has its own command and skills (`gvx-*`). The checks are editor Python in a content-only plugin,
-so there is nothing to compile:
+Unreal 5.9 has its own command and skills (`gvx-*`). The main plugin runs editor Python.
+[Runtime tree identity](docs/unreal.md#runtime-tree-identity) also requires Unreal's C++ toolchain.
 
 ```bash
 game-dev-verify/bin/gv-unreal.sh install /path/to/unreal/project  # plugin, tools/gv-unreal.sh, gvx-* skills
@@ -228,7 +228,7 @@ missing Blueprint Interface handlers. See [Blueprint logic](docs/unreal.md#bluep
 
 Run `tools/gv-unreal.sh ai verify/ai.json` to check Behaviour Trees and observe enemy detection,
 pathfinding, chasing and attacks. The [example](unreal/Example/verify/ai.json) exercises a working guard
-and five broken encounters in Play In Editor.
+and six broken encounters in Play In Editor, including a switch to the wrong tree.
 
 Unreal also has [gameplay scenarios](docs/unreal.md#gameplay-scenarios). Run
 `tools/gv-unreal.sh gameplay verify/gameplay.json` to verify combat, damage, inventory, interactions and
@@ -242,7 +242,7 @@ server: [docs/unreal.md](docs/unreal.md).
 
 `bin/gv.sh demo` runs every example check and compares each run with [tests/planted/](tests/planted/): every
 planted bug must be found, exactly, and nothing else (a finding nobody planted is a false alarm). Godot: 23 runs,
-63 planted bugs, on every push. Unity: 32 runs, 96. Unreal: 31 runs, 76. `bin/gv.sh check` runs everything
+63 planted bugs, on every push. Unity: 32 runs, 96. Unreal: 31 runs, 77. `bin/gv.sh check` runs everything
 else. More, and the nightly run for Unity and Unreal: [docs/testing.md](docs/testing.md).
 
 ## Using it with an agent studio

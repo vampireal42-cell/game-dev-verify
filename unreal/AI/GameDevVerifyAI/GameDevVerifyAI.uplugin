@@ -1,0 +1,12 @@
+{
+    "FileVersion": 3,
+    "Version": 1,
+    "VersionName": "1.0",
+    "FriendlyName": "Game-Dev-Verify AI",
+    "Description": "Read the root Behavior Tree running on an AI controller in Play In Editor.",
+    "Category": "Testing",
+    "CanContainContent": false,
+    "Modules": [
+        {"Name": "GameDevVerifyAI", "Type": "Editor", "LoadingPhase": "Default"}
+    ]
+}

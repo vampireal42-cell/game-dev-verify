@@ -131,7 +131,8 @@ The editor can't have the project open while a check runs (batch mode would refu
 
 `bin/gv-unreal.py` (`.sh`, `.cmd`) runs `UnrealEditor-Cmd PROJECT -run=pythonscript` headless (`-NullRHI`)
 with the checks in a content-only plugin, `unreal/Plugins/GameDevVerify`: editor Python (the engine's
-Python Editor Script Plugin), so a project needs nothing compiled. The engine comes from `UNREAL`, else
+Python Editor Script Plugin). [Runtime tree identity](unreal.md#runtime-tree-identity) also builds
+an editor module in `Saved/GVTree`. The engine comes from `UNREAL`, else
 the version the `.uproject` names, from the Epic launcher's list. `gv-unreal install` copies the plugin
 and enables it with its two engine plugins.
 

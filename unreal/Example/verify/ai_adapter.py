@@ -20,6 +20,9 @@ def setup(world, args):
 def tick(world, frame):
     global struck
     controller = guard.get_controller()
+    if rules.get("switch_tree") and frame == 10:
+        # A different asset with the same name, tasks and blackboard.
+        controller.run_behavior_tree(unreal.load_asset("/Game/AI/Alternate/BT_Guard"))
     distance = guard.get_distance_to(player)
     if distance <= rules.get("sight_cm", 1500) and controller.line_of_sight_to(player):
         controller.blackboard.set_value_as_object("Enemy", player)

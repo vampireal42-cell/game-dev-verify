@@ -62,11 +62,59 @@ class AI(unittest.TestCase):
         self.assertFalse(self.ai.inspect_tree({"asset": "/Game/BT"})[0])
 
     def test_tree_must_be_running_and_unpaused(self):
-        e = self.encounter(behavior_tree=True)
         for running, paused in [(False, False), (True, True), (True, False)]:
+            e = self.encounter(behavior_tree=True)
             e.controller.brain_component = SimpleNamespace(is_running=lambda: running, is_paused=lambda: paused)
-            e.evaluate()
+            e.check_tree(2)
             self.assertEqual(e.observed["behavior_tree"][0], running and not paused)
+
+    def test_exact_tree_reads_live_root_and_does_not_trust_the_default(self):
+        guard = mock.Mock()
+        guard.get_path_name.return_value = "/Game/AI/BT_Guard.BT_Guard"
+        other = mock.Mock()
+        other.get_path_name.return_value = "/Game/Other/BT_Guard.BT_Guard"
+        read = self.ue.GVBehaviorTreeLibrary.get_running_root_tree
+        for root, passed in [(guard, True), (other, False), (None, False)]:
+            e = self.encounter(behavior_tree={"asset": "/Game/AI/BT_Guard"})
+            brain = SimpleNamespace(is_running=lambda: True, is_paused=lambda: False, default_behavior_tree_asset=guard)
+            e.controller.brain_component = brain
+            read.return_value = root
+            e.check_tree(1)
+            self.assertNotIn("behavior_tree", e.observed)
+            e.check_tree(2)
+            read.assert_called_with(brain)
+            self.assertEqual(e.observed["behavior_tree"][0], passed)
+
+    def test_first_wrong_tree_survives_a_later_recovery(self):
+        e = self.encounter(behavior_tree={"asset": "/Game/AI/BT_Guard", "from_frame": 0})
+        e.controller.brain_component = SimpleNamespace(is_running=lambda: True, is_paused=lambda: False)
+        root = self.ue.GVBehaviorTreeLibrary.get_running_root_tree.return_value
+        for frame, name in enumerate(["BT_Guard", "BT_Idle", "BT_Guard"]):
+            root.get_path_name.return_value = "/Game/AI/" + name + "." + name
+            e.check_tree(frame)
+        self.assertFalse(e.observed["behavior_tree"][0])
+        self.assertEqual(e.tree_frame, 1)
+        self.assertEqual(e.tree_asset, "/Game/AI/BT_Idle")
+
+    def test_exact_tree_cannot_pass_on_a_paused_component_or_missing_reader(self):
+        e = self.encounter(behavior_tree={"asset": "/Game/AI/BT_Guard"})
+        e.controller.brain_component = SimpleNamespace(is_running=lambda: True, is_paused=lambda: True)
+        e.check_tree(2)
+        self.assertFalse(e.observed["behavior_tree"][0])
+        self.ue.GVBehaviorTreeLibrary.get_running_root_tree.assert_not_called()
+        del self.ue.GVBehaviorTreeLibrary
+        with mock.patch.object(self.ai.common, "config", return_value=e.cfg), mock.patch.object(
+                self.ai.common, "finish") as finish, mock.patch.object(self.ai.common, "done"):
+            self.ai.run([])
+        data = finish.call_args.args[1]
+        self.assertEqual(data["count"], 0)
+        self.assertEqual(data["findings"][0]["check"], "ai_tree_unavailable")
+
+    def test_tree_identity_requires_a_package_path_and_observable_frames(self):
+        for spec in [False, {}, {"asset": "BT_Guard"}, {"asset": "/Game/BT", "from_frame": -1},
+                     {"asset": "/Game/BT", "from_frame": 3}, {"asset": "/Game/BT", "frame": 1}]:
+            with self.assertRaises(ValueError):
+                self.encounter(behavior_tree=spec)
 
     def test_navigation_waits_until_build_unlocks_then_requests_one_rebuild(self):
         e = self.encounter(pathfinding=True)

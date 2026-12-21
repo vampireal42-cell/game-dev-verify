@@ -12,7 +12,7 @@
     {
       "name": "working guard",
       "checks": {
-        "behavior_tree": true,
+        "behavior_tree": {"asset": "/Game/AI/BT_Guard", "from_frame": 5},
         "detection": {"blackboard": "/Game/AI/BB_Guard", "blackboard_key": "Enemy"},
         "pathfinding": true,
         "chase": {"min_progress_m": 5, "within_m": 1.5},
@@ -20,6 +20,10 @@
       }
     },
     {"name": "stopped tree", "args": {"stop_tree": true}, "frames": 30, "checks": {"behavior_tree": true}},
+    {
+      "name": "wrong running tree", "args": {"switch_tree": true}, "frames": 30,
+      "checks": {"behavior_tree": {"asset": "/Game/AI/BT_Guard"}}
+    },
     {
       "name": "short sight", "args": {"sight_cm": 100}, "frames": 60,
       "checks": {"detection": {"blackboard": "/Game/AI/BB_Guard", "blackboard_key": "Enemy"}}

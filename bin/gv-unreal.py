@@ -549,6 +549,59 @@ def cmd_load(unreal, project, args, timeout):
                                         len(assets), kinds.get("World", 0), sum(1 for a in assets if a.get("compiled")))})
 
 
+def needs_tree_plugin(project, args):
+    """Only exact AI checks need native access to the live Behavior Tree stack."""
+    path = args[0] if args and not args[0].startswith("-") else None
+    if "--config" in args[:-1]:
+        path = args[args.index("--config") + 1]
+    if not path:
+        return False
+    try:
+        with open(os.path.join(project, path), encoding="utf-8") as fh:
+            cfg = json.load(fh)
+        return any(isinstance(run.get("checks", cfg.get("checks", {})).get("behavior_tree"), dict)
+                   for run in cfg.get("runs", [cfg]))
+    except (OSError, ValueError, TypeError, AttributeError):
+        return False  # The editor reports invalid configs.
+
+
+def build_tree_plugin(unreal, project, timeout):
+    """Build the optional editor module in its own content-only host, leaving the game's targets alone."""
+    import shutil
+    from pathlib import Path
+
+    name = "GameDevVerifyAI"
+    source = Path(HERE) / "unreal-ai" / name
+    if not source.is_dir():
+        source = Path(HERE).parent / "unreal" / "AI" / name
+    host = Path(project) / "Saved" / "GVTree"
+    plugin = host / "Plugins" / name
+    descriptor = plugin / (name + ".uplugin")
+    game = host / "GVTree.uproject"
+    engine = next((p for p in Path(unreal).resolve().parents if p.name.lower() == "engine"), None)
+    platform = {"win32": "Win64", "darwin": "Mac", "linux": "Linux"}.get(sys.platform)
+    if not engine or not platform:
+        raise OSError("cannot locate the Unreal build tools for %s on %s" % (unreal, sys.platform))
+    batch = engine / "Build" / "BatchFiles"
+    build = batch / "Build.bat" if platform == "Win64" else batch / platform / "Build.sh"
+    if not build.is_file():
+        raise OSError("Unreal build script missing at %s" % build)
+    plugin.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source / descriptor.name, descriptor)
+    shutil.copytree(source / "Source", plugin / "Source", dirs_exist_ok=True)
+    if not game.exists():
+        game.write_text(json.dumps({"FileVersion": 3, "Plugins": [{"Name": name, "Enabled": True}]}), encoding="utf-8")
+    log = host / "build.log"
+    print("  checking the GameDevVerifyAI editor module with UnrealBuildTool (log: %s)" % log, flush=True)
+    with open(log, "w", encoding="utf-8") as output:
+        result = subprocess.run([str(build), "UnrealEditor", platform, "Development", "-Project=" + str(game),
+                                 "-Plugin=" + str(descriptor), "-WaitMutex", "-NoHotReload", "-NoSharedPCH"],
+                                stdout=output, stderr=subprocess.STDOUT, timeout=timeout)
+    if result.returncode:
+        raise OSError("GameDevVerifyAI build failed. Check the Unreal C++ toolchain and %s" % log)
+    return ["-plugin=" + str(descriptor), "-EnablePlugins=" + name]
+
+
 def cmd_check(unreal, project, command, args, timeout):
     """A check that runs inside Unreal and writes its own report (with the core): the exit code comes from it."""
     plugin = plugin_dir(project)
@@ -566,6 +619,12 @@ def cmd_check(unreal, project, command, args, timeout):
         extra = ["-ExecCmds=py " + line, "-TestExit=GV|done"] + (["-UseFixedTimeStep", "-FPS=60"] if command in FIXED_STEP_CHECKS else [])
     else:
         extra = ["-run=pythonscript", "-script=" + line]
+    if command == "ai" and needs_tree_plugin(project, args):
+        try:
+            extra.extend(build_tree_plugin(unreal, project, timeout))
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            print("AI NOT RUN: runtime tree identity unavailable: %s" % exc)
+            return 2
     marker = os.path.join(project, "reports", "gv", ".last")
     if command in GRAPHICS_CHECKS and os.path.exists(marker):
         os.remove(marker)  # shots writes no report inside Unreal: an old marker would hide a failed render
@@ -722,7 +781,7 @@ def cmd_install(target):
     if os.path.isdir(dst):
         shutil.rmtree(dst)
     shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__"))
-    print("copied Plugins/GameDevVerify (editor Python only: nothing to compile)")
+    print("copied Plugins/GameDevVerify (editor Python)")
     path = uproject(target)
     project = json.load(open(path, encoding="utf-8"))
     plugins = project.setdefault("Plugins", [])
@@ -749,7 +808,11 @@ def cmd_install(target):
     if os.path.isdir(presets):
         shutil.rmtree(presets)
     shutil.copytree(os.path.join(repo, "unreal", "presets"), presets)
-    print("copied tools/gv-unreal.py (with .sh, .cmd), tools/core and tools/unreal-presets")
+    shutil.copytree(os.path.join(repo, "unreal", "AI", "GameDevVerifyAI"),
+                    os.path.join(tools, "unreal-ai", "GameDevVerifyAI"), dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns("Binaries", "Intermediate"))
+    print("copied tools/gv-unreal.py (with .sh, .cmd), tools/core, tools/unreal-presets and tools/unreal-ai")
+    print("exact runtime Behavior Tree checks build an optional editor module with UnrealBuildTool")
     for skill in sorted(os.listdir(os.path.join(repo, "skills"))):
         if skill.startswith("gvx-"):
             d = os.path.join(target, ".claude", "skills", skill)
@@ -1074,7 +1137,7 @@ def main(argv):
         if files is None:
             print("CHANGED NOT RUN: " + why)
             return 2
-        sources = [f for f in files if "source" in f.lower().split("/") and
+        sources = [f for f in files if not f.startswith("tools/unreal-ai/") and "source" in f.lower().split("/") and
                    f.lower().endswith((".cpp", ".cc", ".cxx", ".c", ".h", ".hpp", ".inl", ".build.cs", ".target.cs"))]
         if sources:
             # A header or deleted file can invalidate any Blueprint. Let UnrealBuildTool decide what to recompile.
@@ -1142,7 +1205,8 @@ def main(argv):
         print("a warm editor is already open on this project")
         return 0
     warm = warm_pid(project)
-    own = force_build or command in GRAPHICS_CHECKS or command in ("test", "scenarios")
+    own = (force_build or command in GRAPHICS_CHECKS or command in ("test", "scenarios")
+           or (command == "ai" and needs_tree_plugin(project, args)))
     if warm and not own:
         rc = run_warm(project, command, args, timeout)
         return finish(project, command, args, rc)

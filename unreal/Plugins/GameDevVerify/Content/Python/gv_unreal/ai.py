@@ -45,7 +45,7 @@ def object_key(asset, key):
             isinstance(api.get_key_type(asset, key), unreal.BlackboardKeyType_Object))
 
 
-def validate(checks):
+def validate(checks, frames):
     if not isinstance(checks, dict) or not checks:
         raise ValueError("each run needs checks")
     for kind, spec in checks.items():
@@ -55,6 +55,15 @@ def validate(checks):
             continue
         if not isinstance(spec, dict):
             raise ValueError("invalid %s check" % kind)
+        if kind == "behavior_tree":
+            asset = spec.get("asset")
+            start = spec.get("from_frame", frames)
+            if (set(spec) - {"asset", "from_frame"} or not isinstance(asset, str)
+                    or not asset.startswith("/") or not asset.rsplit("/", 1)[-1] or "." in asset):
+                raise ValueError("behavior_tree needs an asset package path like /Game/AI/BT_Guard")
+            if type(start) is not int or not 0 <= start <= frames:
+                raise ValueError("behavior_tree from_frame must be between 0 and frames")
+            continue
         if kind == "detection":
             if set(spec) - {"blackboard_key", "blackboard", "expected"} or type(spec.get("expected", True)) is not bool:
                 raise ValueError("detection expects an optional boolean expected and blackboard settings")
@@ -102,7 +111,9 @@ class Encounter:
         if type(cfg.get("rebuild_navigation", False)) is not bool:
             raise ValueError("rebuild_navigation must be boolean")
         self.checks = cfg.get("checks")
-        validate(self.checks)
+        validate(self.checks, frames)
+        self.tree_frame = None
+        self.tree_asset = None
         self.run = play.Run(cfg["scene"], frames + 1, [], track=[], on_frame=self.frame)
         if cfg.get("rebuild_navigation"):
             self.rebuilt = None
@@ -162,6 +173,23 @@ class Encounter:
             raise ValueError("AI Sight unavailable, or configure a blackboard target key")
         return self.target in perception.get_currently_perceived_actors(unreal.AISense_Sight)
 
+    def check_tree(self, frame):
+        spec = self.checks["behavior_tree"]
+        start = self.run.frames - 1 if spec is True else spec.get("from_frame", self.run.frames - 1)
+        # Preserve the first failure even when a later switch restores the expected tree.
+        if frame < start or not self.observed.get("behavior_tree", (True,))[0]:
+            return
+        self.tree_frame = frame
+        brain = self.controller.brain_component
+        active = isinstance(brain, unreal.BehaviorTreeComponent) and brain.is_running() and not brain.is_paused()
+        if spec is True:
+            self.observed["behavior_tree"] = (active, "running" if active else "no running behavior tree at end of run")
+            return
+        root = unreal.GVBehaviorTreeLibrary.get_running_root_tree(brain) if active else None
+        self.tree_asset = root.get_path_name().split(".", 1)[0] if root else None
+        detail = "running " + self.tree_asset if root else "no running root behavior tree"
+        self.observed["behavior_tree"] = (self.tree_asset == spec["asset"], "%s at frame %d" % (detail, frame))
+
     def frame(self, run, world, sub):
         if run.frame == 0:
             self.start(world)
@@ -169,6 +197,8 @@ class Encounter:
             raise RuntimeError("enemy lost its AIController during the encounter")
         if self.adapter and hasattr(self.adapter, "tick"):
             self.adapter.tick(world, run.frame)
+        if "behavior_tree" in self.checks:
+            self.check_tree(run.frame)
         if "detection" in self.checks and self.first_seen is None and self.detects():
             self.first_seen = run.frame
         if "chase" in self.checks:
@@ -188,10 +218,6 @@ class Encounter:
         return True
 
     def evaluate(self):
-        if "behavior_tree" in self.checks:
-            brain = self.controller.brain_component
-            active = isinstance(brain, unreal.BehaviorTreeComponent) and brain.is_running() and not brain.is_paused()
-            self.observed["behavior_tree"] = (active, "running" if active else "no running behavior tree at end of run")
         if "detection" in self.checks:
             expected = self.checks["detection"].get("expected", True)
             self.observed["detection"] = ((self.first_seen is not None) == expected,
@@ -220,6 +246,8 @@ def report(cfg, encounters, records, found):
             record = dict(run=e.name, kind=kind, passed=ok, detail=detail, expected=spec, frame=e.run.frame)
             if kind == "attack":
                 record["hits"] = e.hits
+            elif kind == "behavior_tree" and spec is not True:
+                record.update(actual_asset=e.tree_asset, frame=e.tree_frame)
             elif kind == "detection":
                 record["first_seen_frame"] = e.first_seen
             elif kind == "chase":
@@ -247,6 +275,9 @@ def run(argv):
         if not isinstance(trees, list) or not isinstance(runs, list) or not (trees or runs):
             raise ValueError("specify trees or runs")
         encounters = [Encounter({**cfg, **spec}) for spec in runs]
+        if any(isinstance(e.checks.get("behavior_tree"), dict) for e in encounters) and not hasattr(unreal, "GVBehaviorTreeLibrary"):
+            return report(cfg, [], [], [common.finding("ai_tree_unavailable", "fail", "code",
+                          "Runtime tree identity needs the GameDevVerifyAI editor plugin. Run gv-unreal ai with this config to build and load it.")])
         for spec in trees:
             if (set(spec) - {"asset", "tasks", "object_keys"} or not names([spec.get("asset")])
                     or not all(names(spec.get(k, [])) for k in ("tasks", "object_keys"))):
