@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- The README leads with Unreal, the main focus, and says what Unity and Godot don't have yet.
+- A new README: short, with drawn examples of what the checks catch. It leads with Unreal, the main focus, and
+  shows what Unity and Godot don't have yet.
 
 - level and bot (Unity) no longer add a "New Agent" to the project's NavMeshAreas.asset on every run. Agent types
   that earlier runs added are still there: remove them in Window > AI > Navigation > Agents.

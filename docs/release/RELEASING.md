@@ -19,5 +19,6 @@ What the owner does, in order. Steps marked *owner* need the GitHub account; the
      `godot`, `testing`, `ai-agents`, `claude-code`, `mcp`, `qa`.
 7. *owner* **Listings**, optional: the Godot Asset Library entry in [listing.md](listing.md).
 
-Pictures are generated, so they stay true: `python tools_dev/gen_engines_svg.py` (from the planted suites),
+Pictures are generated, so they stay true: `python tools_dev/gen_readme_art.py` (the README's),
+`python tools_dev/gen_engines_svg.py` (from the planted suites),
 `python tools_dev/gen_social_png.py` (needs Pillow), `python tools_dev/gen_demo_svg.py` (runs the demo).

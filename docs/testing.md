@@ -28,6 +28,8 @@ fullscreen key with no gamepad button), so a false alarm shows up there too. Aft
 what a demo finds, `demo --record` rewrites the file; read its diff before committing it. Godot: 23 runs, 63
 planted failures (run on every push). Unity: 32 runs, 96. Unreal: 37 runs, 97. The Unreal demo builds native helpers for [runtime tree identity](unreal.md#runtime-tree-identity), [GAS](unreal.md#gameplay-ability-system) and [dedicated sessions](unreal.md#dedicated-server) and requires Unreal’s C++ toolchain. The separate [packaged GAS integration test](unreal.md#packaged-development-sessions) uses `GV_GAS_EXE` and runs both planted and clean batches.
 
+![The three engines' planted-bug suites side by side](images/engines.svg)
+
 **Nightly.** Godot's suite runs on GitHub's free machines on every push and every night
 ([.github/workflows/check.yml](../.github/workflows/check.yml)). Unity and Unreal need a machine with the editors:
 `python bin/nightly.py` runs every engine's tests and planted-bug suite under time limits and writes
