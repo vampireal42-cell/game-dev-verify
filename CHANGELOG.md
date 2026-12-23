@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- The README leads with Unreal, the main focus, and says what Unity and Godot don't have yet.
+
+- level and bot (Unity) no longer add a "New Agent" to the project's NavMeshAreas.asset on every run. Agent types
+  that earlier runs added are still there: remove them in Window > AI > Navigation > Agents.
+
+- The MCP server starts when this repository itself is open in Claude Code, not only as a plugin, and reports the
+  release's version.
+
 - Unreal’s `gas_batch` check verifies simultaneous predictions and nested GAS activations in PIE and in two cooked Development game processes.
 
 - Unreal’s `gas_prediction` check traces an owning client’s prediction key through server commitment, correction or rejection and checks both peers for stale effects and incorrect costs.

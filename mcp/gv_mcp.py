@@ -23,7 +23,18 @@ import sys
 import tempfile
 import time
 
-VERSION = "0.3.0"
+
+def version():
+    """The release this server came with, from the plugin manifest beside it."""
+    manifest = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".claude-plugin", "plugin.json")
+    try:
+        with open(manifest, encoding="utf-8") as fh:
+            return json.load(fh)["version"]
+    except (OSError, ValueError, KeyError):
+        return "unknown"
+
+
+VERSION = version()
 PROJECT = os.path.abspath(os.environ.get("GV_PROJECT", os.getcwd()))
 GODOT = os.environ.get("GODOT", "C:/Tools/Godot/Godot_v4.7.2-stable_win64_console.exe")
 TIMEOUT = int(os.environ.get("GV_TIMEOUT", "600"))

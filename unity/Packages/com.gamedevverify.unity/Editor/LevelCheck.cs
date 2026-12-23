@@ -133,7 +133,11 @@ namespace GameDevVerify
 
         public static NavMeshData Bake(Dictionary<string, object> agent, int mask)
         {
-            var settings = NavMesh.CreateSettings();
+            // A copy of the built-in agent type's settings. NavMesh.CreateSettings() would register a new agent type,
+            // which Unity saves in the project's NavMeshAreas.asset: one more "New Agent" on every run.
+            var settings = NavMesh.GetSettingsByID(0);
+            settings.minRegionArea = 2f;
+            settings.overrideTileSize = false;
             settings.agentRadius = (float)Gv.Number(agent, "radius", 0.3);
             settings.agentHeight = (float)Gv.Number(agent, "height", 2.0);
             settings.agentClimb = (float)Gv.Number(agent, "climb", 0.25);

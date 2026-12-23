@@ -15,8 +15,8 @@ What the owner does, in order. Steps marked *owner* need the GitHub account; the
 6. *owner* **Polish the repository page:**
    - Settings > General > Social preview: upload `docs/images/social.png`.
    - About (the cog beside it): description "AI agents can write your game. They can't see it. Checks that look
-     inside Godot, Unity and Unreal and answer with numbers.", and topics `gamedev`, `godot`, `unity`,
-     `unreal-engine`, `testing`, `ai-agents`, `claude-code`, `mcp`, `qa`.
+     inside Unreal, Unity and Godot and answer with numbers.", and topics `gamedev`, `unreal-engine`, `unity`,
+     `godot`, `testing`, `ai-agents`, `claude-code`, `mcp`, `qa`.
 7. *owner* **Listings**, optional: the Godot Asset Library entry in [listing.md](listing.md).
 
 Pictures are generated, so they stay true: `python tools_dev/gen_engines_svg.py` (from the planted suites),

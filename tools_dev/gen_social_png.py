@@ -47,7 +47,7 @@ def main():
     runs = {e: json.load(open(os.path.join(ROOT, "tests", "planted", e + ".json"), encoding="utf-8")) for e in ("godot", "unity", "unreal")}
     bugs = sum(sum(sum(r["fails"].values()) for r in v) for v in runs.values())
     x = 80
-    for name, colour in (("Godot 4.7+", (71, 140, 191)), ("Unity 6", (200, 208, 216)), ("Unreal 5.9", (201, 166, 255))):
+    for name, colour in (("Unreal 5.9", (201, 166, 255)), ("Unity 6", (200, 208, 216)), ("Godot 4.7+", (71, 140, 191))):
         w = d.textlength(name, font=bold(30)) + 48
         d.rounded_rectangle([x, 340, x + w, 396], radius=28, outline=colour, width=3)
         d.text((x + 24, 346), name, font=bold(30), fill=colour)

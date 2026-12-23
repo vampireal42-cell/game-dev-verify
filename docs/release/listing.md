@@ -39,6 +39,6 @@ To appear in a community list, submit the repository URL with the plugin.json de
 
 ## GitHub repository settings
 
-- Description: "AI agents can write your game. They can't see it. Checks that look inside the engine: levels, animation, UI, screenshots, replays, co-op, a graded design brief. Godot 4 first."
-- Topics: `godot`, `godot4`, `gamedev`, `testing`, `ai-agents`, `claude-code`, `mcp`, `qa`, `game-testing`
-- Social preview: docs/images/dashboard.jpg
+- Description: "AI agents can write your game. They can't see it. Checks that look inside Unreal, Unity and Godot and answer with numbers."
+- Topics: `unreal-engine`, `unity`, `godot`, `gamedev`, `testing`, `game-testing`, `ai-agents`, `claude-code`, `mcp`, `qa`
+- Social preview: docs/images/social.png

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="298" viewBox="0 0 1040 298" font-family="ui-monospace,SFMono-Regular,Consolas,Menlo,monospace" font-size="14">
+<style>.t{fill:#c9d1d9}.p{fill:#7ee787}.f{fill:#ff7b72}.c{fill:#79c0ff}.m{fill:#8b949e}.h{font-size:16px;font-weight:700}</style>
+<rect width="1040" height="298" rx="10" fill="#0d1117"/><circle cx="22" cy="20" r="6" fill="#ff5f56"/><circle cx="42" cy="20" r="6" fill="#ffbd2e"/><circle cx="62" cy="20" r="6" fill="#27c93f"/>
+<text x="20" y="54"><tspan class="c">$</tspan><tspan class="t"> gv-unreal demo</tspan></text>
+<text x="20" y="82" xml:space="preserve"><tspan class="t">gameplay        </tspan><tspan class="f">FAIL </tspan><tspan class="p">5 planted, 5 found   </tspan><tspan class="m">combat, damage, interaction, inventory, objective</tspan></text>
+<text x="20" y="106" xml:space="preserve"><tspan class="t">ai              </tspan><tspan class="f">FAIL </tspan><tspan class="p">6 planted, 6 found   </tspan><tspan class="m">attack, behavior tree, chase, detection, pathfinding</tspan></text>
+<text x="20" y="130" xml:space="preserve"><tspan class="t">blueprint       </tspan><tspan class="f">FAIL </tspan><tspan class="p">3 planted, 3 found   </tspan><tspan class="m">interface, unconnected, unreachable event</tspan></text>
+<text x="20" y="154" xml:space="preserve"><tspan class="t">multiplayer     </tspan><tspan class="f">FAIL </tspan><tspan class="p">6 planted, 6 found   </tspan><tspan class="m">authority, desync, player sync, replication, rpc</tspan></text>
+<text x="20" y="178" xml:space="preserve"><tspan class="t">dedicated       </tspan><tspan class="f">FAIL </tspan><tspan class="p">2 planted, 2 found   </tspan><tspan class="m">late join, reconnect</tspan></text>
+<text x="20" y="202" xml:space="preserve"><tspan class="t">gas             </tspan><tspan class="f">FAIL </tspan><tspan class="p">5 planted, 5 found   </tspan><tspan class="m">activation, attribute, cooldown, stacks, tag</tspan></text>
+<text x="20" y="226" xml:space="preserve"><tspan class="t">gas_prediction  </tspan><tspan class="f">FAIL </tspan><tspan class="p">3 planted, 3 found   </tspan><tspan class="m">prediction, reconciliation, rollback</tspan></text>
+<text x="20" y="250" xml:space="preserve"><tspan class="t">gas_batch       </tspan><tspan class="f">FAIL </tspan><tspan class="p">2 planted, 2 found   </tspan><tspan class="m">chain, prediction</tspan></text>
+<text x="20" y="274" xml:space="preserve"><tspan class="t">travel          </tspan><tspan class="f">FAIL </tspan><tspan class="p">2 planted, 2 found   </tspan><tspan class="m">persistence</tspan></text>
+</svg>

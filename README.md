@@ -2,53 +2,103 @@
 
 <h1 align="center">Game-Dev-Verify</h1>
 
-<p align="center"><b>AI agents can write your game. They can't see it. Game-Dev-Verify measures what they can't see.</b></p>
+<p align="center"><b>AI agents can write your game. They can't see it.<br>Game-Dev-Verify looks inside the running engine and measures what they broke.</b></p>
 
 <p align="center">
-<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT"></a>
-<a href="https://godotengine.org"><img src="https://img.shields.io/badge/Godot-4.7%2B-478cbf.svg" alt="Godot 4.7+"></a>
+<a href="#unreal"><img src="https://img.shields.io/badge/Unreal-5.9-7b4fc9.svg" alt="Unreal 5.9"></a>
 <a href="#unity"><img src="https://img.shields.io/badge/Unity-6-222c37.svg" alt="Unity 6"></a>
-<a href="#unreal"><img src="https://img.shields.io/badge/Unreal-5.9-313131.svg" alt="Unreal 5.9"></a>
-<a href="#install"><img src="https://img.shields.io/badge/Claude%20Code-plugin-d97757.svg" alt="Claude Code plugin"></a>
-<a href="#the-checks"><img src="https://img.shields.io/badge/checks-48-blue.svg" alt="48 checks"></a>
-<a href="#skills-for-agents"><img src="https://img.shields.io/badge/skills-27-blue.svg" alt="27 skills"></a>
-<a href="#this-repos-own-tests"><img src="https://img.shields.io/badge/planted%20bugs%20caught-256-brightgreen.svg" alt="256 planted bugs caught"></a>
+<a href="#godot"><img src="https://img.shields.io/badge/Godot-4.7%2B-478cbf.svg" alt="Godot 4.7+"></a>
+<a href="https://github.com/vampireal42-cell/game-dev-verify/actions/workflows/check.yml"><img src="https://github.com/vampireal42-cell/game-dev-verify/actions/workflows/check.yml/badge.svg" alt="Godot checks on every push"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT"></a>
 </p>
 
 <p align="center">
 <a href="#quick-start">Quick start</a> ·
-<a href="#the-checks">The checks</a> ·
-<a href="#gallery">Gallery</a> ·
-<a href="#unity">Unity</a> ·
+<a href="#where-each-engine-stands">Engines</a> ·
+<a href="#what-it-catches">What it catches</a> ·
 <a href="#unreal">Unreal</a> ·
+<a href="#unity">Unity</a> ·
+<a href="#godot">Godot</a> ·
 <a href="#skills-for-agents">Skills</a> ·
+<a href="#limits">Limits</a> ·
 <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-An agent can add a door, retarget a rifle animation or restyle a menu in seconds, and then tell you it
-works. It doesn't know that the player no longer fits through the door, that the stock now goes through
-the character's face, or that the Quit button falls off the screen at 1280x800. Neither do you, until
-you play it.
+An agent adds an ability, retargets a rifle animation or restyles a menu in seconds, then tells you it
+works. It doesn't know that the client keeps a buff the server rejected, that the rifle now goes through the
+character's chest, or that the Quit button is off the screen at 1280x800. Neither do you, until you play it.
 
-Game-Dev-Verify includes 48 checks that look inside the running engine and answer with
-numbers, and 27 skills that tell an agent which checks to run, how to read them, and what it must never
-do to make them pass. Free, open source, headless, and every run has a time limit.
+Game-Dev-Verify gives the agent **48 checks** that answer with numbers, and **27 skills** that tell it which to
+run and what it must never do to make them pass. It's free, open source and runs from the command line.
 
-## One harness, three engines
+![The nine Unreal-only checks, each finding every bug planted in the example project](docs/images/unreal.svg)
 
-| Engine | Command | What runs | Planted-bug suite |
+## Where each engine stands
+
+**Unreal is the main focus.** It gets new checks first, and it's the only engine with the nine gameplay and
+multiplayer checks pictured above. Unity and Godot have the core checks and are behind on the rest.
+
+| | Unreal 5.9 | Unity 6 | Godot 4.7+ |
 |---|---|---|---|
-| **Godot 4.7+** | `gv` | All 39 core checks in the engine headless, tried on six real open-source games ([docs/real-games.md](docs/real-games.md)) | 23 runs, 63 bugs, on every push |
-| **Unity 6** | `gv-unity` | Core checks except the live "eyes" bridge, in the editor in batch mode. Co-op uses real built players over Netcode for GameObjects. | 32 runs, 96 bugs |
-| **Unreal 5.9** | `gv-unreal` | Core checks except the eyes bridge and three 2D checks, plus [Blueprint logic](docs/unreal.md#blueprint-logic), [enemy AI](docs/unreal.md#enemy-ai) and [gameplay scenarios](docs/unreal.md#gameplay-scenarios). Supports Blueprint and C++ projects, [multiplayer verification](docs/unreal.md#multiplayer) and Unreal MCP. | 37 runs, 97 bugs |
+| Command | `gv-unreal` | `gv-unity` | `gv` |
+| Core checks: loading, levels, animation, UI, physics, saves, co-op, performance | Yes | Yes | Yes |
+| Gameplay scenarios, enemy AI, map travel | **Yes** | Not yet | Not yet |
+| Multiplayer authority, dedicated servers | **Yes** | Not yet | Not yet |
+| Blueprint logic, Gameplay Ability System | **Yes** | Unreal only | Unreal only |
+| 2D levels, tiles and animation | No | Yes | Yes |
+| Live view of the running game over MCP | No | No | Yes |
+| Planted bugs its suite must find | 97 in 37 runs | 96 in 32 runs | 63 in 23 runs |
+| Suite runs automatically | Not yet | Not yet | Every push and every night |
 
-Unreal has no 2D checks on purpose: Paper2D, its 2D plugin, gets little development and few Unreal games use it;
-2.5D games made of 3D meshes are covered by level, physics and anim. Reports, the dashboard, known findings and
-the rules are the same on all three ([docs/engines.md](docs/engines.md)).
+The full list, check by check: [docs/engines.md](docs/engines.md).
 
-![The three engines' planted-bug suites: the same checks find the same kinds of bug in Godot, Unity and Unreal](docs/images/engines.svg)
+## Quick start
 
-![gv demo: 23 example checks in about a minute, each catching the bug its example hides](docs/images/demo.svg)
+You need Python 3.8 or newer and your engine. Close the Unreal or Unity editor on the project first.
+
+```bash
+git clone https://github.com/vampireal42-cell/game-dev-verify
+game-dev-verify/bin/gv-unreal.sh install /path/to/your/project   # or gv-unity.sh, or gv.sh for Godot
+cd /path/to/your/project
+tools/gv-unreal.sh load                # does every asset, Blueprint and map load?
+tools/gv-unreal.sh init action-3d      # starter configs in verify/
+tools/gv-unreal.sh all                 # load, then every check that has a config
+```
+
+On Windows without Git Bash, use the `.cmd` files instead: `tools\gv-unreal.cmd load`.
+
+Then ask your agent for the setup skill: `/gvx-setup` on Unreal, `/gvu-setup` on Unity, `/gv-setup` on Godot.
+It measures your game's real sizes and asks you for the rest. After any change, `/gvx-verify`, `/gvu-verify` or
+`/gv-verify` runs the checks that fit what changed.
+
+**As a Claude Code plugin**, with the skills, an after-edit hook and the MCP server:
+
+```
+/plugin marketplace add vampireal42-cell/game-dev-verify
+/plugin install game-dev-verify
+```
+
+## What it catches
+
+| What agents get wrong | What catches it |
+|---|---|
+| "It compiles", but a scene nobody opened no longer loads | `load`, `changed` |
+| The player can't reach the goal, fit through the door or get out of the room | `level`, `level2d` |
+| Guns through the body, sliding feet, a hand off the foregrip | `anim`, `fit` |
+| A menu that breaks at another resolution, on a handheld or in a longer language | `ui`, `handheld`, `l10n` |
+| "Co-op works", tested with one player | `coop`, and on Unreal `multiplayer` and `dedicated` |
+| An ability that costs nothing, or a rejected cast whose effects stay | `gas`, `gas_prediction`, `gas_batch` (Unreal) |
+| An enemy that sees the player and does nothing | `ai` (Unreal) |
+| A quest that pays twice | `gameplay` (Unreal) |
+| "Saving works", but the gold isn't in the file | `save`, and across maps `travel` (Unreal) |
+| Crates through the floor, a bullet through a thin wall | `physics` |
+| A model imported 100x too big or lying on its side | `assets` |
+| Something that used to look or play right and now doesn't | `shots`, `replay` |
+| Nobody mashed buttons or walked the level after the change | `monkey`, `bot` |
+| "It's done", with half the design brief unproven | `brief` |
+
+Every check exits 0 (passed), 1 (failed) or 2 (**not run, which is never a pass**). It prints what it looked at and
+writes a report. Here is one on Godot:
 
 ```
 $ tools/gv.sh level verify/level.json
@@ -56,212 +106,124 @@ $ tools/gv.sh level verify/level.json
       fail cover_gap (dressing): 20.0 m without cover on the route Door_Gate to Goal_Yard near (-3, 12), limit 10 m
   C  store   1 fails, 0 warns, 0 notes  (navmesh 20 polygons; looked at 1 door, 1 goal, 0 cover, 0 hide, 0 pieces)
       fail one_way_out (layout): Goal_Store has one way out: block it at (7, -0) and nothing gets out
-level audit: 2 areas in 0.2 s
 LEVEL AUDIT FAILED (an area graded C or worse)
 ```
 
----
+What each check measures: [docs/checks.md](docs/checks.md). Reports: [docs/report-format.md](docs/report-format.md).
 
-## Why
+### In pictures
 
-| What agents get wrong | What catches it |
+| Rifle placement: before | After `fit` |
 |---|---|
-| "It compiles", but a scene it didn't open no longer loads | `load`, `changed`: every file loads and instances with no engine errors |
-| The player can't reach the goal, fit through the door, or get out of a room | `level`, `level2d`: navmesh and jump reach, clearance per body |
-| Guns through the body, a hand off the foregrip, feet sliding, arms through the torso | `anim`, `fit`: every frame, measured against the character's skin and bones |
-| A menu that breaks at another resolution or in a longer language | `ui`, `l10n`, `handheld`: every screen at several sizes and on a handheld, longer strings, the translation tables |
-| A model imported 100x too big or lying on its side | `assets`: real size, pivot, up axis, mirrored scale |
-| Something that used to look or play right and now doesn't | `shots`, `replay`: screenshot baselines and recorded play-throughs |
-| "Co-op works", tested with one player | `coop`: a real host and clients, late joiners, lag and loss, and whether they agree |
-| Crates through the floor, a bullet through a thin wall | `physics`: falls, explosions, jitter, tunneling |
-| "Saving works", but the gold isn't in the file | `save`: save, reload, compare |
-| An action the code reads but no key presses; a build that leaves its data behind | `input`, `export` |
-| Red and green teams; subtitles gone before anyone can read them | `a11y`: colour-blind views, subtitle timing |
-| Nobody mashed buttons, nobody walked the level after the change | `monkey`, `bot`: random input from a seed, a bot with the real controls |
-| "It's done", with half the design brief unproven | `brief`: each line graded built, broken, missing or unchecked |
+| ![A rifle placed through the chest](docs/images/grip_fit_before.png) | ![The same rifle in the hand, pointing forward](docs/images/grip_fit_after.png) |
 
-Every check exits 0 (passed), 1 (failed) or 2 (**not run, which is never a pass**), prints what it looked
-at, and writes a report with a number in every finding.
-
-## Gallery
-
-| Grip fit: before | Grip fit: after |
-|---|---|
-| ![A rifle placed through the chest](docs/images/grip_fit_before.png) | ![The same rifle placed by the fit: in the hand, forward](docs/images/grip_fit_after.png) |
-
-`gv.sh fit` searched every hold and aim frame for where the rifle belongs in the hand: from 0.11 m in the
-body and 156° off, to clear and pointing forward.
+`shots` compares screenshots with a baseline you accepted, and marks what changed in red:
 
 ![Screenshot regression: baseline, new, and the changed pixels in red](docs/images/screenshot_diff.png)
 
-`gv.sh shots` caught a renamed button: 0.23% of the picture. Unchanged shots measure 0.000%.
-
-![Team colours red and green, then the same picture as people with deuteranopia, protanopia and tritanopia see it](docs/images/colorblind_teams.png)
-
-`gv.sh a11y` found that the red and green teams look alike to colour-blind players (difference 7.5 of the
-15 needed): normal vision, then deuteranopia, protanopia and tritanopia.
+`dashboard` puts every check's last result, its trend and the graded design brief on one page:
 
 ![The dashboard: a card per check with its trend line, recent runs, the graded design brief](docs/images/dashboard.jpg)
 
-`gv.sh dashboard`: every check's last result with a line of its fails and warnings over the last runs,
-the run history and the graded brief, on one page.
-
-## Quick start
-
-See it first, in this repository: `bin/gv.sh demo` runs every example check (each example hides a bug on
-purpose) and builds the dashboard, in a little over a minute. Then in your game:
-
-```bash
-git clone https://github.com/vampireal42-cell/game-dev-verify
-game-dev-verify/bin/gv.sh install /path/to/your/game     # Godot addon, tools/gv.sh, skills
-cd /path/to/your/game
-tools/gv.sh import
-tools/gv.sh load --skip res://addons                       # does everything load?
-tools/gv.sh init action-3d                                 # starting configs in verify/
-```
-
-On Windows without Git Bash, `tools\gv.cmd` takes the same commands in PowerShell or cmd
-(`tools\gv.cmd load --skip res://addons`).
-
-Then ask your agent for `/gv-setup`: it measures your game's real sizes and asks you the rest (player
-height, jump distance, budgets). After that, `/gv-verify` after any change runs the checks that fit what
-changed.
-
-## The checks
-
-The 39 core checks fall into six groups. Each one has a command, a config with your game's numbers, and an example in
-[examples/](examples/) that is right in one place and wrong in the others. Every check, in full:
-[docs/checks.md](docs/checks.md).
-
-| Group | Checks |
-|---|---|
-| Every change | `load`, `changed`, `test`, `scenarios`, `flaky`, `health`, `map`, `rpc` |
-| Levels and worlds | `level`, `pieces`, `level2d`, `tiles`, `physics` |
-| Characters and animation | `anim`, `fit`, `anim2d`, `sheet` |
-| Look, sound and content | `ui`, `handheld`, `l10n`, `shots`, `audio`, `assets`, `data`, `a11y`, `input` |
-| Play, multiplayer and performance | `replay`, `monkey`, `bot`, `determinism`, `coop`, `save`, `export`, `build`, `startup`, `perf`, `soak`, eyes |
-| Progress | `brief`, `dashboard`, `measure` |
-| Unreal-specific checks | `blueprint`, `gameplay`, `ai`, `multiplayer`, `dedicated`, `gas`, `gas_prediction`, `gas_batch`, `travel` |
-
-`gv.sh all` runs every check that has a config in `verify/` (most in one Godot launch) and ends with a table;
-`gv.sh again` re-runs the last check exactly as it ran; `--new` fails only on problems that weren't there
-before (`--accept-known` records today's). Every run says how long it took.
-
-## Skills for agents
-
-27 Claude Code skills, in [skills/](skills/): `gv-verify` after any change picks the checks that fit what
-changed; `gv-setup` sets a project up; the rest cover levels, animation, UI, audio, assets, playtests,
-co-op, performance and more ([docs/skills.md](docs/skills.md)). Unity has `gvu-*` and Unreal `gvx-*`.
-
-Every skill gives the agent the same two rules: **never loosen a limit to make a check pass** (that's
-the user's call), and **a check that looked at nothing is not a pass**. Also included: an after-edit hook,
-a git pre-commit check, a GitHub Actions template, an MCP server for any agent, and an editor dock.
-
-## How it's different
-
-- **Unit-test frameworks** ([GUT](https://github.com/bitwes/gut), [gdUnit4](https://github.com/godot-gdunit-labs/gdUnit4))
-  test the code you wrote tests for. These checks test the game's content and how it plays, with no tests
-  to write: levels, animation, UI, assets, sound.
-- **Agents that play the game from outside** drive the window and look at pixels. These checks read the
-  engine from inside, so they return measurements ("block it at (7, -0) and nothing gets out"), headless.
-- **Built for agents:** exit codes and reports an agent can't misread, skills that route the work, and
-  rules that stop it from making a check pass by relaxing it.
-
-## What it can't do
-
-- Say whether the game is fun, readable or good-looking. The brief grader marks those lines *unchecked*,
-  and `gv-eyes` takes screenshots for a person to judge.
-- Fix art. The grip fit can say that a rig's arms are too short for a rifle's foregrip, or that two clips
-  hold it 30° apart, but the fix is a new clip or a different model.
-- Know your game's rules without you. Sizes and limits come from you, once, in the configs.
-- Measure an Unreal Shipping build: Shipping has no profiler or log, so `gv-unreal build` measures a Development
-  package of the same cooked content. A packaged Unreal game also gets no random presses (game-dev-verify has no
-  code inside it); Godot and Unity builds do. perf, startup and soak on Unity and Unreal still run in the editor,
-  for comparing scenes; `build` is the one that measures what players get.
-- Promise there are no false alarms on your game. Real games found about a dozen in game-dev-verify, now
-  fixed ([docs/real-games.md](docs/real-games.md)); if a finding is wrong, it's a bug: please report it.
-
-## Install
-
-- **Claude Code plugin** (skills, the after-edit hook, the MCP server, `gv.sh` on the PATH):
-  `/plugin marketplace add vampireal42-cell/game-dev-verify`, then `/plugin install game-dev-verify`.
-  In your game: `gv.sh install .` for the Godot addon and `tools/gv.sh`.
-- **Without the plugin:** `bin/gv.sh install /path/to/game` (or `bin\gv.cmd install ...`) copies the addon to
-  `addons/game_dev_verify/`, the command (`gv.py`, with `gv.sh` for bash and `gv.cmd` for PowerShell and cmd),
-  the core, presets and dashboard to `tools/`, and the skills to `.claude/skills/`.
-- **MCP only:** `claude mcp add game-dev-verify -- python3 /path/to/game-dev-verify/mcp/gv_mcp.py`. Any MCP
-  client works.
-
-Godot 4.7 or newer (tested on 4.7.2 and 4.8), statically typed GDScript, and Python 3.8 or newer (standard
-library only) for the command and the helpers. A run whose own tool script can't load stops at once (exit 2). `GODOT` sets the console executable, `GV_TIMEOUT` the time limit per run (default 600 s).
-Reports go to `reports/gv/`; keep `reports/` out of version control.
-
-## Unity
-
-Unity 6 has its own command and skills (`gvu-*`) on the same reports, dashboard, known findings and rules:
-
-```bash
-game-dev-verify/bin/gv-unity.sh install /path/to/unity/project   # package, tools/gv-unity.sh, gvu-* skills
-cd /path/to/unity/project                                         # close the Unity editor on it first
-tools/gv-unity.sh load        # compile errors, missing scripts, deleted references, pink materials
-tools/gv-unity.sh init action-3d                # starting configs in verify/
-tools/gv-unity.sh all         # load, then every check with a config in verify/, in one editor
-```
-
-Every command, the skills, and the warm editor that takes a check from ~20 s to 1 to 2 s:
-[docs/unity.md](docs/unity.md).
+These were taken on the Godot examples. The dashboard and the reports are the same on all three engines.
 
 ## Unreal
 
-Unreal 5.9 has its own command and skills (`gvx-*`). The main plugin runs editor Python.
-[Runtime tree identity](docs/unreal.md#runtime-tree-identity), [dedicated servers](docs/unreal.md#dedicated-server) and [GAS](docs/unreal.md#gameplay-ability-system) also require Unreal’s C++ toolchain.
+Works with Blueprint and C++ projects. These nine checks play your game in the editor or read its Blueprints:
+
+| Check | What it verifies |
+|---|---|
+| [`gameplay`](docs/unreal.md#gameplay-scenarios) | Combat, damage, inventory, interactions and objectives, action by action |
+| [`ai`](docs/unreal.md#enemy-ai) | Behavior Trees, detection, pathfinding, chasing and attacks |
+| [`blueprint`](docs/unreal.md#blueprint-logic) | Disconnected execution wires, events nothing calls, missing interface handlers |
+| [`multiplayer`](docs/unreal.md#multiplayer) | Replication, server authority, RPC effects, player sync and desync |
+| [`dedicated`](docs/unreal.md#dedicated-server) | Late joins and reconnects on a dedicated server in Play In Editor |
+| [`gas`](docs/unreal.md#gameplay-ability-system) | Ability activation, costs, cooldowns, effects and tags |
+| [`gas_prediction`](docs/unreal.md#gas-prediction) | Client prediction, server correction and rollback after a rejection |
+| [`gas_batch`](docs/unreal.md#gas-batches) | Overlapping casts and prediction chains, also between two packaged game processes |
+| [`travel`](docs/unreal.md#map-travel) | Level changes, possession and progress that must survive them |
+
+`dedicated`, the three GAS checks and [exact Behavior Tree checks](docs/unreal.md#runtime-tree-identity) build a small
+native helper, so they need Unreal's C++ toolchain. The rest run on editor Python alone.
+
+To see them find every planted bug in [unreal/Example](unreal/Example), run `bin/gv-unreal.sh demo`. For repeated
+runs, `tools/gv-unreal.sh warm` keeps an editor open and most checks take 1 to 10 seconds. Everything else,
+including running checks through Unreal's own MCP server: [docs/unreal.md](docs/unreal.md).
+
+## Unity
+
+Unity 6 has the core checks, including 2D and co-op between real built players over Netcode for GameObjects. The
+nine Unreal checks above have no Unity version.
 
 ```bash
-game-dev-verify/bin/gv-unreal.sh install /path/to/unreal/project  # plugin, tools/gv-unreal.sh, gvx-* skills
-cd /path/to/unreal/project                                        # close the Unreal editor on it first
-tools/gv-unreal.sh load       # every asset, Blueprint and map: deleted references, missing parents
-tools/gv-unreal.sh init action-3d   # starter configs in verify/
-tools/gv-unreal.sh all        # load, then every check with a config in verify/
+game-dev-verify/bin/gv-unity.sh install /path/to/unity/project
+cd /path/to/unity/project
+tools/gv-unity.sh load        # compile errors, missing scripts, deleted references, pink materials
+tools/gv-unity.sh all
 ```
 
-Use `tools/gv-unreal.sh blueprint` to find disconnected execution paths, unreachable custom events and
-missing Blueprint Interface handlers. See [Blueprint logic](docs/unreal.md#blueprint-logic) for the example and settings.
+Every command and the warm editor (1 to 2 seconds a check): [docs/unity.md](docs/unity.md).
 
-Run `tools/gv-unreal.sh multiplayer verify/multiplayer.json` to check replication, server authority,
-RPC effects, player synchronisation and desync. The [example](unreal/Example/verify/multiplayer.json)
-uses Unreal’s network driver with a listen server and two clients.
-Use `tools/gv-unreal.sh dedicated verify/dedicated.json` for [late joins and reconnects](docs/unreal.md#dedicated-server) on a dedicated PIE server.
-Use `tools/gv-unreal.sh gas verify/gas.json` to check [Gameplay Ability System](docs/unreal.md#gameplay-ability-system) costs, cooldowns, effects and tags.
-Use `tools/gv-unreal.sh gas_prediction verify/gas_prediction.json` to check [client prediction, server correction and rollback](docs/unreal.md#gas-prediction).
-Use `tools/gv-unreal.sh gas_batch verify/gas_batch.json` for [overlapping casts, prediction chains and packaged sessions](docs/unreal.md#gas-batches).
-Use `tools/gv-unreal.sh travel verify/travel.json` to check [map travel](docs/unreal.md#map-travel), possession and persistent progress.
+## Godot
 
-Run `tools/gv-unreal.sh ai verify/ai.json` to check Behaviour Trees and observe enemy detection,
-pathfinding, chasing and attacks. The [example](unreal/Example/verify/ai.json) exercises a working guard
-and six broken encounters in Play In Editor, including a switch to the wrong tree.
+Godot is where the project started. It has every core check and an editor dock, it's the only engine whose suite
+runs on every push, and its checks were tried on six open-source games ([docs/real-games.md](docs/real-games.md)).
+The nine Unreal checks above have no Godot version.
 
-Unreal also has [gameplay scenarios](docs/unreal.md#gameplay-scenarios). Run
-`tools/gv-unreal.sh gameplay verify/gameplay.json` to verify combat, damage, inventory, interactions and
-objectives. The [example](unreal/Example/verify/gameplay.json) checks ammo and health after a shot,
-opens a chest, collects a key and catches a quest that pays twice.
+```bash
+game-dev-verify/bin/gv.sh install /path/to/godot/project
+cd /path/to/godot/project
+tools/gv.sh import
+tools/gv.sh load --skip res://addons
+tools/gv.sh all
+```
 
-Every command, the skills, the warm editor, and running checks in the open editor through Unreal's own MCP
-server: [docs/unreal.md](docs/unreal.md).
+It needs Godot 4.7 or newer (tested on 4.7.2 and 4.8) and statically typed GDScript. Set `GODOT` to the console
+executable. Without installing anything, `bin/gv.sh demo` runs every example in a little over a minute.
 
-## This repo's own tests
+The MCP server runs these checks and lets an agent look at and drive the running game. It's Godot only, and works
+with any MCP client: `claude mcp add game-dev-verify -- python3 /path/to/game-dev-verify/mcp/gv_mcp.py`.
 
-`bin/gv.sh demo` runs every example check and compares each run with [tests/planted/](tests/planted/): every
-planted bug must be found, exactly, and nothing else (a finding nobody planted is a false alarm). Godot: 23 runs,
-63 planted bugs, on every push. Unity: 32 runs, 96. Unreal: 37 runs, 97. `bin/gv.sh check` runs everything
-else. More, and the nightly run for Unity and Unreal: [docs/testing.md](docs/testing.md).
+## Skills for agents
 
-## Using it with an agent studio
+The [27 skills](docs/skills.md) work in Claude Code: `gvx-*` for Unreal, `gvu-*` for Unity and `gv-*` for Godot.
+They pick the checks that fit a change and explain the findings, and they hold the agent to two rules:
 
-[Game-Dev-Forge](https://github.com/vampireal42-cell/game-dev-forge) is a free AI game studio built on these
-checks: seven stages from idea to release, each ending at a gate of Game-Dev-Verify checks. It also works inside
-other agent-studio setups; for [Claude-Code-Game-Studios](https://github.com/Donchitos/Claude-Code-Game-Studios),
-see [docs/with-ccgs.md](docs/with-ccgs.md).
+1. **Never loosen a limit to make a check pass.** Limits are your call.
+2. **A check that looked at nothing is not a pass.**
 
-## Credits
+Useful with any agent: `again` repeats the last check exactly, `--accept-known` records today's findings, and `--new`
+then fails only on new ones. There's also a [GitHub Actions template](ci/github/) for your game.
 
-MIT licensed ([LICENSE](LICENSE)).
+## Limits
+
+- **It can't tell you whether the game is fun or good-looking.** `brief` marks those lines *unchecked*, for a person.
+- **It doesn't fix art.** It can say a rig's arms are too short for a rifle; you still need a new clip or model.
+- **It needs your numbers.** Player size, jump distance and budgets come from you, once, in the configs.
+- **It can't measure an Unreal Shipping build**, which has no profiler or log. `build` measures a Development package
+  of the same content.
+- **Most Unreal network checks run on one machine, inside the editor.** Remote machines and online accounts need
+  their own testing.
+- **It can be wrong.** Trying it on real games turned up about a dozen false alarms, now fixed. If a finding is wrong,
+  please [report it](https://github.com/vampireal42-cell/game-dev-verify/issues).
+
+It works beside unit-test frameworks such as [GUT](https://github.com/bitwes/gut) and
+[gdUnit4](https://github.com/godot-gdunit-labs/gdUnit4), which test your code. This tests the game's content and how
+it plays.
+
+## How it's tested
+
+Each engine has an example project with bugs planted on purpose. The `demo` command must find every one of them and
+nothing else, so a missed bug and a false alarm both fail the suite.
+
+![The three engines' planted-bug suites side by side](docs/images/engines.svg)
+
+How to run them, and the nightly run for Unreal and Unity: [docs/testing.md](docs/testing.md). To contribute:
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+Using [Claude-Code-Game-Studios](https://github.com/Donchitos/Claude-Code-Game-Studios)? See
+[docs/with-ccgs.md](docs/with-ccgs.md) to add these checks to it.
+
+## License
+
+MIT ([LICENSE](LICENSE)).

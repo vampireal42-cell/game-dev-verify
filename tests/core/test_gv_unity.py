@@ -72,6 +72,19 @@ class GvUnity(unittest.TestCase):
 
 
 
+class ProjectSettingsStayClean(unittest.TestCase):
+    def test_no_navmesh_agent_types_are_registered(self):
+        """NavMesh.CreateSettings() adds an agent type to the project's NavMeshAreas.asset on every run."""
+        package = os.path.join(ROOT, "unity", "Packages", "com.gamedevverify.unity")
+        for base, _, files in os.walk(package):
+            for name in (f for f in files if f.endswith(".cs")):
+                with open(os.path.join(base, name), encoding="utf-8") as fh:
+                    code = "\n".join(line.split("//")[0] for line in fh)
+                self.assertNotIn("NavMesh.CreateSettings(", code, name)
+        with open(os.path.join(ROOT, "unity", "Example", "ProjectSettings", "NavMeshAreas.asset"), encoding="utf-8") as fh:
+            self.assertEqual(fh.read().count("agentTypeID:"), 1)
+
+
 class Warm(unittest.TestCase):
     def test_a_ready_file_from_an_editor_that_quit_is_no_warm_editor(self):
         project = tempfile.mkdtemp()

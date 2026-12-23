@@ -1,7 +1,7 @@
 """Tests for the agent skills themselves (skills/*/SKILL.md), not the tools: what a skill tells an agent
 to run, read or write must exist, or the agent is sent after something that isn't there.
 Runs with the standard library only: python3 tests/skills/test_skills.py (gv.sh check runs it too)."""
-import json, os, re, sys, unittest
+import json, os, re, subprocess, sys, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SKILLS = os.path.join(ROOT, "skills")
@@ -160,6 +160,17 @@ class SkillTests(unittest.TestCase):
         hooks = json.loads(read(os.path.join(ROOT, "hooks", "hooks.json")))
         for cmd in re.findall(r"\$\{CLAUDE_PLUGIN_ROOT\}/([^\"\s\\\\]+)", json.dumps(hooks)):
             self.assertTrue(os.path.exists(os.path.join(ROOT, cmd)), "hooks.json runs %s, which doesn't exist" % cmd)
+
+    def test_mcp_server_starts_from_the_plugin_and_from_a_checkout(self):
+        """CLAUDE_PLUGIN_ROOT is only filled in for plugins, so the plugin declares its server in plugin.json and
+        .mcp.json (used when the repo itself is open) has a path relative to the repo."""
+        manifest = json.loads(read(os.path.join(ROOT, ".claude-plugin", "plugin.json")))
+        self.assertEqual(manifest["mcpServers"]["game-dev-verify"]["args"], ["${CLAUDE_PLUGIN_ROOT}/mcp/gv_mcp.py"])
+        project = json.loads(read(os.path.join(ROOT, ".mcp.json")))["mcpServers"]["game-dev-verify"]
+        self.assertNotIn("${", json.dumps(project), ".mcp.json uses a variable that may not be set")
+        hello = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}) + "\n"
+        out = subprocess.run([sys.executable] + project["args"], input=hello, cwd=ROOT, capture_output=True, text=True, timeout=30)
+        self.assertEqual(json.loads(out.stdout)["result"]["serverInfo"]["version"], manifest["version"], out.stderr)
 
     def test_evals_name_real_skills(self):
         evals = os.path.join(ROOT, "evals")
