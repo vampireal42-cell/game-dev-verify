@@ -11,6 +11,7 @@ that ran passed, 1 otherwise.
 """
 import datetime
 import os
+import re
 import subprocess
 import sys
 import time
@@ -31,13 +32,27 @@ def steps(args):
     return out
 
 
+def last_results(folder, today):
+    """(date, {step: verdict}) from the newest report before today's."""
+    days = sorted(f[:-3] for f in os.listdir(folder) if re.fullmatch(r"\d{4}-\d\d-\d\d\.md", f) and f[:-3] < today)
+    if not days:
+        return "", {}
+    with open(os.path.join(folder, days[-1] + ".md"), encoding="utf-8") as fh:
+        return days[-1], dict(re.findall(r"^\| ([^|]+?) \| (passed|FAILED|skipped) \|", fh.read(), re.M))
+
+
+def changes(before, now):
+    """One line per step whose result isn't last time's."""
+    return ["- %s: %s, was %s" % (name, verdict, before[name]) for name, verdict in now.items() if name in before and before[name] != verdict]
+
+
 def main(args):
     limit = float(os.environ.get("NIGHTLY_TIMEOUT", 3 * 3600))
     os.environ.setdefault("GV_TIMEOUT", "1500")
     day = datetime.datetime.now().strftime("%Y-%m-%d")
     folder = os.path.join(HERE, "reports", "nightly")
     os.makedirs(folder, exist_ok=True)
-    rows, tails, failed = [], [], False
+    rows, tails, failed, now = [], [], False, {}
     for name, cmd in steps(args):
         started = time.time()
         try:
@@ -50,11 +65,15 @@ def main(args):
         skipped = code == 2 and ("not found" in text.lower() or "no unity" in text.lower() or "no unreal" in text.lower())
         verdict = "skipped" if skipped else "passed" if code == 0 else "FAILED"
         failed = failed or verdict == "FAILED"
+        now[name] = verdict
         rows.append("| %s | %s | %.0f s |" % (name, verdict, time.time() - started))
         print("%-24s %s" % (name, verdict), flush=True)
         if verdict != "passed":
             tails.append("## %s (exit %d)\n\n```\n%s\n```\n" % (name, code, "\n".join(text.strip().splitlines()[-40:])))
-    report = "# Nightly %s\n\n| Step | Result | Time |\n|---|---|---|\n%s\n\n%s" % (day, "\n".join(rows), "\n".join(tails))
+    since, before = last_results(folder, day)
+    changed = changes(before, now)
+    news = "Changed since %s:\n\n%s\n\n" % (since, "\n".join(changed)) if changed else "Nothing changed since %s.\n\n" % since if since else ""
+    report = "# Nightly %s\n\n%s| Step | Result | Time |\n|---|---|---|\n%s\n\n%s" % (day, news, "\n".join(rows), "\n".join(tails))
     path = os.path.join(folder, "%s.md" % day)
     with open(path, "w", encoding="utf-8") as fh:
         fh.write(report)

@@ -91,7 +91,7 @@ Unreal is the main focus and gets new checks first.
 
 ## Can you trust it?
 
-- **It's tested against known bugs.** Each engine has an example project with bugs planted in it, 256 in total. A missed
+- **It's tested against known bugs.** Each engine has an example project with bugs planted in it, 257 in total. A missed
   bug or a false alarm fails [our own tests](docs/testing.md).
 - **Agents can't talk their way past it.** The skills forbid loosening a limit to pass, and a check that looked at
   nothing never counts as a pass.

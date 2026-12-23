@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+- gv-unreal doctor names what would stop the checks, with the fix for each: engine, plugins, Visual Studio, Windows SDK,
+  the project's build settings and disk space. It starts no editor.
+
+- load (Unreal) checks all of an open-world map. Unreal opens a World Partition map with only some of its actors; the
+  rest are now brought in 500 at a time. A deleted mesh is reported once, with the actor's name. The example has such a
+  map with a planted bug in it (L_Town).
+
+- blueprint (Unreal) finds an event's callers in other Blueprints, maps and animations. Interface functions left out,
+  one-sided branches and a Sequence's spare last pins are notes. `strict_interfaces` makes the first of those fail.
+  On Stack'O'Bot this took 14 failures and 29 warnings down to one failure.
+
+- anim (Unreal), without "loops" in its config, tells loops from the name and from how Animation Blueprints play a
+  clip, so IdleJump and LandRun aren't taken for loops.
+
+- measure (Unreal) no longer lists placed meshes and asset prefixes (SM_, BP_) as markers.
+
+- level (Unreal) waits until Unreal unlocks navigation, which it keeps locked while an open-world map's meshes load.
+  Before, every goal on Stack'O'Bot counted as unreachable. A map with no navigation at all is one finding, goals
+  mounted on a wall are found, and a failure says how far below or above the goal the path ends.
+
+- The Unreal checks render sound offline (-DeterministicAudio, 5.9 and later) instead of switching it off. With sound off,
+  Spawn Sound returns nothing, so a game that keeps its music component got script errors no player sees.
+
+- ui (Unreal) counts transparency in contrast. Text on a see-through panel is a note when it depends on the scene behind.
+
+- audio (Unreal) reports a sound with no attenuation once per kind of actor, and only warns when it waits to be played.
+
+- nightly.py says what changed since the last report.
+
 - load, health and map (Unreal) understand maps that save each placed actor in a file of its own (One File Per Actor,
   World Partition). load reported every such file as a broken asset: 1632 false failures on Epic's Stack'O'Bot. It now
   checks them with their map, and warns (`load_partial_map`) when only part of a map's saved actors loaded.

@@ -69,7 +69,31 @@ def walk(edges, starts):
     return seen
 
 
-def judge(path, nodes, contracts, implemented, cfg):
+def pin_order(name):
+    return int(name.rsplit("_", 1)[-1]) if name.rsplit("_", 1)[-1].isdigit() else 0
+
+
+def called_elsewhere(path, events, calls, referencers, names):
+    """The custom events of the Blueprint at path that something else calls. calls: package -> the functions its
+    nodes call. names(package, event): whether a referencer that wasn't inspected (a map, an animation, a Blueprint
+    outside "files") has the event's name in it. A Blueprint's child calls its parent's events as its own."""
+    found = set()
+    for event in events:
+        want = (path + "." + event).casefold()
+        for package in referencers:
+            if package == path:
+                continue
+            if package in calls:
+                hit = want in calls[package] or ("self." + event).casefold() in calls[package]
+            else:
+                hit = names(package, event)
+            if hit:
+                found.add(event.casefold())
+                break
+    return found
+
+
+def judge(path, nodes, contracts, implemented, cfg, called=()):
     found = []
 
     def issue(check, key, message, level="fail"):
@@ -78,17 +102,19 @@ def judge(path, nodes, contracts, implemented, cfg):
     edges = {k: n.targets() for k, n in nodes.items()}
     incoming = {t for links in edges.values() for t in links}
     events = {n.custom.casefold(): k for k, n in nodes.items() if n.custom}
-    external = {name.casefold() for name in cfg.get("external_events", [])}
+    external = {name.casefold() for name in cfg.get("external_events", [])} | set(called)
     roots = set()
     for key, node in nodes.items():
         if node.has_input and key not in incoming:
             issue("unconnected", key, "%s has no incoming execution wire" % node.reference)
         if node.kind in ("K2Node_ExecutionSequence", "K2Node_IfThenElse"):
+            used = [pin_order(pin) for pin, links in node.outputs.items() if links]
             for pin, links in node.outputs.items():
                 if not links:
-                    # An intentionally one-sided branch is common.
-                    issue("unconnected", key, "leaves %s unconnected" % pin,
-                          "warn" if node.kind == "K2Node_IfThenElse" else "fail")
+                    # A one-sided branch and a Sequence's spare last pins are common and harmless. A gap before a
+                    # Sequence pin that is used looks like a wire that came off.
+                    spare = used and (node.kind == "K2Node_IfThenElse" or pin_order(pin) > max(used))
+                    issue("unconnected", key, "leaves %s unconnected" % pin, "note" if spare else "warn" if used else "fail")
         if node.custom:
             if node.bound or node.custom.casefold() in external or (path + "." + node.custom).casefold() in external:
                 roots.add(key)
@@ -123,7 +149,10 @@ def judge(path, nodes, contracts, implemented, cfg):
     for interface, method in contracts:
         name = interface + "." + method
         handlers = [k for k, n in nodes.items() if n.reference == "entry " + name]
-        if method not in implemented or not handlers:
+        if method not in implemented:
+            # Unreal allows it: a call does nothing and returns defaults.
+            issue("interface", path, "does not implement " + name, "fail" if cfg.get("strict_interfaces") else "note")
+        elif not handlers:
             issue("interface", path, "does not implement " + name)
         elif not any(not nodes[k].outputs or edges[k] for k in handlers):
             issue("interface", handlers[0], "implements %s but its execution output is disconnected" % name)
@@ -140,14 +169,15 @@ def judge(path, nodes, contracts, implemented, cfg):
 
 def run(argv):
     cfg = common.config(argv)
-    if not isinstance(cfg, dict) or not isinstance(cfg.get("strict_events", False), bool):
-        raise ValueError("blueprint expects a config object with an optional boolean strict_events")
+    if not isinstance(cfg, dict) or any(not isinstance(cfg.get(k, False), bool) for k in ("strict_events", "strict_interfaces")):
+        raise ValueError("blueprint expects a config object with optional booleans strict_events and strict_interfaces")
     for option in ("files", "external_events"):
         values = cfg.get(option, [])
         if not isinstance(values, list) or any(not isinstance(s, str) or not s.strip() for s in values):
             raise ValueError("%s must be a list of names" % option)
     found, lines = [], []
     total = 0
+    read = {}
     for data in common.assets(cfg.get("files", []), ["Blueprint", "WidgetBlueprint", "AnimBlueprint"]):
         if data.get_tag_value("BlueprintType") == "BPTYPE_Interface":
             continue
@@ -156,13 +186,18 @@ def run(argv):
             bp = data.get_asset()
             if not bp or not bp.generated_class():
                 raise ValueError("no generated class, check load and compiler errors")
-            graphs, nodes, contracts, implemented = snapshot(bp)
-            found.extend(judge(path, nodes, contracts, implemented, cfg))
+            graphs, nodes, contracts, implemented = read[path] = snapshot(bp)
             lines.append("%s  %d graph(s), %d execution node(s), %d interface method(s)" %
                          (path, graphs, len(nodes), len(contracts)))
             total += graphs
         except Exception as exc:  # Keep checking the other assets, and never pass partial coverage.
             found.append(common.finding("blueprint_inspection", "fail", "code", "%s: %s" % (path, exc), path))
+    # Judged once every Blueprint is read: an event one leaves uncalled may be called by another.
+    calls = {path: {n.reference.casefold() for n in nodes.values() if n.has_input} for path, (_, nodes, _, _) in read.items()}
+    for path, (_, nodes, contracts, implemented) in read.items():
+        events = [n.custom for n in nodes.values() if n.custom]
+        called = called_elsewhere(path, events, calls, common.referencers(path), common.package_names) if events else ()
+        found.extend(judge(path, nodes, contracts, implemented, cfg, called))
     looked = "Looked at %d graph(s) across %d Blueprint(s)." % (total, len(lines))
     common.finish("blueprint", {"count": total, "lines": lines, "findings": found, "looked_at": looked,
                                 "data": {"lines": lines, "looked_at": looked}}, cfg)

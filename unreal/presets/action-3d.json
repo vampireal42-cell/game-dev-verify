@@ -157,11 +157,6 @@
           "/Game/REPLACE/*"
         ]
       },
-      "loops": [
-        "*idle*",
-        "*walk*",
-        "*run*"
-      ],
       "snap_m": 0.02,
       "snap_deg": 5,
       "_todo": "models: each character's skeletal mesh and the folders of its animations (gv-unreal measure, 'rigs')."

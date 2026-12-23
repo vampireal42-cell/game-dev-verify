@@ -79,6 +79,8 @@ usage: gv-unreal [--project DIR] COMMAND [args]
                          one per check); it quits after S seconds with none (default 300), or on: stop. Use it for a
                          run of checks with no edits in between, e.g. a gate
   stop                   quit the warm editor
+  doctor                 what this machine and project need before a check can run, each problem with its fix: engine,
+                         plugins, Visual Studio, Windows SDK, build settings, disk space. No editor, about a second
   init PRESET            write verify/*.json from a preset (action-3d, topdown-3d); never overwrites one
   install PROJECT_DIR    copy the GameDevVerify plugin, tools/gv-unreal.* and the gvx-* skills into a project
   demo                   every check on unreal/Example (it hides bugs on purpose), one line each
@@ -201,12 +203,26 @@ def plugin_dir(project):
     return ""
 
 
+def sound_flag(unreal):
+    """-nosound makes Spawn Sound return nothing, so a game that keeps its music component gets script errors a player
+    never sees. Unreal 5.9 can render sound offline, with no speakers and the same result each run."""
+    root = os.path.normpath(unreal).split(os.sep + "Engine" + os.sep)[0]
+    try:
+        with open(os.path.join(root, "Engine", "Build", "Build.version"), encoding="utf-8") as fh:
+            v = json.load(fh)
+        if (v["MajorVersion"], v["MinorVersion"]) >= (5, 9):
+            return "-DeterministicAudio"
+    except (OSError, ValueError, KeyError):
+        pass
+    return "-nosound"
+
+
 def run_unreal(unreal, project, extra, timeout, log, graphics=False):
     """Runs the editor headless, printing the check's own lines (GV| ...) as they come. Returns (exit code, log text)."""
     if os.path.exists(log):
         os.remove(log)
     cmd = [unreal, uproject(project)] + extra + ["-unattended", "-nop4", "-nosplash", "-RenderOffscreen" if graphics else "-NullRHI",
-                                                 "-nosound", "-NoLiveCoding", "-abslog=" + log]
+                                                 sound_flag(unreal), "-NoLiveCoding", "-abslog=" + log]
     kw = {"creationflags": 0x00000200} if os.name == "nt" else {"start_new_session": True}
     env = dict(os.environ, GV_CORE=core_dir(), GV_PROJECT=project, GV_LOG=log)
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env, **kw)
@@ -275,7 +291,7 @@ def cmd_warm(unreal, project, args, timeout):
     if os.path.exists(log):
         os.remove(log)
     cmd = [unreal, uproject(project), "-ExecCmds=py %s serve %s" % (script, idle), "-UseFixedTimeStep", "-FPS=60", "-unattended", "-nop4", "-nosplash",
-           "-NullRHI", "-nosound", "-NoLiveCoding", "-abslog=" + log]
+           "-NullRHI", sound_flag(unreal), "-NoLiveCoding", "-abslog=" + log]
     kw = {"creationflags": 0x00000200 | 0x00000008} if os.name == "nt" else {"start_new_session": True}  # detached
     env = dict(os.environ, GV_CORE=core_dir(), GV_PROJECT=project, GV_LOG=log)
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env, **kw)
@@ -529,13 +545,19 @@ def read_load(text, results):
             continue
         keys.add(key)
         found.append({"check": check[0], "level": check[1], "fixer": check[2], "text": text_out, "node": current})
+    labels, broken = {}, {}  # a placed actor's file -> its name in the map; (map, name) -> how many of its references are gone
+    for item in results.get("assets", []):
+        labels.update(item.get("labels", {}))
+    for item in results.get("assets", []):
+        if item["package"] in labels and item.get("missing"):
+            broken[owner_map(item["package"]), labels[item["package"]]] = len(item["missing"])
     for item in results.get("assets", []):
         owner = owner_map(item["package"])
         if owner:  # a placed actor: opening its map loads it, so here only what it refers to is checked
             for ref in item.get("missing", []):
                 found.append({"check": "load_missing_reference", "level": "fail", "fixer": "code",
-                              "text": "%s: a placed actor refers to %s, which doesn't exist (deleted or moved without a redirector); "
-                                      "actor file %s" % (owner, ref, item["package"].rsplit("/", 1)[-1]), "node": owner})
+                              "text": "%s: the placed actor %s refers to %s, which doesn't exist (deleted or moved without a redirector)" % (
+                                  owner, labels.get(item["package"]) or "in the file " + item["package"].rsplit("/", 1)[-1], ref), "node": owner})
             continue
         if item.get("opened") and item.get("actors", 0) < item.get("actor_files", 0):
             found.append({"check": "load_partial_map", "level": "warn", "fixer": "code",
@@ -551,7 +573,11 @@ def read_load(text, results):
             if not any(f["node"] == item["package"] for f in found):
                 found.append({"check": "load_broken_asset", "level": "fail", "fixer": "code",
                               "text": "%s (%s) doesn't load" % (item["package"], item["class"]), "node": item["package"]})
-        for comp in item.get("empty_meshes", []):
+        empty = item.get("empty_meshes", [])
+        for comp in empty:
+            actor = comp.rsplit(".", 1)[0]
+            if broken.get((item["package"], actor), 0) >= sum(c.rsplit(".", 1)[0] == actor for c in empty):
+                continue  # its mesh is the missing reference reported above
             found.append({"check": "load_empty_mesh", "level": "warn", "fixer": "art",
                           "text": "%s: %s has no mesh (its mesh was deleted, or it was never set)" % (item["package"], comp), "node": item["package"]})
     return found
@@ -586,6 +612,9 @@ def cmd_load(unreal, project, args, timeout):
     lines = ["%d asset(s): %s" % (len(assets), ", ".join("%d %s" % (n, k) for k, n in sorted(kinds.items(), key=lambda kv: -kv[1])))]
     if placed:
         lines.append("%d placed actor(s) saved in files of their own, checked with their maps" % placed)
+    slow = sorted((a for a in results.get("assets", []) if a.get("seconds", 0) >= 5), key=lambda a: -a["seconds"])[:5]
+    if slow:
+        lines.append("slowest: " + ", ".join("%s %.0f s" % (a["package"], a["seconds"]) for a in slow))
     return report(project, "load", {"count": len(assets) + placed, "findings": read_load(text, results), "lines": lines,
                                     "looked_at": "Looked at %d asset(s), %d map(s) and %d Blueprint(s)." % (
                                         len(assets), kinds.get("World", 0), sum(1 for a in assets if a.get("compiled")))})
@@ -1173,6 +1202,10 @@ def main(argv):
         return finish(project, command, args, rc)
     if command == "dashboard":
         return gv.cmd_dashboard(project)
+    if command == "doctor":
+        import unreal_doctor
+        unreal, note = find_unreal(project)
+        return unreal_doctor.main(project, uproject(project), unreal, note, plugin_dir(project), editor_target(project))
     if command == "init":
         return cmd_init(project, args[0] if args else "")
     if command == "stop":

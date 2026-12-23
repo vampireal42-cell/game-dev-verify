@@ -183,6 +183,36 @@ def contrast(a, b):
     return (la + 0.05) / (lb + 0.05)
 
 
+def encode(v):
+    return v * 12.92 if v <= 0.0031308 else 1.055 * v ** (1 / 2.4) - 0.055
+
+
+def decode(v):
+    return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+
+
+def contrast_range(text, layers):
+    """(least, most) contrast of a text on what's drawn behind it: layers of (colour, opacity), the backmost first.
+    Under see-through layers the game itself shows, anywhere from black to white. Slate blends as the screen does."""
+    ends = []
+    for scene in (0.0, 1.0):
+        back = (scene,) * 3
+        for colour, alpha in layers:
+            alpha = min(1.0, max(0.0, alpha))
+            back = tuple(decode(encode(max(0.0, min(1.0, c))) * alpha + encode(b) * (1 - alpha)) for c, b in zip(colour, back))
+        ends.append((luminance(back), contrast(text, back)))
+    (dark, a), (light, b) = ends
+    least = 1.0 if dark <= luminance(text) <= light else min(a, b)
+    return least, max(a, b)
+
+
+def alpha_of(lc):
+    try:
+        return float(lc.a)
+    except Exception:  # noqa: BLE001
+        return 1.0
+
+
 def rgb(lc):
     return (lc.r, lc.g, lc.b)
 
@@ -218,6 +248,28 @@ def back_color(w):
     if isinstance(w, unreal.Border):
         return times(rgb(prop(w, "brush_color")), tint(prop(w, "background")))
     return None
+
+
+def back_alpha(w):
+    """How opaque that is: its own colour's alpha, its brush's, and the opacity of the widget and its panels."""
+    def brush(b):
+        try:
+            if "NO_DRAW" in enum_name(b.get_editor_property("draw_as")):
+                return 0.0
+            return alpha_of(b.get_editor_property("tint_color").get_editor_property("specified_color"))
+        except Exception:  # noqa: BLE001
+            return 1.0
+    if isinstance(w, unreal.Button):
+        style = prop(w, "widget_style")
+        alpha = alpha_of(prop(w, "background_color")) * (brush(style.get_editor_property("normal")) if style is not None else 1)
+    elif isinstance(w, unreal.Image):
+        alpha = alpha_of(prop(w, "color_and_opacity")) * brush(prop(w, "brush"))
+    else:
+        alpha = alpha_of(prop(w, "brush_color")) * brush(prop(w, "background"))
+    while w is not None:
+        alpha *= float(prop(w, "render_opacity", default=1.0))
+        w = w.get_parent()
+    return alpha
 
 
 def shown(w):
@@ -331,18 +383,24 @@ def check_widget(path, inst, cfg, found, lines):
                 if not r:
                     continue
                 centre = (r[0] + r[2] / 2, r[1] + r[3] / 2)
-                back = None
+                back, layers = None, []
                 for w in order:
                     if w is t:
                         break
                     col = back_color(w)
                     if col is not None and R.get(w.get_name()) and inside(R[w.get_name()], centre):
-                        back = (w, col)
+                        alpha = back_alpha(w)
+                        if alpha > 0:
+                            back = w
+                            layers.append((col, alpha))
                 if back:
-                    ratio = contrast(text_color(t), back[1])
+                    least, ratio = contrast_range(text_color(t), layers)
+                    if ratio >= min_con > least:
+                        add("contrast", "note", "art", "\"%s\" is on %s, which the game shows through: its contrast can fall to %.1f:1 over some scenes" % (
+                            str(t.get_text()), back.get_name(), least), t.get_name())
                     if ratio < min_con:
                         add("contrast", "fail", "art", "\"%s\" on %s has contrast %.1f:1; text needs %.1f:1 to be read" % (
-                            str(t.get_text()), back[0].get_name(), ratio, min_con), t.get_name())
+                            str(t.get_text()), back.get_name(), ratio, min_con), t.get_name())
     if cfg.get("gamepad", True) and controls:
         focusable = [c for c in controls if prop(c, "is_focusable", default=True)]
         for c in controls:

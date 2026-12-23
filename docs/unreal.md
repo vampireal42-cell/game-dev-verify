@@ -349,19 +349,21 @@ callers. For example, `tools/gv-unreal.sh blueprint verify/blueprint.json` uses 
 {
   "files": ["/Game/Play/BP_*"],
   "external_events": ["/Game/Play/BP_Game.SaveGame", "/Game/Play/BP_Game.LoadGame"],
-  "strict_events": true
+  "strict_events": true,
+  "strict_interfaces": true
 }
 ```
 
 | Finding | What to check |
 |---|---|
-| `blueprint_unconnected` | Look for a missing incoming execution wire, a loop with no entry, an empty custom or input event, or a disconnected Sequence output. An unused Branch output gives a warning because a one-sided branch can be intentional. The last call in a chain can end normally. |
-| `blueprint_unreachable_event` | The custom event has no reachable local call or linked output delegate. A cycle of calls still needs an entry. This warns by default and fails with `strict_events`. |
-| `blueprint_interface` | A directly implemented Blueprint Interface has a missing handler, a disconnected handler entry, or a function that cannot reach any of its return nodes. |
+| `blueprint_unconnected` | Look for a missing incoming execution wire, a loop with no entry, an empty custom or input event, or a Branch or Sequence that leads nowhere. A gap before a Sequence output that is used is a warning. A one-sided branch and a Sequence's spare last outputs are only notes, because they are usually intentional. The last call in a chain can end normally. |
+| `blueprint_unreachable_event` | Nothing calls the custom event: no reachable call or linked output delegate in its own Blueprint, no call in another, and no map or animation that names it. A cycle of calls still needs an entry. This warns by default and fails with `strict_events`. |
+| `blueprint_interface` | A directly implemented Blueprint Interface has a disconnected handler entry, or a function that cannot reach any of its return nodes. A function left out is a note, since Unreal allows it, and fails with `strict_interfaces`. |
 | `blueprint_inspection` | A Blueprint could not be inspected. Run `load` to check its parent class and compiler diagnostics. |
 
-The check follows execution pins and local calls from entry nodes, including function entries.
-Calls from another asset, C++, timers or reflection can be invisible. Add those custom events to
+The check follows execution pins and local calls from entry nodes, including function entries. It finds
+callers among the assets that refer to the Blueprint. Calls from C++, timers set by name or reflection can be
+invisible. Add those custom events to
 `external_events` as `/Game/Folder/Asset.Event` or use a bare event name for every selected asset.
 Empty native event placeholders, native interfaces and inherited implementations are outside the check.
 Use `gameplay` to verify what a reachable handler actually does in play.

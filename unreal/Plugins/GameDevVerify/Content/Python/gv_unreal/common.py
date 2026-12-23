@@ -2,10 +2,12 @@
 GV_CORE), asset lookups and globs."""
 import contextlib
 import fnmatch
+import functools
 import importlib.util
 import io
 import json
 import os
+import re
 import sys
 
 import unreal
@@ -159,6 +161,31 @@ def glob(path, patterns):
     low = path.lower()
     base = low.rsplit("/", 1)[-1]
     return any(fnmatch.fnmatch(low if "/" in p else base, p.lower()) for p in patterns)
+
+
+def referencers(package):
+    """The packages that refer to this one."""
+    registry = unreal.AssetRegistryHelpers.get_asset_registry()
+    return sorted({str(p) for p in registry.get_referencers(package, unreal.AssetRegistryDependencyOptions()) or []})
+
+
+@functools.lru_cache(maxsize=64)
+def package_bytes(package):
+    if not package.startswith("/Game/"):
+        return b""
+    base = os.path.join(project(), "Content", *package.split("/")[2:])
+    for ext in (".uasset", ".umap"):
+        try:
+            with open(base + ext, "rb") as fh:
+                return fh.read()
+        except OSError:
+            pass
+    return b""
+
+
+def package_names(package, name):
+    """Whether a saved package has this name in it, as a call, a notify or a binding to it does."""
+    return re.search(rb"(?<!\w)" + re.escape(name.encode("utf-8")) + rb"(?!\w)", package_bytes(package)) is not None
 
 
 def assets(patterns, classes=None):

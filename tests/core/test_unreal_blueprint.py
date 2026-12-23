@@ -52,8 +52,35 @@ class BlueprintLogic(unittest.TestCase):
                  "branch": self.node("K2Node_IfThenElse", "Branch", True, {"then": ["seq"], "else": []}),
                  "seq": self.node("K2Node_ExecutionSequence", "Sequence", True, {"then_0": ["end"], "then_1": []}),
                  "end": self.call("Hit")}
-        self.assertEqual(self.judge(nodes), [("blueprint_unconnected", "branch", "warn"),
-                                             ("blueprint_unconnected", "seq", "fail")])
+        self.assertEqual(self.judge(nodes), [("blueprint_unconnected", "branch", "note"),
+                                             ("blueprint_unconnected", "seq", "note")])
+        nodes["seq"].outputs = {"then_0": [], "then_1": ["end"]}
+        self.assertIn(("blueprint_unconnected", "seq", "warn"), self.judge(nodes), "a gap before a used pin")
+        nodes["seq"].outputs = {"then_0": [], "then_1": []}
+        nodes["branch"].outputs = {"then": ["seq"], "else": ["end"]}
+        self.assertEqual([r for r in self.judge(nodes) if r[1] == "seq"], [("blueprint_unconnected", "seq", "fail")] * 2)
+
+    def test_sequence_pins_are_counted_not_sorted_as_text(self):
+        outputs = {"then_%d" % i: ["end"] for i in range(10)}
+        outputs["then_10"] = []
+        nodes = {"start": self.node("K2Node_Event", "entry self.ReceiveBeginPlay", False, {"then": ["seq"]}),
+                 "seq": self.node("K2Node_ExecutionSequence", "Sequence", True, outputs), "end": self.call("Hit")}
+        self.assertEqual(self.judge(nodes), [("blueprint_unconnected", "seq", "note")])
+
+    def test_an_event_another_asset_calls_is_reachable(self):
+        calls = {"/Game/A": {"/game/bp_test.open"}, "/Game/Child": {"self.close"}, "/Game/BP_Test": {"self.idle"},
+                 "/Game/Other": {"/game/bp_other.lost"}}
+        asked = []
+
+        def names(package, event):
+            asked.append(package)
+            return package == "/Game/Maps/Town" and event == "Ring"
+        called = self.bp.called_elsewhere("/Game/BP_Test", ["Open", "Close", "Ring", "Idle", "Lost"], calls,
+                                          ["/Game/BP_Test", "/Game/A", "/Game/Child", "/Game/Other", "/Game/Maps/Town"], names)
+        self.assertEqual(called, {"open", "close", "ring"})
+        self.assertEqual(set(asked), {"/Game/Maps/Town"}, "a Blueprint that was read is judged by its calls")
+        nodes = {"e": self.event("Open", "end"), "end": self.call("Hit")}
+        self.assertEqual(self.bp.judge("/Game/BP_Test", nodes, (), (), {}, called), [])
 
     def test_bound_but_empty_custom_event(self):
         self.assertEqual(self.judge({"e": self.event("Use", bound=True)}), [("blueprint_unconnected", "e", "fail")])
@@ -73,7 +100,8 @@ class BlueprintLogic(unittest.TestCase):
         nodes = {"e": self.event("Use", "end", bound=True), "end": self.call("Hit")}
         self.assertEqual(self.judge(nodes, contract, {"Use"}), [("blueprint_interface", "/Game/BP_Test", "fail")])
         nodes["e"] = self.node("K2Node_Event", "entry /Game/BPI.Use", False, {"then": ["end"]})
-        self.assertEqual(self.judge(nodes, contract), [("blueprint_interface", "/Game/BP_Test", "fail")])
+        self.assertEqual(self.judge(nodes, contract), [("blueprint_interface", "/Game/BP_Test", "note")])
+        self.assertEqual(self.judge(nodes, contract, strict_interfaces=True), [("blueprint_interface", "/Game/BP_Test", "fail")])
         self.assertEqual(self.judge(nodes, contract, {"Use"}), [])
         nodes["e"].outputs["then"] = []
         del nodes["end"]

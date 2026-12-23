@@ -8,14 +8,61 @@
 Config (verify/anim.json, all optional):
   {"files": ["/Game/Characters/**"] (default every AnimSequence under /Game),
    "models": {"/Game/Characters/SK_Hero": ["Hero_*"]} (a skeletal mesh and the sequences it plays),
-   "loops": ["*idle*", "*walk*", "*run*", "*loop*"] (names of looping sequences), "snap_m": 0.02, "snap_deg": 5}"""
+   "loops": ["*Idle", "*Walk"] (the looping sequences; by default told from the name and how Animation Blueprints play it), "snap_m": 0.02, "snap_deg": 5}"""
 import math
+import re
 
 import unreal
 
 from gv_unreal import common
 
-LOOPS = ["*idle*", "*walk*", "*run*", "*loop*", "*cycle*"]
+# Without "loops" in the config, a name is a hint. A one-off in the name (IdleJump, LandRun) isn't a loop.
+LOOPS = {"idle", "walk", "run", "sprint", "jog", "loop", "looping", "cycle"}
+ONCE = {"jump", "land", "landing", "start", "end", "stop", "enter", "exit", "begin", "to", "from", "attack", "hit", "death",
+        "die", "dodge", "roll", "pivot", "transition"}
+
+
+def words(name):
+    return {w.lower() for w in re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+", name)}
+
+
+def should_loop(path, patterns, plays):
+    """Whether a sequence must end where it starts. patterns: the config's "loops", which decide when given. plays:
+    the loop setting of each place that plays it. Looping is Unreal's default there, even for a landing, so only
+    "never played looping" says anything."""
+    if patterns is not None:
+        return common.glob(path, patterns)
+    if plays and not any(plays):
+        return False
+    said = words(path.rsplit("/", 1)[-1])
+    return bool(said & LOOPS) and ("loop" in said or not said & ONCE)
+
+
+def played(registry):
+    """{sequence path: [looping?, ...]} from the sequence and blend space players of every Animation Blueprint."""
+    out = {}
+    lib = unreal.BlueprintEditorLibrary
+    for data in common.assets(["/Game/*"], ("AnimBlueprint",)):
+        try:
+            for graph in lib.list_graphs(data.get_asset()):
+                for node in unreal.BlueprintGraphEditor.get_graph_editor(graph).list_all_nodes():
+                    kind = node.get_class().get_name()
+                    if kind == "AnimGraphNode_SequencePlayer":
+                        inner = node.get_editor_property("node")
+                        clips, loops = [inner.get_editor_property("sequence")], inner.get_editor_property("loop_animation")
+                    elif kind == "AnimGraphNode_BlendSpacePlayer":
+                        inner = node.get_editor_property("node")
+                        space = inner.get_editor_property("blend_space")
+                        clips = [s.get_editor_property("animation") for s in space.get_editor_property("sample_data")] if space else []
+                        loops = inner.get_editor_property("loop")
+                    else:
+                        continue
+                    for clip in clips:
+                        if clip:
+                            out.setdefault(clip.get_path_name().split(".")[0], []).append(bool(loops))
+        except Exception as e:  # noqa: BLE001 - the names still say something
+            unreal.log("GV| %s: its animation players couldn't be read (%s)" % (data.package_name, e))
+    return out
 
 
 def bones(seq):
@@ -66,7 +113,7 @@ def run(argv):
     found, lines = [], []
     registry = unreal.AssetRegistryHelpers.get_asset_registry()
     seqs = common.assets(cfg.get("files", ["/Game/*"]), ("AnimSequence",))
-    loops = cfg.get("loops", LOOPS)
+    plays = {} if "loops" in cfg else played(registry)
     snap_cm, snap_deg = cfg.get("snap_m", 0.02) * 100, cfg.get("snap_deg", 5)
     loaded = {}
     for data in seqs:
@@ -89,7 +136,7 @@ def run(argv):
             continue
         if frames <= 1:
             found.append(common.finding("anim_empty", "note", "art", "%s is %d frame(s) long: a pose, not an animation" % (name, frames), path))
-        elif common.glob(path, loops):
+        elif should_loop(path, cfg.get("loops"), plays.get(path, [])):
             worst = None
             for bone, (a, b) in poses(seq, frames).items():
                 moved = (a.translation - b.translation).length()

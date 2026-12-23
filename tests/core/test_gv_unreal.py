@@ -331,12 +331,36 @@ class ExternalActors(unittest.TestCase):
         item = {"package": self.ACTOR, "class": "StaticMeshActor", "external": True, "loaded": False, "missing": ["/Game/SM_Gone"]}
         found = gvx.read_load("", {"assets": [item]})
         self.assertEqual([f["check"] for f in found], ["load_missing_reference"])
-        self.assertTrue(found[0]["text"].startswith("/Game/Maps/Town: a placed actor refers to /Game/SM_Gone"), found[0]["text"])
+        self.assertTrue(found[0]["text"].startswith("/Game/Maps/Town: the placed actor in the file F12X4CDOGMXNY5TGVD75J refers to /Game/SM_Gone"), found[0]["text"])
+
+    def test_a_deleted_mesh_is_reported_once_by_the_actors_name(self):
+        actor = {"package": self.ACTOR, "class": "StaticMeshActor", "external": True, "missing": ["/Game/SM_Gone"]}
+        town = {"package": "/Game/Maps/Town", "class": "World", "loaded": True, "opened": True, "actors": 9, "actor_files": 9,
+                "labels": {self.ACTOR: "Cable"}, "empty_meshes": ["Cable.StaticMeshComponent0", "Lamp.StaticMeshComponent0"]}
+        for items in ([actor, town], [town, actor]):
+            found = gvx.read_load("", {"assets": items})
+            self.assertEqual(sorted(f["check"] for f in found), ["load_empty_mesh", "load_missing_reference"])
+            self.assertTrue(any("the placed actor Cable refers to /Game/SM_Gone" in f["text"] for f in found))
+            self.assertTrue(any("Lamp" in f["text"] for f in found), "a mesh nobody set is its own finding")
+        town["empty_meshes"].append("Cable.Second")
+        self.assertEqual(sum(f["check"] == "load_empty_mesh" for f in gvx.read_load("", {"assets": [actor, town]})), 3)
 
     def test_a_map_that_only_partly_loaded_says_so(self):
         town = {"package": "/Game/Maps/Town", "class": "World", "loaded": True, "opened": True, "actors": 40, "actor_files": 429}
         self.assertEqual([(f["check"], f["level"]) for f in gvx.read_load("", {"assets": [town]})], [("load_partial_map", "warn")])
         self.assertEqual(gvx.read_load("", {"assets": [dict(town, actors=429)]}), [])
+
+
+class Sound(unittest.TestCase):
+    def test_sound_is_rendered_offline_where_the_engine_can(self):
+        with tempfile.TemporaryDirectory() as root:
+            editor = os.path.join(root, "Engine", "Binaries", "Win64", "UnrealEditor-Cmd.exe")
+            self.assertEqual(gvx.sound_flag(editor), "-nosound")
+            os.makedirs(os.path.join(root, "Engine", "Build"))
+            for minor, flag in ((8, "-nosound"), (9, "-DeterministicAudio"), (10, "-DeterministicAudio")):
+                with open(os.path.join(root, "Engine", "Build", "Build.version"), "w", encoding="utf-8") as fh:
+                    json.dump({"MajorVersion": 5, "MinorVersion": minor}, fh)
+                self.assertEqual(gvx.sound_flag(editor), flag)
 
 
 class BuildFailureReason(unittest.TestCase):

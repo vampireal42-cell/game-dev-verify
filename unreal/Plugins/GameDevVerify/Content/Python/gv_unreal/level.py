@@ -16,6 +16,7 @@ Config: {"scene": "/Game/Maps/Level1", "agent": {"radius": 0.35, "height": 1.8, 
              "stuck": {"markers": ["spawn", "goal"]}, "budget": {"tris": 1500000, "meshes": 2000, "lights": 32, "shadow_lights": 4}}}
 Markers are actors whose label (the name in the Outliner) starts with the prefix; a door's forward (X, red) axis
 points through it."""
+import time
 import traceback
 
 import unreal
@@ -23,6 +24,9 @@ import unreal
 from gv_unreal import common
 
 STATIC = [unreal.ObjectTypeQuery.OBJECT_TYPE_QUERY1, unreal.ObjectTypeQuery.OBJECT_TYPE_QUERY2]  # WorldStatic, WorldDynamic
+
+
+UNLOCK = 60  # seconds to wait for that; a project can also keep navigation locked in the editor on purpose
 
 
 def world():
@@ -59,6 +63,7 @@ class Level:
         self.cfg = common.config(argv)
         self.ticks = 0
         self.stage = "load"
+        self.opened = time.time()
         self.handle = None
         self.found, self.lines = [], []
         self.count = 0
@@ -78,12 +83,19 @@ class Level:
         if not unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).load_level(scene):
             self.found.append(common.finding("navmesh", "fail", "", "could not open map: %s" % scene))
             return self.finish(count=0)
+        try:  # meshes still being built have no collision yet: navigation would be measured on a level with holes
+            unreal.AutomationLibrary.finish_loading_before_screenshot()
+        except Exception as e:  # noqa: BLE001
+            unreal.log("GV| couldn't wait for the level's meshes to finish building: %s" % e)
         self.handle = unreal.register_slate_post_tick_callback(self.tick)
 
     def tick(self, _dt):
         try:
             self.ticks += 1
             if self.stage == "load" and self.ticks >= 3:
+                # Unreal locks navigation while a map's meshes load in the background, and ignores a build until then.
+                if unreal.NavigationSystemV1.is_navigation_being_built_or_locked(world()) and time.time() - self.opened < UNLOCK:
+                    return
                 # A first build makes the RecastNavMesh actor (if the map has none); then it gets the config's agent.
                 self.bounds()
                 unreal.SystemLibrary.execute_console_command(world(), "RebuildNavigation")
@@ -166,6 +178,12 @@ class Level:
         reach = checks.get("reach")
         if reach:
             starts = required(reach.get("from", ""), "reach.from")
+            far = unreal.Vector(1e6, 1e6, 1e6)
+            if starts and not self.near(w, starts[0].get_actor_location(), far):
+                self.found.append(common.finding("navmesh", "fail", "layout", "%s: Unreal built no navigation in this map, so reach wasn't measured (is there walkable "
+                    "collision inside its nav bounds, and is navigation locked in the editor?)" % self.name, self.name))
+                starts, reach = [], {}
+                self.count += 1
             for kind in reach.get("to") or [""]:
                 for goal in required(kind, "reach.to"):
                     for start in starts:
@@ -214,15 +232,36 @@ class Level:
             self.count += 1
             self.budget(budget)
 
+    def near(self, w, at, extent):
+        """The walkable ground closest to a point, no farther than extent (cm), or None."""
+        spot = unreal.NavigationSystemV1.project_point_to_navigation(w, at, None, None, extent)
+        return (spot[-1] if spot[0] else None) if isinstance(spot, tuple) else spot
+
     def path(self, w, a, b):
-        p = unreal.NavigationSystemV1.find_path_to_location_synchronously(w, a, b)
+        # Unreal looks for the ground within 50 cm; a button on a wall is farther from it than that. Look as far as
+        # the path may end from the goal.
+        reach = max(100, self.radius * 2)
+        off = []
+        for name, at in (("start", a), ("goal", b)):
+            spot = self.near(w, at, unreal.Vector(reach, reach, 250))
+            if spot is None:
+                off.append("the %s %s has no walkable ground within %.1f m" % (name, fmt(at), reach / 100))
+            elif name == "start":
+                a = spot
+            else:
+                target = spot
+        if off:
+            return "no path at all: " + ", and ".join(off)
+        p = unreal.NavigationSystemV1.find_path_to_location_synchronously(w, a, target)
         points = list(p.get_editor_property("path_points")) if p else []
         if not points:
-            return "no path at all: the start %s or the goal %s isn't on the navigation mesh" % (fmt(a), fmt(b))
+            return "no path at all between %s and %s" % (fmt(a), fmt(b))
         end = points[-1]
         gap = ((end.x - b.x) ** 2 + (end.y - b.y) ** 2) ** 0.5
         if p.is_partial() or gap > max(100, self.radius * 2):
-            return "the closest the agent gets is %.1f m away, at %s" % (gap / 100, fmt(end))
+            rise = (b.z - end.z) / 100
+            return "the closest the agent gets on foot is %.1f m away%s, at %s" % (
+                gap / 100, " and %.1f m %s it" % (abs(rise), "below" if rise > 0 else "above") if abs(rise) >= 1 else "", fmt(end))
         return None
 
     def budget(self, budget):

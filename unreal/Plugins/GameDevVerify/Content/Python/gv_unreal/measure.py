@@ -21,6 +21,19 @@ from gv_unreal import common
 registry = unreal.AssetRegistryHelpers.get_asset_registry()
 
 
+MARKERS = ("Spawn_", "Door_", "Goal_")
+ASSET_PREFIXES = {"SM", "SK", "SKM", "BP", "BPP", "NS", "M", "MI", "T", "S", "A", "PF", "FX", "P", "L", "ABP", "WBP", "HLOD"}
+
+
+def could_mark(label, cls):
+    """Whether an actor's label can be a marker for the checks. A placed mesh, an asset's own prefix (SM_, BP_) and
+    the name Unreal gives an actor by its class (GroupActor_3) aren't."""
+    if label.startswith(MARKERS):
+        return True
+    prefix = label.split("_", 1)[0]
+    return prefix.upper() not in ASSET_PREFIXES and not cls.startswith(prefix) and cls not in ("StaticMeshActor", "StaticMeshActor_C")
+
+
 def safe(fn, default=None):
     """measure reports what it can: a property this engine version hides is left at DEFAULT, not a failure."""
     try:
@@ -133,9 +146,9 @@ def run(argv):
                 starts += 1
             if isinstance(a, unreal.NavMeshBoundsVolume):
                 nav = True
-            if "_" in label:
+            if "_" in label and could_mark(label, a.get_class().get_name()):
                 labels.setdefault(label.split("_", 1)[0] + "_", []).append(label)
-        keep = {p: sorted(ls) for p, ls in labels.items() if p in ("Spawn_", "Door_", "Goal_") or len(ls) >= 3}
+        keep = {p: sorted(ls) for p, ls in labels.items() if p in MARKERS or len(ls) >= 3}
         mode = safe(lambda: unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world().get_world_settings().get_editor_property("default_game_mode"))
         mode_pawn = safe(lambda: unreal.get_default_object(mode).get_editor_property("default_pawn_class").get_path_name(), "") if mode else ""
         if mode_pawn:

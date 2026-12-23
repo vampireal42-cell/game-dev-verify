@@ -2,6 +2,7 @@
 each sound's source WAV), and what only Unreal knows: every audio component placed in the maps, and the
 sounds nothing uses.
   audio_heard_everywhere  a placed sound with no attenuation: Unreal plays it at full volume everywhere   FAIL
+                          (WARN when it waits to be played: a pickup's sound may be meant that way)
   audio_range             attenuated sounds heard nearer or farther than range_3d (inner radius + falloff) WARN
   audio_bus               a sound isn't in the sound class bus_for asks for                              WARN
   audio_unused            a sound nothing refers to                                                       NOTE
@@ -71,6 +72,7 @@ def run(argv):
     maps = [str(d.package_name) for d in common.assets(cfg.get("scenes", []), ("World",))]
     lo, hi = cfg.get("range_3d", [0, 1e9])
     placed = 0
+    loud = {}
     levels = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     for m in maps:
         levels.load_level(m)
@@ -83,14 +85,20 @@ def run(argv):
                 label = "%s: %s" % (m.rsplit("/", 1)[-1], actor.get_actor_label())
                 att = attenuation(comp, sound)
                 if att is None or not prop(att, "attenuate", True):
-                    found.append(common.finding("audio_heard_everywhere", "fail", "sound",
-                        "%s plays %s with no attenuation: the whole level hears it at full volume (give it attenuation settings, or make it 2D on purpose)" % (label, sound.get_name()), label))
+                    # Once per kind of actor: 20 coins made from one Blueprint are one thing to fix.
+                    kind = actor.get_class().get_path_name() if not actor.get_class().get_path_name().startswith("/Script/") else label
+                    loud.setdefault((m, kind, sound.get_name(), bool(prop(comp, "auto_activate", True))), []).append(label)
                     continue
                 inner = prop(att, "attenuation_shape_extents", unreal.Vector(0, 0, 0)).x
                 heard = (inner + prop(att, "falloff_distance", 0.0)) / 100.0
                 if heard < lo or heard > hi:
                     found.append(common.finding("audio_range", "warn", "sound", "%s is heard to %.0f m; 3D sounds should carry %s to %s m (%s)" % (
                         label, heard, lo, hi, "too short: raise the falloff distance" if heard < lo else "too far: lower the falloff distance"), label))
+    for (_, _, sound, at_once), labels in loud.items():
+        who = labels[0] + (" and %d more like it" % (len(labels) - 1) if len(labels) > 1 else "")
+        found.append(common.finding("audio_heard_everywhere", "fail" if at_once else "warn", "sound",
+            "%s: %s with no attenuation: the whole level hears it at full volume (give it attenuation settings, or make it 2D on purpose)" % (
+                who, "plays %s" % sound if at_once else "%s, when it's played, plays" % sound), labels[0]))
     res = {"count": len(sounds) + placed, "findings": found, "lines": lines,
            "looked_at": "Looked at %d sound(s) (%d measured) and %d placed sound(s) in %d map(s)." % (len(sounds), measured, placed, len(maps))}
     common.finish("audio", res, cfg)
