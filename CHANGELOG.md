@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- load, health and map (Unreal) understand maps that save each placed actor in a file of its own (One File Per Actor,
+  World Partition). load reported every such file as a broken asset: 1632 false failures on Epic's Stack'O'Bot. It now
+  checks them with their map, and warns (`load_partial_map`) when only part of a map's saved actors loaded.
+
+- health (Unreal) reads each file once: 4 seconds on Stack'O'Bot, where it hadn't finished in two minutes.
+
+- coop (Unreal) starts its steps once every client's own list of players is complete, not only the host's. On a network
+  that loses packets, the first step could fail a game that was fine.
+
+- When a project's C++ doesn't build, gv-unreal gives Unreal's own reason, and says which setting to change when the
+  project asks for a Visual Studio version that isn't installed.
+
 - A new README: short, with drawn examples of what the checks catch. It leads with Unreal, the main focus, and
   shows what Unity and Godot don't have yet.
 

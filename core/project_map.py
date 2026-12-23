@@ -195,8 +195,10 @@ def unreal_map(project):
     for f in sorted(glob.glob(os.path.join(content, "**", "*.umap"), recursive=True)):
         kinds.setdefault("maps", []).append("/Game/" + rel(content, f)[:-5])
     for f in sorted(glob.glob(os.path.join(content, "**", "*.uasset"), recursive=True)):
-        kind, parent = uasset_kind(f)
         name = "/Game/" + rel(content, f)[:-7]
+        if "/__External" in name:  # a placed actor's own file: part of its map
+            continue
+        kind, parent = uasset_kind(f)
         if kind == "maps" or name.endswith("_BuiltData"):
             continue
         kinds.setdefault(kind, []).append(name + (" (%s)" % parent if parent else ""))

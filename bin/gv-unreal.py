@@ -398,6 +398,23 @@ def editor_target(project):
     return os.path.basename(found[0])[:-len(".Target.cs")] if found else None
 
 
+def build_failure(text):
+    """Why UnrealBuildTool failed, in its own words: the first compile error, else what it says just before "Result: Failed"."""
+    errors = [l.strip() for l in text.splitlines() if re.search(r"error [A-Z]+\d+:|: error:", l)]
+    if errors:
+        return errors[0][:300]
+    said = []
+    for l in reversed(text.split("Result: Failed")[0].rstrip().splitlines() if "Result: Failed" in text else []):
+        if not l.strip() or re.search(r"\bwarning\b|^Wrote |^Log file:", l, re.I):
+            break
+        said.insert(0, l.strip())
+    reason = " ".join(said)[:400]
+    if re.search(r"Visual Studio \d+.* must be installed", reason):
+        reason += (" Install it, or if a newer one is installed, change Compiler= under [/Script/WindowsTargetPlatform."
+                   "WindowsTargetSettings] in Config/DefaultEngine.ini, if the project sets it")
+    return reason
+
+
 def build_modules(unreal, project, timeout, force=False):
     """A C++ project's editor modules, built when they're missing or older than the code (the editor can't
     open the project without them). Returns (ok, message)."""
@@ -432,9 +449,8 @@ def build_modules(unreal, project, timeout, force=False):
             return False, ("building the project's C++ needs Visual Studio's C++ tools and the Windows SDK%s, which aren't "
                            "installed: in the Visual Studio Installer, add the \"Game development with C++\" workload "
                            "(it includes the SDK); log: %s" % (" " + sdk.group(1) if sdk else "", log))
-        errors = [l.strip() for l in text.splitlines() if re.search(r"error [A-Z]+\d+:|: error:", l)]
-        return False, "building the project's C++ failed (%s)%s; log: %s" % (
-            target, (": " + errors[0][:300]) if errors else "", log)
+        reason = build_failure(text)
+        return False, "building the project's C++ failed (%s)%s; log: %s" % (target, ": " + reason if reason else "", log)
     return True, "built %s" % target
 
 
@@ -466,6 +482,12 @@ KINDS = [
     ("load_missing_class", "fail", "code", re.compile(r"Can't find class|Unable to find class|invalid parent|parent class|ParentClass", re.I)),
     ("load_blueprint_error", "fail", "code", re.compile(r"\[Compiler\]|LogBlueprint: Error|Blueprint .*(failed|error)", re.I)),
 ]
+
+
+def owner_map(package):
+    """The map a placed actor's own file belongs to (One File Per Actor, World Partition), or None for other assets."""
+    m = re.match(r"(/[^/]+)/__External(?:Actors|Objects)__(/.+)/[^/]+/[^/]+/[^/]+$", package)
+    return m.group(1) + m.group(2) if m else None
 
 
 def read_load(text, results):
@@ -508,6 +530,17 @@ def read_load(text, results):
         keys.add(key)
         found.append({"check": check[0], "level": check[1], "fixer": check[2], "text": text_out, "node": current})
     for item in results.get("assets", []):
+        owner = owner_map(item["package"])
+        if owner:  # a placed actor: opening its map loads it, so here only what it refers to is checked
+            for ref in item.get("missing", []):
+                found.append({"check": "load_missing_reference", "level": "fail", "fixer": "code",
+                              "text": "%s: a placed actor refers to %s, which doesn't exist (deleted or moved without a redirector); "
+                                      "actor file %s" % (owner, ref, item["package"].rsplit("/", 1)[-1]), "node": owner})
+            continue
+        if item.get("opened") and item.get("actors", 0) < item.get("actor_files", 0):
+            found.append({"check": "load_partial_map", "level": "warn", "fixer": "code",
+                          "text": "%s: only %d of its %d saved actors loaded (World Partition), so the rest weren't checked for missing meshes"
+                                  % (item["package"], item["actors"], item["actor_files"]), "node": item["package"]})
         for ref in item.get("missing", []):
             if not any(f["node"] == item["package"] and ref in f["text"] and f["check"] == "load_missing_reference" for f in found):
                 found.append({"check": "load_missing_reference", "level": "fail", "fixer": "code",
@@ -545,12 +578,15 @@ def cmd_load(unreal, project, args, timeout):
         print("LOAD NOT RUN: %s (Unreal exit %d; log: %s)" % (explain(rc, text) or "the check didn't finish", rc, log))
         return 2
     results = json.load(open(out, encoding="utf-8"))
-    assets = results.get("assets", [])
+    assets = [a for a in results.get("assets", []) if not owner_map(a["package"])]
+    placed = len(results.get("assets", [])) - len(assets)
     kinds = {}
     for a in assets:
         kinds[a["class"]] = kinds.get(a["class"], 0) + 1
     lines = ["%d asset(s): %s" % (len(assets), ", ".join("%d %s" % (n, k) for k, n in sorted(kinds.items(), key=lambda kv: -kv[1])))]
-    return report(project, "load", {"count": len(assets), "findings": read_load(text, results), "lines": lines,
+    if placed:
+        lines.append("%d placed actor(s) saved in files of their own, checked with their maps" % placed)
+    return report(project, "load", {"count": len(assets) + placed, "findings": read_load(text, results), "lines": lines,
                                     "looked_at": "Looked at %d asset(s), %d map(s) and %d Blueprint(s)." % (
                                         len(assets), kinds.get("World", 0), sum(1 for a in assets if a.get("compiled")))})
 

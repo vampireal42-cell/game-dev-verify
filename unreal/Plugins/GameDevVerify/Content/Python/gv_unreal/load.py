@@ -2,8 +2,12 @@
 map. Before each one it logs a marker ("GV|asset /Game/X Class"), so gv-unreal can tell which asset each
 error and warning the engine logs belongs to. Writes what it looked at to --out as JSON."""
 import json
+import re
 
 import unreal
+
+# A placed actor's own file (One File Per Actor, World Partition): it belongs to a map and isn't an asset to load alone.
+EXTERNAL = re.compile(r"(/[^/]+)/__External(?:Actors|Objects)__(/.+)/[^/]+/[^/]+/[^/]+$")
 
 
 def _arg(argv, name, default=None):
@@ -18,11 +22,18 @@ def run(argv):
     registry.search_all_assets(True)
     assets = registry.get_assets_by_path(root, recursive=True)
     seen = []
+    actor_files = {}
+    for a in assets:
+        placed = EXTERNAL.match(str(a.package_name))
+        if placed and "/__ExternalActors__/" in str(a.package_name):
+            owner = placed.group(1) + placed.group(2)
+            actor_files[owner] = actor_files.get(owner, 0) + 1
     only = _arg(argv, "--only-file")
     if only:  # gv-unreal changed: the changed packages and everything that refers to them, however far up
         with open(only, encoding="utf-8") as fh:
             wanted = {l.strip() for l in fh if l.strip()}
         ref_options = unreal.AssetRegistryDependencyOptions(include_soft_package_references=True, include_hard_package_references=True)
+        wanted |= {m.group(1) + m.group(2) for m in map(EXTERNAL.match, wanted) if m}  # a changed actor: its map
         todo = list(wanted)
         while todo:
             for ref in registry.get_referencers(todo.pop(), ref_options) or []:
@@ -55,6 +66,10 @@ def run(argv):
         kind = str(data.asset_class_path.asset_name)
         unreal.log("GV|asset %s %s" % (package, kind))
         item = {"package": package, "class": kind, "loaded": False, "missing": missing(package)}
+        if EXTERNAL.match(package):
+            item["external"] = True
+            seen.append(item)
+            continue
         asset = unreal.EditorAssetLibrary.load_asset(package)
         item["loaded"] = asset is not None
         if isinstance(asset, unreal.Blueprint):
@@ -71,6 +86,7 @@ def run(argv):
             if item["opened"]:
                 actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem).get_all_level_actors()
                 item["actors"] = len(actors)
+                item["actor_files"] = actor_files.get(package, 0)
                 empty = []
                 for actor in actors:
                     for comp in actor.get_components_by_class(unreal.StaticMeshComponent):

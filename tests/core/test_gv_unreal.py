@@ -317,5 +317,50 @@ class Reasons(unittest.TestCase):
         finally:
             shutil.rmtree(root, ignore_errors=True)
 
+class ExternalActors(unittest.TestCase):
+    """Maps with One File Per Actor or World Partition save each placed actor in __ExternalActors__. On Stack'O'Bot
+    these gave 1632 false load failures."""
+    ACTOR = "/Game/__ExternalActors__/Maps/Town/00/4M/F12X4CDOGMXNY5TGVD75J"
+
+    def test_actor_files_belong_to_their_map(self):
+        self.assertEqual(gvx.owner_map(self.ACTOR), "/Game/Maps/Town")
+        self.assertEqual(gvx.owner_map("/Game/__ExternalObjects__/Town/0/AB/X"), "/Game/Town")
+        self.assertIsNone(gvx.owner_map("/Game/Maps/Town"))
+
+    def test_an_actor_file_is_not_a_broken_asset_but_its_missing_mesh_is_found(self):
+        item = {"package": self.ACTOR, "class": "StaticMeshActor", "external": True, "loaded": False, "missing": ["/Game/SM_Gone"]}
+        found = gvx.read_load("", {"assets": [item]})
+        self.assertEqual([f["check"] for f in found], ["load_missing_reference"])
+        self.assertTrue(found[0]["text"].startswith("/Game/Maps/Town: a placed actor refers to /Game/SM_Gone"), found[0]["text"])
+
+    def test_a_map_that_only_partly_loaded_says_so(self):
+        town = {"package": "/Game/Maps/Town", "class": "World", "loaded": True, "opened": True, "actors": 40, "actor_files": 429}
+        self.assertEqual([(f["check"], f["level"]) for f in gvx.read_load("", {"assets": [town]})], [("load_partial_map", "warn")])
+        self.assertEqual(gvx.read_load("", {"assets": [dict(town, actors=429)]}), [])
+
+
+class BuildFailureReason(unittest.TestCase):
+    """Real UnrealBuildTool endings (Stack'O'Bot, made for 5.5, on 5.9): the reason is the engine's, not just 'failed'."""
+
+    def test_the_compiler_the_project_asks_for_is_missing(self):
+        log = ("StackOBotEditor.Target.cs(10,25): warning CS0618: 'Unreal5_5' is obsolete\n"
+               "Visual Studio 2022 x64 must be installed in order to build this target.\n\n"
+               "Result: Failed (OtherCompilationError)\nTrace written to file Trace.uba with size 4.4kb\n")
+        reason = gvx.build_failure(log)
+        self.assertTrue(reason.startswith("Visual Studio 2022 x64 must be installed"), reason)
+        self.assertIn("DefaultEngine.ini", reason)
+
+    def test_old_target_settings(self):
+        log = ("Warning: [Upgrade]\nWrote partial receipt to StackOBotEditor.target\n"
+               "StackOBotEditor modifies the values of properties: [ X: Off != Error ]. This is not allowed\n"
+               "Remove the modified setting\n\nResult: Failed (OtherCompilationError)\n")
+        self.assertEqual(gvx.build_failure(log), "StackOBotEditor modifies the values of properties: [ X: Off != Error ]. "
+                         "This is not allowed Remove the modified setting")
+
+    def test_compile_errors_come_first_and_silence_is_silent(self):
+        self.assertIn("error C2065", gvx.build_failure("a.cpp(3): error C2065: 'x': undeclared\n\nResult: Failed (X)\n"))
+        self.assertEqual(gvx.build_failure("[1/4] Compile a.cpp\n"), "")
+
+
 if __name__ == "__main__":
     unittest.main()

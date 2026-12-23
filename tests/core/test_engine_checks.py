@@ -88,6 +88,20 @@ class Health(unittest.TestCase):
         self.assertIn("Assets/Audio/old_jingle.wav", dead)
         self.assertNotIn("Assets/Scripts/Menus.cs", dead, "a scene's UnityEvent uses it")
 
+    def test_unreal_unused_assets(self):
+        root = tempfile.mkdtemp()
+        try:
+            write(root, "Content/__ExternalActors__/Maps/Town/00/4M/F12X.uasset", b"\x00/Game/Props/SM_Crate\x00", binary=True)
+            write(root, "Content/Props/SM_Crate.uasset", b"\x00/Game/Props/SM_Crate\x00", binary=True)
+            write(root, "Content/Props/SM_Lost.uasset", b"\x00/Game/Props/SM_Lost\x00/Game/Props/SM_Lost2.SM_Lost2\x00", binary=True)
+            write(root, "Content/Props/SM_Lost2.uasset", b"\x00", binary=True)
+            write(root, "Content/UI/W_Hud.uasset", b"\x00", binary=True)
+            write(root, "Config/DefaultGame.ini", b"HudClass=/Game/UI/W_Hud.W_Hud_C\n", binary=True)
+            dead = [f["node"] for f in health_check.unreal(root, {})["findings"] if f["check"] == "dead_file"]
+            self.assertEqual(dead, ["/Game/Props/SM_Lost"], "placed actors aren't unused, what they use is used, naming itself isn't use")
+        finally:
+            shutil.rmtree(root)
+
     def test_unreal_redirector(self):
         root = tempfile.mkdtemp()
         try:

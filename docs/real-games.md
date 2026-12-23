@@ -2,7 +2,7 @@
 
 game-dev-verify was built and tested on small games made for it. This is the record of running it on
 real open-source games made by other people, what it found, and what was wrong in game-dev-verify itself.
-Run on 2026-12-18 with Godot 4.7.2, Unity 6000.7.0f1 and Unreal 5.9.
+Run on 2026-12-18 with Godot 4.7.2, Unity 6000.7.0f1 and Unreal 5.9; Stack'O'Bot on 2026-12-23.
 
 ## The games
 
@@ -13,7 +13,7 @@ Run on 2026-12-18 with Godot 4.7.2, Unity 6000.7.0f1 and Unreal 5.9.
 | Godot | 3D third-person controller | gdquest-demos, MIT code, CC-BY art | load, health, input, startup, export, l10n, measure |
 | Unity | Bagel Game | Unity-Technologies, Unity Companion License | load, input, anim, startup, measure, monkey, perf |
 | Unreal | Warehouse Wreckage (Blueprint only) | denyskryvytskyi, no licence file | load, input, anim, startup, measure |
-| Unreal | Stack'O'Bot (C++) | Epic's sample, mirrored by johnlogostini | nothing: its C++ needs the Windows SDK, which this machine doesn't have (see below) |
+| Unreal | Stack'O'Bot (C++) | Epic's sample, mirrored by johnlogostini | load, input, anim, blueprint, export, rpc, health, map, measure. Made for 5.5: its compiler and target settings were moved to 5.9's first |
 
 ## True findings (the games' own problems)
 
@@ -25,6 +25,7 @@ Run on 2026-12-18 with Godot 4.7.2, Unity 6000.7.0f1 and Unreal 5.9.
   through them (`physics_tunnel`).
 - Truck town: `back` and `toggle_controls` share gamepad button 6. Dodge the Creeps: `start_game` has no
   gamepad button. The 2D platformer has an action (`splitscreen`) nothing uses.
+- Stack'O'Bot: ten cables in MainWorld have no mesh, because the folder with their meshes isn't in this copy.
 - Bagel Game: `UI/Submit` and `UI/SubmitDelayed` share a key (probably meant).
 
 ## What was wrong in game-dev-verify, and fixed
@@ -43,16 +44,21 @@ Run on 2026-12-18 with Godot 4.7.2, Unity 6000.7.0f1 and Unreal 5.9.
 | Unity | `m_Sidewalk`-style names were listed as markers | only capitalised prefixes (`Spawn_`) count |
 | Unreal | load failed maps whose baked lighting (`_BuiltData`) isn't in git | skipped: Build Lighting makes it |
 | Unreal | a C++ project stopped with no reason given | gv-unreal builds the editor modules first, and gives the editor's own message or the missing SDK as the reason |
+| Unreal | load failed all 1632 placed actors that Stack'O'Bot's maps save in files of their own | they are checked with their map |
+| Unreal | health rescanned all content for each unused asset: not done after two minutes on 778 MB | each file is read once: 4 seconds |
+| Unreal | a failed C++ build said only that the C++ isn't built | it gives Unreal's reason and the setting to change |
 | Unreal | input on a game with no Input Actions said only "nothing checked" | it says the game reads keys directly |
 
-Before the fixes, about 180 of the roughly 200 failures and warnings on these games were wrong. After
-them, none that we know of are.
+Before the fixes of 2026-12-18, about 180 of the roughly 200 failures and warnings on these games were wrong.
+Stack'O'Bot added 1632 wrong ones, now fixed, and the noise listed below, which isn't.
 
 ## Still open
 
 - Godot's 3D platformer demo: reach can't get to four coins (53 to 56) 6 to 8 m from any floor, and the
   bot couldn't get there either (it fell into a pit 46 m away). Not yet known whether they are reachable.
 - Warehouse Wreckage: two showcase maps have a sky sphere with no mesh (`load_empty_mesh`), not checked by hand.
-- Stack'O'Bot: needs Visual Studio's "Game development with C++" workload (the Windows SDK) to build.
+- Stack'O'Bot: blueprint fails interface functions a Blueprint leaves out on purpose and an unused Sequence pin, and
+  warns on one-sided branches and on events other Blueprints may call. anim takes A_Bot_IdleJump, A_Bot_RunJump,
+  A_Bot_LandIdle and A_Bot_LandRun for loops, by their names. Its play checks haven't been set up yet.
 - The Unity and Unreal games were only checked without configs, plus the monkey and perf on Bagel's menu.
   Their play checks (bot, level, physics) still need each game's setup.

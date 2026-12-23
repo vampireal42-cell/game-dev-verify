@@ -1,6 +1,7 @@
 """core/project_map.py on the Unity and Unreal examples: the names an agent needs, read from the files."""
 import os
 import sys
+import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -25,6 +26,13 @@ class Maps(unittest.TestCase):
         blueprints = text.split("## Blueprints")[1].split("##")[0]
         self.assertIn("BP_Hero", blueprints, "a Blueprint that uses a mapping context is still a Blueprint")
         self.assertNotIn("_BuiltData", text)
+
+    def test_unreal_placed_actors_are_not_assets(self):
+        with tempfile.TemporaryDirectory() as root:
+            folder = os.path.join(root, "Content", "__ExternalActors__", "Maps", "Town", "00", "4M")
+            os.makedirs(folder)
+            open(os.path.join(folder, "F12X.uasset"), "wb").close()
+            self.assertNotIn("__External", project_map.unreal_map(root))
 
     def test_cs_classes_and_cpp(self):
         classes = project_map.cs_classes('/// <summary>A door.</summary>\npublic class Door : MonoBehaviour\n{\n'

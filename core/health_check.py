@@ -142,6 +142,9 @@ def unity(project, config, ref=None, owner=None):
 
 # ---------------------------------------------------------------- Unreal
 
+GAME_PATH = re.compile(rb"/Game/[^\x00-\x20.:'\",)\]]+")
+
+
 def unreal(project, config, ref=None, owner=None):
     content = os.path.join(project, "Content")
     entry = config.get("entry", [])
@@ -150,21 +153,22 @@ def unreal(project, config, ref=None, owner=None):
              if f.endswith((".uasset", ".umap")) and not any(rel(project, f).startswith(s) for s in skip)
              and "Developers" not in f.split(os.sep) and "Collections" not in f.split(os.sep)]
     package = {f: "/Game/" + rel(content, f).rsplit(".", 1)[0] for f in files}
-    blobs = {f: read(f, binary=True) for f in files}
     found, dead, redirectors = [], 0, 0
-    text_refs = b""
+    used = set()  # every /Game/ path some other file names, read once: a real project has gigabytes of content
     for f in glob.glob(os.path.join(project, "Config", "*.ini")) + glob.glob(os.path.join(project, "Source", "**", "*.*"), recursive=True):
-        text_refs += read(f, binary=True)
-    for f, blob in blobs.items():
+        used.update(GAME_PATH.findall(read(f, binary=True)))
+    for f in files:
+        blob = read(f, binary=True)
+        used.update(set(GAME_PATH.findall(blob)) - {package[f].encode("latin-1", "replace")})
         if b"\x00ObjectRedirector\x00" in blob[:65536]:
             redirectors += 1
             found.append(F("redirector", "warn", "content", "%s is a redirector left by a rename or move: right-click its folder > "
                            "Fix Up Redirectors" % package[f], package[f]))
     for f, name in package.items():
-        if f.endswith(".umap") or name.endswith("_BuiltData") or matches(rel(project, f), entry):
+        # A placed actor's own file (One File Per Actor, World Partition) is found by its folder: nothing names it.
+        if f.endswith(".umap") or name.endswith("_BuiltData") or "/__External" in name or matches(rel(project, f), entry):
             continue
-        key = name.encode("latin-1", "replace")
-        if key in text_refs or any(key in blob for g, blob in blobs.items() if g != f):
+        if name.encode("latin-1", "replace") in used:
             continue
         dead += 1
         found.append(F("dead_file", "note", "content", "%s: nothing refers to it (no map, asset, config or code)" % name, name))

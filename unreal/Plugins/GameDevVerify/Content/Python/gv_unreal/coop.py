@@ -43,6 +43,9 @@ def label_worlds(worlds):
     return out
 
 
+SETTLE = 5.0  # seconds a client's player list may take after everyone joined; a game that never fills it goes on
+
+
 def ping(world):
     try:
         pc = unreal.GameplayStatics.get_player_controller(world, 0)
@@ -70,6 +73,7 @@ class Session:
         self.saved = {}
         self.run = play.Run(cfg.get("scene", ""), 1, [])
         self.errors_seen = 0
+        self.joined = 0.0
 
     def set_play(self, **values):
         for k, v in values.items():
@@ -113,6 +117,16 @@ class Session:
         gs = unreal.GameplayStatics.get_game_state(worlds["host"]) if "host" in worlds else None
         return gs is not None and len(list(gs.get_editor_property("player_array"))) >= self.clients + 1
 
+    def settled(self, worlds):
+        """Whether every client's own list of players is complete. It arrives after the host's, later still on a
+        network that loses packets, so a first step judged before it would blame the game for our haste."""
+        def players(world):
+            gs = unreal.GameplayStatics.get_game_state(world)
+            return len(list(gs.get_editor_property("player_array"))) if gs else 0
+
+        everyone = players(worlds["host"])  # a dedicated server has no player of its own
+        return all(players(w) >= everyone for label, w in worlds.items() if label != "host")
+
     def tick(self, _dt):
         try:
             now = time.time()
@@ -121,6 +135,9 @@ class Session:
             worlds = self.peers()
             if self.stage == "connect":
                 if self.connected(worlds):
+                    self.joined = self.joined or now
+                    if not self.settled(worlds) and now < self.joined + SETTLE:
+                        return
                     self.lines.append("connected: %s + %d client(s) in %.1f s" % (self.server, self.clients, now - self.started))
                     self.stage = "do"
                 elif now > self.until:
