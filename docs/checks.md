@@ -1,7 +1,8 @@
 # The checks (Godot)
 
 Every check, with the command that runs it. Unity's and Unreal's commands: [unity.md](unity.md), [unreal.md](unreal.md).
-What a report looks like: [report-format.md](report-format.md).
+What a report looks like: [report-format.md](report-format.md). Configs for gameplay, travel, ai, multiplayer and
+dedicated: [play-checks.md](play-checks.md).
 
 **Every change**
 
@@ -56,6 +57,11 @@ What a report looks like: [report-format.md](report-format.md).
 | Input replay | `gv.sh replay CONFIG` | A recorded play-through fed back frame by frame: fails when the player leaves the route or gets stuck. |
 | Random input | `gv.sh monkey CONFIG` | The game's own actions pressed at random from a seed: errors, NaN positions, leaving the world; each problem saved as a replay. |
 | Bot playtest | `gv.sh bot CONFIG` | A bot heads for each goal with the real controls (by navmesh when there is one): reached in how long, or where it got stuck. |
+| Gameplay | `gv.sh gameplay CONFIG` | Combat, damage, inventory, interaction, objectives: do something, then measure what changed. |
+| Travel | `gv.sh travel CONFIG` | Scene changes: the right scene and player, and progress that must survive. |
+| Enemy AI | `gv.sh ai CONFIG` | An enemy's state, detection, path, chase and attacks, frame by frame. |
+| Multiplayer | `gv.sh multiplayer CONFIG` | A host and clients: replication, RPCs, server authority, player sync, desync. |
+| Dedicated server | `gv.sh dedicated CONFIG` | What late joiners and returning players see. |
 | Determinism | `gv.sh determinism CONFIG` | The same seed and input twice: the first node and moment the runs split, for replays, lockstep and rollback. |
 | Co-op smoke | `gv.sh coop CONFIG` | A real host and clients on this machine, stepped in sync, with lag, loss, leavers and late joiners; `same` keys catch desync. |
 | Save/load | `gv.sh save CONFIG` | The game's own save, a fresh load, and every value and persist node compared. |

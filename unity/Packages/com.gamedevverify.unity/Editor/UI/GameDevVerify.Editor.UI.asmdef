@@ -1,7 +1,7 @@
 {
   "name": "GameDevVerify.Editor.UI",
   "rootNamespace": "GameDevVerify",
-  "references": ["GameDevVerify.Editor", "UnityEngine.UI", "Unity.TextMeshPro"],
+  "references": ["GameDevVerify.Runtime", "GameDevVerify.Editor", "UnityEngine.UI", "Unity.TextMeshPro"],
   "includePlatforms": ["Editor"],
   "autoReferenced": false,
   "defineConstraints": ["GV_UGUI"],

@@ -30,5 +30,10 @@
  {"exit": 1, "fails": {"replay_diverged": 1}, "run": "replay verify/replay.json", "warns": {}},
  {"exit": 1, "fails": {"bot_no_effect": 1, "bot_stuck": 1}, "run": "bot verify/bot.json", "warns": {}},
  {"exit": 1, "fails": {"bot_stuck": 1}, "run": "bot verify/bot2d.json", "warns": {}},
+ {"exit": 1, "fails": {"gameplay_combat": 1, "gameplay_damage": 1, "gameplay_interaction": 1, "gameplay_inventory": 1, "gameplay_objective": 1}, "run": "gameplay verify/gameplay.json", "warns": {}},
+ {"exit": 1, "fails": {"travel_persistence": 2}, "run": "travel verify/travel.json", "warns": {}},
+ {"exit": 1, "fails": {"ai_attack": 2, "ai_chase": 1, "ai_detection": 1, "ai_pathfinding": 1, "ai_state": 1}, "run": "ai verify/ai.json", "warns": {}},
+ {"exit": 1, "fails": {"multiplayer_authority": 2, "multiplayer_desync": 1, "multiplayer_player_sync": 1, "multiplayer_replication": 1, "multiplayer_rpc": 2}, "run": "multiplayer verify/multiplayer.json", "warns": {}},
+ {"exit": 1, "fails": {"dedicated_late_join": 1, "dedicated_reconnect": 1}, "run": "dedicated verify/dedicated.json", "warns": {}},
  {"exit": 1, "fails": {"test_failed": 1}, "run": "test", "warns": {}}
 ]

@@ -25,7 +25,7 @@ def validate(cfg):
         raise ValueError("require integer frames >= stable_frames >= 1")
     names = set()
     for step in cfg["steps"]:
-        name = step.get("name")
+        name = step.get("name") if isinstance(step, dict) else None
         if not isinstance(name, str) or not name.strip() or name in names:
             raise ValueError("each cast needs a unique name")
         names.add(name)

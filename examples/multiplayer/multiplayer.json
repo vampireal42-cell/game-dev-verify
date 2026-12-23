@@ -1,0 +1,32 @@
+{
+  "scene": "res://examples/multiplayer/arena.tscn",
+  "adapter": "res://examples/multiplayer/arena_adapter.gd",
+  "clients": 2,
+  "players": "group:players",
+  "player_owner": "peer",
+  "frames": 40,
+  "stable_frames": 5,
+  "steps": [
+    {"name": "joined", "kind": "player_sync"},
+    {"name": "open the door", "kind": "replication", "do": {"host": "open_door"}, "key": "Door:open", "value": true},
+    {"name": "server owns the door", "kind": "authority", "actor": "Door"},
+    {"name": "rename on the server", "kind": "rpc", "do": {"client1": "rename"}, "args": {"name": "RunnerOne"},
+     "on": "host", "key": "players.client1.name", "value": "RunnerOne"},
+    {"name": "the wrong player is alerted for a moment", "kind": "rpc", "do": {"host": "alert"}, "args": {"name": "RunnerOne"},
+     "on": "client1", "key": "alerted", "value": true, "exclusive": true},
+    {"name": "only its owner loses the HUD", "kind": "rpc", "do": {"host": "hide_hud"}, "args": {"name": "RunnerOne"},
+     "on": "client1", "key": "hud", "value": false, "exclusive": true},
+    {"name": "roster after the rename", "kind": "player_sync"},
+    {"name": "door aligned", "kind": "desync", "key": "Door:position", "tolerance": 0.05},
+    {"name": "wrong RPC payload", "kind": "rpc", "do": {"client2": "rename"}, "args": {"name": "RunnerThree"},
+     "on": "host", "key": "players.client2.name", "value": "RunnerTwo"},
+    {"name": "paint never replicated", "kind": "replication", "do": {"host": "start_match"}, "key": "painted", "value": true},
+    {"name": "server takes a rename after the lock", "kind": "authority", "actor": "players.client1",
+     "do": {"client1": "rename"}, "args": {"name": "AfterLock"}, "key": "players.client1.name"},
+    {"name": "client writes a protected flag", "kind": "authority", "actor": "Door",
+     "do": {"client1": "force_open"}, "key": "Door:open"},
+    {"name": "remote player drift", "kind": "player_sync", "do": {"client2": "drift"}},
+    {"name": "stale door position", "kind": "desync", "do": {"client2": "move_copy"}, "key": "Door:position",
+     "tolerance": 0.05}
+  ]
+}

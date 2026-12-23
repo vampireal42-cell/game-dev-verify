@@ -1,11 +1,13 @@
 """Gameplay in CI. Drive the real scenario runner and sample rules with a small stand-in for PIE."""
 import importlib
+import os
 from pathlib import Path
 import sys
 import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
+os.environ.setdefault("GV_CORE", str(ROOT / "core"))  # the shared rules, without asking the engine where the project is
 PLUGIN = ROOT / "unreal/Plugins/GameDevVerify/Content/Python"
 EXAMPLE = ROOT / "unreal/Example"
 
@@ -22,6 +24,8 @@ class Gameplay(unittest.TestCase):
         self.patch(mock.patch.dict(sys.modules, {"unreal": self.ue}))
         from gv_unreal import gameplay
         self.game = gameplay
+        global play_rules
+        import play_rules
         self.patch(mock.patch.object(gameplay.common, "project", return_value=str(EXAMPLE)))
         self.patch(mock.patch.object(gameplay.common, "core", side_effect=importlib.import_module))
         self.finish = self.patch(mock.patch.object(gameplay.common, "finish"))
@@ -57,9 +61,9 @@ class Gameplay(unittest.TestCase):
         result = self.finish.call_args.args[1]
         rows = result["data"]["assertions"]
         self.assertEqual(result["count"], 23)
-        self.assertEqual({a["kind"] for a in rows if a["passed"]}, set(game.KINDS))
+        self.assertEqual({a["kind"] for a in rows if a["passed"]}, set(play_rules.KINDS))
         self.assertTrue(all(a["passed"] for a in rows if a["run"] == "clear the room"))
-        self.assertCountEqual([f["check"] for f in result["findings"]], ["gameplay_" + k for k in game.KINDS])
+        self.assertCountEqual([f["check"] for f in result["findings"]], ["gameplay_" + k for k in play_rules.KINDS])
         burst = next(a for a in rows if a["step"] == "burst fire")
         self.assertEqual((burst["before"], burst["actual"], burst["value"]), (3, 2, -2))
         self.assertEqual(next(a["actual"] for a in rows if a["step"] == "first pickup"), 1)

@@ -78,8 +78,8 @@ static var _vocabulary: Dictionary = {}
 ## Settings whose keys are names the user picks (bones, body sizes, owners, file patterns, categories):
 ## their keys aren't checked. Under the deep ones (node paths, then property names) nothing is.
 const NAME_MAPS: PackedStringArray = ["radii", "bodies", "owners", "rules", "types", "categories", "bus_for",
-	"budgets", "per_clip", "loudness", "targets", "aliases", "groups_by", "areas_by", "do", "fields"]
-const NAME_MAPS_DEEP: PackedStringArray = ["change", "track", "values", "expect_values"]
+	"budgets", "per_clip", "loudness", "targets", "aliases", "groups_by", "areas_by", "do", "fields", "expect"]
+const NAME_MAPS_DEEP: PackedStringArray = ["change", "track", "values", "expect_values", "args"]
 
 
 ## Every quoted snake_case string in the addon's scripts and in core/*.py, comments left out: the keys

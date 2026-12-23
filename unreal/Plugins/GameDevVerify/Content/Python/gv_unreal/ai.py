@@ -11,6 +11,12 @@ def names(items):
     return isinstance(items, list) and all(isinstance(s, str) and s.strip() for s in items)
 
 
+def validate_tree(spec):
+    if (not isinstance(spec, dict) or set(spec) - {"asset", "tasks", "object_keys"} or not names([spec.get("asset")])
+            or not all(names(spec.get(k, [])) for k in ("tasks", "object_keys"))):
+        raise ValueError("each tree needs an asset path and optional lists of tasks and object_keys")
+
+
 def inspect_tree(spec):
     """Walk connected children from the root, excluding disconnected editor nodes."""
     tree = unreal.load_asset(spec["asset"])
@@ -79,7 +85,10 @@ def validate(checks, frames):
 
 
 def position(actor):
-    return play.metres(actor.get_actor_location())
+    at = play.metres(actor.get_actor_location())
+    if not all(number(x) for x in at):
+        raise ValueError("no usable position for %s: %s" % (actor.get_name(), at))
+    return at
 
 
 def feet(actor):
@@ -124,6 +133,7 @@ class Encounter:
         self.best_progress = 0.0
         self.reached = False
         self.complete = False
+        self.unreadable = None
 
     def ready(self, ticks):
         # UE locks navigation while opening the map. A rebuild requested then is silently skipped.
@@ -160,6 +170,9 @@ class Encounter:
             self.observed["pathfinding"] = path_result(path, goal)
 
     def damage(self, actor, amount, damage_type, instigator, causer):
+        if actor == self.target and not number(amount):  # an event's handler can't stop the run: the next frame does
+            self.unreadable = "the target took damage that isn't a number (%s) at frame %d" % (amount, self.run.frame)
+            return
         if actor == self.target and amount > 0 and (instigator == self.controller or causer == self.enemy):
             self.hits.append({"frame": self.run.frame, "damage": amount,
                               "range_m": math.dist(position(self.enemy), position(self.target))})
@@ -195,6 +208,8 @@ class Encounter:
             self.start(world)
         if self.enemy.get_controller() != self.controller:
             raise RuntimeError("enemy lost its AIController during the encounter")
+        if self.unreadable:
+            raise ValueError(self.unreadable)
         if self.adapter and hasattr(self.adapter, "tick"):
             self.adapter.tick(world, run.frame)
         if "behavior_tree" in self.checks:
@@ -270,6 +285,7 @@ def run(argv):
     records = []
     try:
         cfg = common.config(argv)
+        common.core("play_rules").check_shape(cfg)
         trees = cfg.get("trees", [])
         runs = cfg.get("runs", [cfg] if "scene" in cfg else [])
         if not isinstance(trees, list) or not isinstance(runs, list) or not (trees or runs):
@@ -279,9 +295,7 @@ def run(argv):
             return report(cfg, [], [], [common.finding("ai_tree_unavailable", "fail", "code",
                           "Runtime tree identity needs the GameDevVerifyAI editor plugin. Run gv-unreal ai with this config to build and load it.")])
         for spec in trees:
-            if (set(spec) - {"asset", "tasks", "object_keys"} or not names([spec.get("asset")])
-                    or not all(names(spec.get(k, [])) for k in ("tasks", "object_keys"))):
-                raise ValueError("each tree needs an asset path and optional lists of tasks and object_keys")
+            validate_tree(spec)
             ok, detail = inspect_tree(spec)
             records.append(dict(run=spec["asset"], kind="behavior_tree", passed=ok, detail=detail, expected=spec))
     except Exception as exc:

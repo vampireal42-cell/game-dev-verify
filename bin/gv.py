@@ -44,6 +44,11 @@ Usage: gv [--project DIR] <command> [args...]
   monkey CONFIG          random presses of the game's own actions from a seed: errors, NaN, leaving the world
   determinism CONFIG     the same seed and input twice: where the runs split
   bot CONFIG             a bot plays with the real controls toward each goal: reached, stuck, timed out
+  gameplay CONFIG        combat, damage, inventory, interaction and objectives: act, then measure what changed
+  travel CONFIG          scene changes: the right scene and player, and progress that must survive
+  ai CONFIG              an enemy's state, detection, path, chase and attacks, frame by frame
+  multiplayer CONFIG     a host and clients: replication, RPCs, server authority, player sync, desync
+  dedicated CONFIG       a dedicated server: what late joiners and returning players see
   brief FILE             grade a design brief's tagged lines: built / broken / missing / unchecked
   all [--skip a,b]       every check with a config in verify/ (verify/ui.json runs ui, ...): the GVTool checks
                          in one Godot launch, the rest one by one; a table at the end (+ --new, --only a,b)
@@ -118,6 +123,10 @@ TOOLS = {
     "determinism": ("play/determinism.tscn", "required", False),
     "bot": ("play/bot.tscn", "required", False),
 }
+# Checks the engine plays (play/observe.tscn) and core/play_rules.py judges.
+PLAYED = {"gameplay", "travel", "ai"}
+# Checks with every peer its own Godot (net/net_observe.tscn), run and judged by core/net_run.py.
+NETWORKED = {"multiplayer", "dedicated"}
 # Checks in the engine-neutral core (core/NAME.py), and whether they need a config.
 CORE_TOOLS = {"a11y": "required", "l10n": "optional"}
 # Play checks step physics as fast as the machine can: a minute of play in seconds.
@@ -139,7 +148,9 @@ DEMO = ["load --skip res://addons", "level res://examples/level/level.json", "an
         "handheld res://examples/handheld/handheld.json", "ui res://examples/ui/touch.json",
         "replay res://examples/replay/replay.json", "monkey res://examples/play/monkey.json",
         "determinism res://examples/play/determinism.json", "bot res://examples/play/bot.json",
-        "brief res://examples/brief/brief.md"]
+        "gameplay res://examples/gameplay/gameplay.json", "travel res://examples/travel/travel.json",
+        "ai res://examples/ai/ai.json", "multiplayer res://examples/multiplayer/multiplayer.json",
+        "dedicated res://examples/multiplayer/dedicated.json", "brief res://examples/brief/brief.md"]
 # A tool scene whose own script can't load never quits: stop as soon as Godot says so.
 ERROR_LINE = re.compile(r"SCRIPT ERROR: (Parse|Compile) Error|Failed to load script \"res://addons/game_dev_verify/")
 
@@ -429,7 +440,9 @@ def cmd_build(project, args):
     config = {}
     if args and not args[0].startswith("-"):
         path = args[0][len("res://"):] if args[0].startswith("res://") else args[0]
-        config = json.load(open(os.path.join(project, path), encoding="utf-8"))
+        config = read_object(project, path)
+        if config is None:
+            return 2
     config.update(build_run.config_args(args))
     exe = build_run.find_exe(project, config)
     if not exe:
@@ -606,7 +619,7 @@ def cmd_all(runner, project, args):
     extra = [a for a in ("--new", "--accept-known") if a in args]
     verify = os.path.join(project, "verify")
     configs = sorted(f[:-5] for f in os.listdir(verify) if f.endswith(".json")) if os.path.isdir(verify) else []
-    wanted = [c for c in configs if (c in TOOLS or c in CORE_TOOLS) and c not in skip and (not only or c in only)]
+    wanted = [c for c in configs if (c in TOOLS or c in CORE_TOOLS or c in PLAYED or c in NETWORKED) and c not in skip and (not only or c in only)]
     if not wanted:
         print("no configs in verify/ for any check (gv init PRESET writes them)", file=sys.stderr)
         return 2
@@ -723,6 +736,10 @@ def dispatch(project, command, args):
             return 2
         module = __import__(command)  # core/a11y.py, core/l10n.py
         return module.main([project] + args)
+    if command in NETWORKED:
+        return cmd_networked(runner, project, command, args)
+    if command in PLAYED:
+        return cmd_played(runner, project, command, args)
     if command == "changed":
         ref = args[0] if args else "HEAD"
         return runner.godot([ADDON + "/load_check/load_all.tscn", "--", "--changed", ref] + args[1:])
@@ -749,6 +766,104 @@ def dispatch(project, command, args):
     pre = ["--fixed-fps", "60"] if command in FIXED_FPS or (command == "replay" and "--record" not in rest) else []
     windowed = windowed or (command == "replay" and "--record" in rest)  # recording needs a person
     return runner.godot(pre + [ADDON + "/" + scene, "--"] + rest, windowed=windowed)
+
+
+def read_config(project, path):
+    """(a check's JSON config, ""), or (None, why it can't be read). PATH: res:// or a path in the project."""
+    full = os.path.join(project, path[len("res://"):] if path.startswith("res://") else path)
+    try:
+        with open(full, encoding="utf-8") as fh:
+            return json.load(fh), ""
+    except (OSError, ValueError) as e:
+        return None, "%s can't be read: %s" % (path, e)
+
+
+def read_object(project, path):
+    """A check's settings, or None after saying why not: they must be a JSON object."""
+    cfg, why = read_config(project, path)
+    if not why and not isinstance(cfg, dict):
+        why = "%s: the config must be a JSON object ({...}), not %s" % (path, type(cfg).__name__)
+    if why:
+        print(why, file=sys.stderr)
+    return None if why else cfg
+
+
+def refuse(project, command, args, why):
+    """The report of a check that can't play its config. Exit code 2: not run."""
+    import play_rules
+    import report as core_report
+    return core_report.finish(command, play_rules.config_error(command, why), {}, report_out(project, command, args))
+
+
+def missing_file(project):
+    """For the checks that play the game: which scene or adapter script of a config isn't in the project, or ""."""
+    def look(cfg, scenes):
+        adapters = [r["adapter"] for r in [cfg] + cfg.get("runs", []) if r.get("adapter")]
+        for what, path in [("scene", s) for s in scenes] + [("adapter", a) for a in adapters]:
+            inside = path[len("res://"):] if path.startswith("res://") else path
+            if "://" not in inside and not os.path.isfile(os.path.join(project, inside)):
+                return "%s: there is no %s in the project" % (what, path)
+        return ""
+    return look
+
+
+def report_out(project, command, args):
+    if "--out" in args[:-1]:
+        return os.path.abspath(args[args.index("--out") + 1])
+    return os.path.join(project, "reports", "gv", command + ".md")
+
+
+def cmd_played(runner, project, command, args):
+    """gameplay, travel, ai: Godot plays the config and writes down what it saw; core/play_rules.py judges it."""
+    import play_rules
+    if not args or args[0].startswith("-"):
+        print("usage: gv %s CONFIG" % command, file=sys.stderr)
+        return 2
+    cfg, why = read_config(project, args[0])
+    if why:
+        return refuse(project, command, args, why)
+    folder = os.path.join(project, "reports", "gv")
+    os.makedirs(folder, exist_ok=True)
+
+    def play(todo):
+        paths = [os.path.join(folder, "%s_%s.json" % (command, part)) for part in ("plan", "seen")]
+        if os.path.exists(paths[1]):
+            os.remove(paths[1])
+        with open(paths[0], "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(todo, fh)
+        rc = runner.godot(["--fixed-fps", "60", ADDON + "/play/observe.tscn", "--", "--check", command, "--plan", paths[0], "--obs", paths[1]])
+        try:
+            with open(paths[1], encoding="utf-8") as fh:
+                return json.load(fh)
+        except (OSError, ValueError):
+            print("Godot stopped before writing what it saw (exit %s)" % rc, file=sys.stderr)
+            return None
+
+    return play_rules.run(command, project, cfg, play, report_out(project, command, args), missing_file(project))
+
+
+def cmd_networked(runner, project, command, args):
+    """multiplayer, dedicated: a server and clients on this PC, each its own headless Godot."""
+    import net_run
+    if not args or args[0].startswith("-"):
+        print("usage: gv %s CONFIG" % command, file=sys.stderr)
+        return 2
+    cfg, why = read_config(project, args[0])
+    if why:
+        return refuse(project, command, args, why)
+    config = args[0] if args[0].startswith("res://") else "res://" + args[0].replace("\\", "/")
+
+    def launch(peer):
+        exe = runner.exe if os.path.isfile(runner.exe) else shutil.which(runner.exe)
+        return [exe, "--headless", "--path", project, "--log-file", peer["log"], ADDON + "/net/net_observe.tscn", "--", "--config", config,
+                "--label", peer["label"], "--role", peer["role"], "--index", str(peer["index"]), "--first", str(peer["first"]),
+                "--port", str(peer["connect_port"]), "--dir", peer["dir"], "--room", str(peer["room"])]
+
+    def ready():
+        runner.check_exe()
+        return True
+
+    return net_run.run(command, project, cfg, launch, report_out(project, command, args), missing_file(project), ready)
 
 
 def soak_seconds(project, rest):

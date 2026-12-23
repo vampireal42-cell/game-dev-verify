@@ -1,79 +1,26 @@
 """Multiplayer contracts on a listen server and its PIE clients. See docs/unreal.md."""
 import json
-import math
 
 import unreal
 
 from gv_unreal import common, coop, play, save
-from gv_unreal.gameplay import number
 
-KINDS = ("replication", "authority", "rpc", "player_sync", "desync")
-
-
+# The config rules and the judging are core/net_rules.py's, the same for Godot and Unity.
 def validate(cfg):
-    clients = cfg.get("clients", 1)
-    if type(clients) is not int or clients < 1:
-        raise ValueError("clients must be a positive integer")
-    peers = {"host"} | {"client%d" % i for i in range(1, clients + 1)}
-    if not cfg.get("scene") or not isinstance(cfg.get("steps"), list) or not cfg["steps"]:
-        raise ValueError("provide a scene and nonempty steps")
-    for option in ("connect_timeout", "total_timeout"):
-        if not number(cfg.get(option, 1)) or cfg.get(option, 1) <= 0:
-            raise ValueError("%s must be positive" % option)
-    network = cfg.get("network", {})
-    if not isinstance(network, dict) or any(k not in ("latency_ms", "jitter_ms", "loss") or
-                                            not number(v) or v < 0 or (k == "loss" and v > 1)
-                                            for k, v in network.items()):
-        raise ValueError("network expects nonnegative latency_ms, jitter_ms and loss between 0 and 1")
-    names = set()
-    for step in cfg["steps"]:
-        name, kind = step.get("name"), step.get("kind")
-        if not isinstance(name, str) or not name.strip() or name in names or kind not in KINDS:
-            raise ValueError("each step needs a unique name and a kind from %s" % ", ".join(KINDS))
-        names.add(name)
-        options = {"authority": {"actor", "key"}, "replication": {"key", "value"},
-                   "rpc": {"key", "on", "value", "exclusive"}, "desync": {"key"}, "player_sync": set()}
-        unknown = set(step) - {"name", "kind", "frames", "stable_frames", "tolerance", "do", "args"} - options[kind]
-        if unknown:
-            raise ValueError("%s has unknown settings %s" % (name, sorted(unknown)))
-        frames = step.get("frames", cfg.get("frames", 90))
-        stable = step.get("stable_frames", cfg.get("stable_frames", 5))
-        tol = step.get("tolerance", 0)
-        if type(frames) is not int or type(stable) is not int or not 1 <= stable <= frames:
-            raise ValueError("%s needs integer frames >= stable_frames >= 1" % name)
-        if not number(tol) or tol < 0:
-            raise ValueError("%s needs a nonnegative tolerance" % name)
-        actions = step.get("do", {})
-        if (not isinstance(actions, dict) or len(actions) > 1 or set(actions) - peers
-                or any(not isinstance(a, str) or not a.strip() for a in actions.values())):
-            raise ValueError("%s needs one known action peer" % name)
-        sender = next(iter(actions), None)
-        if actions and (not cfg.get("adapter") or not isinstance(step.get("args", {}), dict)):
-            raise ValueError("%s needs an adapter and optional args object" % name)
-        if kind != "player_sync" and (kind != "authority" or actions or "key" in step):
-            key = step.get("key")
-            if not isinstance(key, str) or not key.strip():
-                raise ValueError("%s needs a state key" % name)
-            if key.startswith("players.") and (len(key.split(".")) < 3 or key.split(".")[1] not in peers):
-                raise ValueError("%s needs players.PEER.FIELD" % name)
-            if ":" not in key and not key.startswith("players.") and not cfg.get("adapter"):
-                raise ValueError("%s needs an adapter for %s" % (name, key))
-        if kind == "authority":
-            actor = step.get("actor")
-            if not isinstance(actor, str) or not actor.strip() or sender == "host":
-                raise ValueError("%s needs an actor and only clients may attempt a guarded action" % name)
-            if actor.startswith("players.") and actor[8:] not in peers:
-                raise ValueError("%s needs a connected player label" % name)
-        if kind == "replication" and sender != "host":
-            raise ValueError("%s needs a host action" % name)
-        if kind in ("rpc", "replication") and step.get("value") is None:
-            raise ValueError("%s needs a new expected value" % name)
-        if kind == "rpc":
-            receiver = step.get("on")
-            if not sender or receiver not in peers or (sender == "host") == (receiver == "host"):
-                raise ValueError("%s needs one client and the host as opposite RPC endpoints" % name)
-            if type(step.get("exclusive", False)) is not bool:
-                raise ValueError("%s needs a boolean exclusive" % name)
+    common.core("net_rules").validate_multiplayer(cfg)
+
+
+def matches(actual, expected, tolerance):
+    return common.core("play_rules").same(actual, expected, tolerance)
+
+
+def player_problem(states, ids, tolerance):
+    """Match pawns by replicated PlayerState ID. PlayerArray order differs between worlds."""
+    return common.core("net_rules").player_problem(states, ids, tolerance)
+
+
+def problem(step, before, states, ids, settled=True):
+    return common.core("net_rules").problem(step, before, states, ids, settled)
 
 
 def player_id(state):
@@ -97,71 +44,6 @@ def roster(world):
                         "pawn": pawn.get_class().get_path_name() if pawn else None,
                         "position": play.metres(pawn.get_actor_location()) if pawn else None}
     return players
-
-
-def player_problem(states, ids, tolerance):
-    """Match pawns by replicated PlayerState ID. PlayerArray order differs between worlds."""
-    for peer, players in states.items():
-        if set(players) != set(ids.values()):
-            return "%s roster %s differs from connected IDs %s" % (peer, sorted(players), sorted(ids.values()))
-        for owner, key in ids.items():
-            copy = players[key]
-            if not copy["pawn"] or copy["local"] != (owner == peer):
-                return "%s has missing pawn or wrong ownership for %s (ID %s)" % (peer, owner, key)
-            host = states["host"].get(key)
-            if not host or not host["pawn"] or (copy["name"], copy["pawn"]) != (host["name"], host["pawn"]):
-                return "%s disagrees with host on name or pawn class for %s (ID %s)" % (peer, owner, key)
-            distance = math.dist(copy["position"], host["position"])
-            if not math.isfinite(distance) or distance > tolerance:
-                return "%s sees %s (ID %s) %.3f m from the host position (limit %g m)" % (
-                    peer, owner, key, distance, tolerance)
-    return ""
-
-
-def matches(actual, expected, tolerance):
-    if actual is None or expected is None:
-        return False
-    if number(actual) and number(expected):
-        return abs(actual - expected) <= tolerance
-    if type(actual) is not type(expected):
-        return False
-    if isinstance(actual, dict):
-        return actual.keys() == expected.keys() and all(matches(actual[k], v, tolerance) for k, v in expected.items())
-    if isinstance(actual, list):
-        return len(actual) == len(expected) and all(matches(a, b, tolerance) for a, b in zip(actual, expected))
-    return actual == expected
-
-
-def problem(step, before, states, ids):
-    kind = step["kind"]
-    if set(states) != set(ids) or set(before) != set(ids):
-        return "missing peer observation"
-    if kind == "player_sync":
-        return player_problem(states, ids, step.get("tolerance", 0.1))
-    tol = step.get("tolerance", 0)
-    key = step.get("key")
-    for peer, actual in states.items():
-        old = before[peer]
-        if kind == "authority":
-            if any(not s["replicates"] or s["authority"] != (peer == "host") for s in (old, actual)):
-                return "%s has incorrect authority or replication on %s" % (peer, step["actor"])
-            if key and (not matches(actual["value"], old["value"], tol)
-                        or not matches(old["value"], before["host"]["value"], tol)):
-                return "%s protected %s changed or disagreed with the host (%r -> %r)" % (peer, key, old["value"], actual["value"])
-        elif kind == "desync":
-            if actual is None:
-                return "%s has no value for %s" % (peer, key)
-            if not matches(actual, states["host"], tol):
-                return "%s has %s=%r, host has %r" % (peer, key, actual, states["host"])
-        elif kind == "rpc" and peer != step["on"]:
-            if step.get("exclusive") and not matches(actual, old, tol):
-                return "%s also changed %s (%r -> %r)" % (peer, key, old, actual)
-        else:
-            if old is None or matches(old, step["value"], tol):
-                return "%s lacks a distinct baseline for %s (was %r)" % (peer, key, old)
-            if not matches(actual, step["value"], tol):
-                return "%s has %s=%r, expected %r after %r" % (peer, key, actual, step["value"], old)
-    return ""
 
 
 def role(peer):
@@ -233,11 +115,12 @@ class Multiplayer(coop.Session):
             self.stage = "observe"
         else:
             self.frame += 1
-        # Authority must hold throughout. Other changes may take time to reach clients.
-        if step["kind"] != "authority" and self.frame <= frames - stable:
+        # Some things must hold throughout (net_rules.whole_window). Other changes may take time to reach clients.
+        settled = self.frame > frames - stable
+        if not settled and not common.core("net_rules").whole_window(step):
             return
         states = self.sample(worlds, step)
-        reason = problem(step, self.before, states, self.ids)
+        reason = problem(step, self.before, states, self.ids, settled)
         if reason and self.failure is None:
             self.failure = (self.frame, reason, states)
         if self.frame < frames:

@@ -4,7 +4,6 @@ import re
 import unreal
 
 from gv_unreal import common, multiplayer, play, save
-from gv_unreal.gameplay import number
 
 
 def map_path(world):
@@ -18,39 +17,9 @@ def member(key):
 
 
 def validate(cfg):
-    scene, steps, change = cfg.get("scene"), cfg.get("steps"), cfg.get("change", {})
-    if not isinstance(scene, str) or not scene.startswith("/") or not isinstance(steps, list) or not steps:
-        raise ValueError("provide a starting map package and nonempty steps")
-    if not isinstance(change, dict) or any(not member(k) or v is None for k, v in change.items()):
-        raise ValueError("change must map Actor:property keys to values")
-    names, used = set(), set()
-    for step in steps:
-        if set(step) - {"name", "to", "call", "expect", "preserve", "pawn_class", "tolerance", "stable_frames", "frames"}:
-            raise ValueError("unknown travel step setting")
-        name, dest = step.get("name"), step.get("to")
-        if not isinstance(name, str) or not name.strip() or name in names:
-            raise ValueError("each transition needs a unique name")
-        names.add(name)
-        if not isinstance(dest, str) or not dest.startswith("/") or "." in dest or dest == scene:
-            raise ValueError("to must name a different map package")
-        scene = dest
-        if "call" in step and not member(step["call"]):
-            raise ValueError("call requires Actor:Function")
-        if "pawn_class" in step and not str(step["pawn_class"]).startswith("/"):
-            raise ValueError("pawn_class requires a full class path")
-        expect, keep = step.get("expect", {}), step.get("preserve", [])
-        if not isinstance(expect, dict) or any(not member(k) or v is None for k, v in expect.items()):
-            raise ValueError("expect must map Actor:property keys to values")
-        if not isinstance(keep, list) or any(k not in change or k in expect for k in keep):
-            raise ValueError("preserve needs keys from change, separate from expect")
-        used.update(keep)
-        frames, stable = step.get("frames", 300), step.get("stable_frames", 5)
-        if type(frames) is not int or type(stable) is not int or not 1 <= stable <= frames:
-            raise ValueError("require integer frames >= stable_frames >= 1")
-        if not number(step.get("tolerance", 0)) or step.get("tolerance", 0) < 0:
-            raise ValueError("tolerance must be nonnegative")
-    if used != set(change):
-        raise ValueError("each change needs a preserve assertion on arrival")
+    common.core("play_rules").validate_travel(cfg, extra=("pawn_class",), scene_ok=lambda s: isinstance(s, str) and s.startswith("/") and "." not in s)
+    if any("pawn_class" in step and not str(step["pawn_class"]).startswith("/") for step in cfg["steps"]):
+        raise ValueError("pawn_class requires a full class path")
 
 
 class Travel:

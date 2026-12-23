@@ -1,7 +1,7 @@
 {
   "name": "GameDevVerify.Editor",
   "rootNamespace": "GameDevVerify",
-  "references": [],
+  "references": ["GameDevVerify.Runtime"],
   "includePlatforms": [
     "Editor"
   ],

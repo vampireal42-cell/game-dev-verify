@@ -1,0 +1,12 @@
+{
+  "scene": "res://examples/travel/town.tscn",
+  "player": "group:player",
+  "change": {"/root/ExampleProgress:gold": 250, "Chest:opened": true},
+  "steps": [
+    {"name": "leave town", "to": "res://examples/travel/cave.tscn", "call": "Town:leave",
+     "player_type": "res://examples/travel/hero.tscn",
+     "expect": {"/root/ExampleProgress:gold": 250, "/root/ExampleProgress:visits": 1}},
+    {"name": "return to town", "to": "res://examples/travel/town.tscn",
+     "preserve": ["/root/ExampleProgress:gold", "Chest:opened"], "expect": {"/root/ExampleProgress:visits": 2}}
+  ]
+}

@@ -38,7 +38,7 @@ VERSION = version()
 PROJECT = os.path.abspath(os.environ.get("GV_PROJECT", os.getcwd()))
 GODOT = os.environ.get("GODOT", "C:/Tools/Godot/Godot_v4.7.2-stable_win64_console.exe")
 TIMEOUT = int(os.environ.get("GV_TIMEOUT", "600"))
-GV_COMMANDS = ["import", "load", "changed", "test", "pieces", "level", "coop", "perf", "scenarios", "flaky", "soak",
+GV_COMMANDS = ["import", "gameplay", "travel", "ai", "multiplayer", "dedicated", "load", "changed", "test", "pieces", "level", "coop", "perf", "scenarios", "flaky", "soak",
                "anim", "sheet", "map", "health", "data", "assets", "ui", "audio", "rpc", "check"]
 EYES_COMMANDS = ["ping", "tree", "get", "set", "call", "input", "hold", "wait", "snapshot", "record_start", "record_stop", "replay"]
 

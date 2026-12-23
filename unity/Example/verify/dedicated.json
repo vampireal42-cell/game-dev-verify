@@ -1,0 +1,12 @@
+{
+  "scene": "Assets/Scenes/Match.unity",
+  "adapter": "MatchAdapter",
+  "player_name": "MatchPlayer.playerName",
+  "clients": 1,
+  "frames": 40,
+  "steps": [
+    {"name": "join after unlock", "kind": "late_join", "do": "unlock", "expect": {"open": true, "round": 1}},
+    {"name": "return after checkpoint", "kind": "reconnect", "client": "client2", "do": "advance",
+     "expect": {"door_x": 5, "round": 2}}
+  ]
+}

@@ -1,7 +1,7 @@
 {
   "name": "GameDevVerify.Netcode",
   "rootNamespace": "GameDevVerify",
-  "references": ["Unity.Netcode.Runtime", "Unity.Networking.Transport"],
+  "references": ["GameDevVerify.Runtime", "Unity.Netcode.Runtime", "Unity.Networking.Transport"],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,

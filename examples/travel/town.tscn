@@ -1,0 +1,13 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://examples/travel/town.gd" id="1_town"]
+[ext_resource type="Script" path="res://examples/save/chest.gd" id="2_chest"]
+[ext_resource type="PackedScene" path="res://examples/travel/hero.tscn" id="3_hero"]
+
+[node name="Town" type="Node3D"]
+script = ExtResource("1_town")
+
+[node name="Chest" type="Node3D" parent="."]
+script = ExtResource("2_chest")
+
+[node name="Hero" parent="." instance=ExtResource("3_hero")]

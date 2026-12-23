@@ -89,7 +89,7 @@ Each step records a baseline, runs its action once on the selected peer, then ob
 Use `host`, `client1`, `client2` and so on. The default window is 90 frames at 60 Hz. The last
 five frames must all pass. Override `frames` or `stable_frames` globally or per step. Authority
 checks run immediately after the action and on every frame, so a later server correction cannot
-hide a protected write. Increase the window for slower connections. The optional `network` object
+hide a protected write. An `exclusive` RPC watches every other peer the same way. At most 32 clients. Increase the window for slower connections. The optional `network` object
 accepts `latency_ms`, `jitter_ms` and `loss` (0 to 1). The default connection and total timeouts
 are 20 and 120 wall-clock seconds.
 
@@ -97,7 +97,7 @@ are 20 and 120 wall-clock seconds.
 |---|---|
 | `replication` | A host action must change the specified key to the expected value on the host and every client. A missing baseline or one already at the expected value fails. |
 | `authority` | The actor must replicate and have authority only on the host. Use an Outliner label or `players.client1` for that player's PlayerState. With a client action, specify a protected key that must stay unchanged across peers. |
-| `rpc` | A client action must produce the expected change on the host, or a host action on the named client. Set `exclusive` to true to require every other peer's value to stay unchanged. This tests the observable effect of a game RPC. The separate `rpc` command reviews C++ declarations. |
+| `rpc` | A client action must produce the expected change on the host, or a host action on the named client. Set `exclusive` to true to require every other peer's value to stay unchanged on every frame, so a wrong recipient that is put right a moment later still fails. Only the value of `key` is seen: an RPC that changes nothing readable goes unnoticed. This tests the observable effect of a game RPC. The separate `rpc` command reviews C++ declarations. |
 | `player_sync` | All peers must see the connected player IDs, names, pawn classes and correct local ownership. Pawn positions must match the host within `tolerance` metres (default 0.1). Roster order can differ. |
 | `desync` | Each client must agree with the host on a key, including nested lists and dictionaries. Numeric tolerance applies to each component and defaults to zero. Missing values fail. |
 

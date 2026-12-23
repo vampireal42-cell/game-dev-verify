@@ -1,0 +1,26 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://examples/multiplayer/arena.gd" id="1_arena"]
+[ext_resource type="Script" path="res://examples/multiplayer/door.gd" id="2_door"]
+
+[sub_resource type="SceneReplicationConfig" id="Sync"]
+properties/0/path = NodePath(".:open")
+properties/0/spawn = true
+properties/0/replication_mode = 2
+properties/1/path = NodePath(".:position")
+properties/1/spawn = true
+properties/1/replication_mode = 2
+
+[node name="Arena" type="Node3D"]
+script = ExtResource("1_arena")
+
+[node name="Runners" type="Node3D" parent="."]
+
+[node name="Spawner" type="MultiplayerSpawner" parent="."]
+spawn_path = NodePath("../Runners")
+
+[node name="Door" type="Node3D" parent="."]
+script = ExtResource("2_door")
+
+[node name="Sync" type="MultiplayerSynchronizer" parent="Door"]
+replication_config = SubResource("Sync")

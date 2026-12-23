@@ -82,19 +82,20 @@ Unreal is the main focus and gets new checks first.
 |---|:-:|:-:|:-:|
 | Levels, animation, UI, physics, saves, performance | ✓ | ✓ | ✓ |
 | Co-op | ✓ | ✓ | ✓ |
-| Gameplay, enemy AI, level travel | ✓ | | |
-| Server authority, dedicated servers | ✓ | | |
+| Gameplay, enemy AI, level travel | ✓ | ✓ | ✓ |
+| Server authority, dedicated servers | ✓ | ✓ | ✓ |
 | Blueprints and Gameplay Ability System | ✓ | n/a | n/a |
 | 2D games | | ✓ | ✓ |
 
-[Every check on every engine](docs/engines.md)
+Fights, enemy AI, level travel and multiplayer are judged by the same rules on all three:
+[how to set those up](docs/play-checks.md). [Every check on every engine](docs/engines.md)
 
 ## Can you trust it?
 
-- **It's tested against known bugs.** Each engine has an example project with bugs planted in it, 257 in total. A missed
+- **It's tested against known bugs.** Each engine has an example project with bugs planted in it, 302 in total. A missed
   bug or a false alarm fails [our own tests](docs/testing.md).
-- **Agents can't talk their way past it.** The skills forbid loosening a limit to pass, and a check that looked at
-  nothing never counts as a pass.
+- **Agents can't talk their way past it.** The skills forbid loosening a limit to pass. A check that looked at nothing,
+  or couldn't read a value it needed, never counts as a pass.
 - **It has limits.** It can't tell you whether the game is fun or looks good, and it needs your numbers, such as player
   size and jump height. If it gets something wrong, [tell us](https://github.com/vampireal42-cell/game-dev-verify/issues).
 

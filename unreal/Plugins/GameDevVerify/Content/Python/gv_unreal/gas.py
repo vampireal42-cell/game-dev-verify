@@ -8,7 +8,7 @@ FIELDS = ("attribute", "tag", "stacks")
 
 
 def validate(step, adapter):
-    if not isinstance(step.get("name"), str) or not step["name"].strip():
+    if not isinstance(step, dict) or not isinstance(step.get("name"), str) or not step["name"].strip():
         raise ValueError("each step needs a name")
     if set(step) - {"name", "activate", "do", "args", "wait_frames", "expect"}:
         raise ValueError("unknown ability step setting")

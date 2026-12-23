@@ -4,56 +4,14 @@ import json
 import unreal
 
 from gv_unreal import common, coop, multiplayer, play
-from gv_unreal.gameplay import number
 
 
 def validate(cfg):
-    clients = cfg.get("clients", 1)
-    if type(clients) is not int or clients < 1:
-        raise ValueError("clients must be a positive integer")
-    if not cfg.get("scene") or not cfg.get("adapter") or not isinstance(cfg.get("steps"), list) or not cfg["steps"]:
-        raise ValueError("provide a scene, adapter and nonempty steps")
-    for key in ("connect_timeout", "total_timeout"):
-        if not number(cfg.get(key, 1)) or cfg.get(key, 1) <= 0:
-            raise ValueError("invalid " + key)
-    if cfg.get("network"):
-        raise ValueError("dedicated does not support network emulation")
-    frames, stable = cfg.get("frames", 90), cfg.get("stable_frames", 5)
-    if type(frames) is not int or type(stable) is not int or not 1 <= stable <= frames:
-        raise ValueError("require integer frames >= stable_frames >= 1")
-    names = set()
-    for step in cfg["steps"]:
-        name = step.get("name")
-        if not isinstance(name, str) or not name.strip() or name in names:
-            raise ValueError("each step needs a unique name")
-        names.add(name)
-        if set(step) - {"kind", "name", "client", "do", "args", "expect", "tolerance"}:
-            raise ValueError("unknown step setting in " + name)
-        if step.get("kind") == "late_join" and "client" not in step:
-            clients += 1
-        elif step.get("kind") != "reconnect" or step.get("client") not in [
-                "client%d" % (i + 1) for i in range(clients)]:
-            raise ValueError("use late_join or reconnect with an existing client")
-        if not isinstance(step.get("do"), str) or not step["do"].strip() or not isinstance(step.get("args", {}), dict):
-            raise ValueError("expected a server action and optional args object")
-        expected = step.get("expect")
-        if not isinstance(expected, dict) or not expected or any(not k or v is None for k, v in expected.items()):
-            raise ValueError("expect must map changed state keys to non-null values")
-        json.dumps(expected, allow_nan=False)
-        if not number(step.get("tolerance", 0)) or step.get("tolerance", 0) < 0:
-            raise ValueError("invalid tolerance")
+    common.core("net_rules").validate_dedicated(cfg)
 
 
 def check_values(step, before, observed):
-    for key, value in step["expect"].items():
-        tol = step.get("tolerance", 0)
-        if before.get(key) is None or multiplayer.matches(before[key], value, tol):
-            yield key, "missing or unchanged server baseline for %s" % key
-            continue
-        bad = ["%s saw %r" % (peer, state.get(key)) for peer, state in observed.items()
-               if not multiplayer.matches(state.get(key), value, tol)]
-        if bad:
-            yield key, "%s expected %r, %s" % (key, value, ", ".join(bad))
+    return common.core("net_rules").check_values(step, before, observed)
 
 
 class Dedicated(coop.Session):

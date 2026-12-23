@@ -41,16 +41,16 @@ skills; the reports, exit codes, dashboard, known findings, design-brief grader 
 | `replay` | ✅ | ✅ | ✅ |
 | `monkey` | ✅ | ✅ | ✅ |
 | `bot` | ✅ | ✅ | ✅ |
-| `ai` | — | — | ✅ |
+| `ai` | ✅ | ✅ | ✅ |
 | `blueprint` | — | — | ✅ |
-| `gameplay` | — | — | ✅ |
+| `gameplay` | ✅ | ✅ | ✅ |
 | `determinism` | ✅ | ✅ | ✅ |
-| `multiplayer` | — | — | ✅ |
-| `dedicated` | — | — | ✅ |
+| `multiplayer` | ✅ | ✅ | ✅ |
+| `dedicated` | ✅ | ✅ | ✅ |
 | `gas` | — | — | ✅ |
 | `gas_prediction` | — | — | ✅ |
 | `gas_batch` | — | — | ✅ |
-| `travel` | — | — | ✅ |
+| `travel` | ✅ | ✅ | ✅ |
 | `coop` | ✅ | ✅ | ✅ |
 | `save` | ✅ | ✅ | ✅ |
 | `export` | ✅ | ✅ | ✅ |
@@ -126,6 +126,8 @@ in the shared format. [unity/Example](../unity/Example) is a Unity 6 project wit
 | `assets` | Models (size per type, centimetres, lying down, pivot, triangles, materials, collision), textures (size, power of two, mipmaps, pixel art), a credits row per asset (the Godot asset audit's config) |
 | `audio` | Unity hands each clip's samples to `core/audio.py` (loudness and peaks, shared with any engine); in Unity: 3D rolloff heard everywhere or out of range, mixer groups, unused sounds |
 | `monkey`, `determinism`, `replay`, `bot` | Real play mode in batch mode (the run's state survives the script reload in a file); fixed frame time and seed; virtual Input System devices; errors, NaN, falling out, snapshots. A recorder in the editor menu writes replays; the bot steers the move stick along a NavMesh baked in memory |
+| `gameplay`, `travel`, `ai` | [Play checks](play-checks.md) in the same play mode: Unity writes down what it saw, `core/play_rules.py` judges it, as on Godot |
+| `multiplayer`, `dedicated` | [Networking](play-checks.md#multiplayer) with Netcode for GameObjects: every peer a built player, run and judged by `core/net_run.py`, as on Godot |
 | `perf`, `soak` | The same play mode with the monkey's random inputs. perf: main-thread time per frame (batch mode doesn't render, so the GPU isn't measured), the slowest 5% against a budget, hitches; the runner's own time is taken off; garbage per frame is a note only (the editor makes ~11 KB a frame of its own). soak: game time at 60 frames a second, sampled: GameObjects climbing steadily fail; memory and frame time growing late warn; shorter than `min_seconds` is never a pass |
 | `a11y`, `l10n` | The shared core's, no editor: colours, and PO translation tables (`Assets/**/*.po` by default) |
 | `startup` | Each scene opened after an empty one: load time, memory added, texture memory as imported, the biggest files (scripts left out). The editor's load, not a build's: for comparing scenes |

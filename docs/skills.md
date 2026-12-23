@@ -16,6 +16,7 @@ Claude Code skills, in [skills/](../skills/):
 | `gv-assets` | After importing models, textures or sounds. |
 | `gv-regression` | After visual, level or movement changes: screenshots, input replay, the dashboard. |
 | `gv-playtest` | After changing controls, movement or levels; "playtest it"; replays or netcode drifting apart. |
+| `gv-gameplay` | After changing combat, inventory, objectives, scene changes, enemy AI or networking; lost progress; players seeing different things. |
 | `gv-systems` | Save/load, physics, input map, export and accessibility: when a player reports a lost save, a bullet through a wall, a dead key or colours they can't tell apart; before a release. |
 | `gv-coop-smoke` | After changing networking. |
 | `gv-perf` | After adding per-frame work, or when it's slow. |

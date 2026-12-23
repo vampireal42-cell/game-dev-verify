@@ -70,6 +70,7 @@ namespace GameDevVerify
             Register("bot", (a, c) => new BotCheck(a, c));
             Register("perf", (a, c) => new PerfCheck(a, c));
             Register("soak", (a, c) => new SoakCheck(a, c));
+            foreach (string name in new[] { "gameplay", "travel", "ai" }) Register(name, (a, c) => new ObserveCheck(name, c));
             // Only a batch run started by gv-unity carries on: an editor someone works in never does.
             if (Application.isBatchMode && Gv.Args().Length > 0 && File.Exists(StatePath))
                 EditorApplication.update += Tick;
@@ -139,7 +140,7 @@ namespace GameDevVerify
                     EditorSceneManager.OpenScene(plan.Scene, OpenSceneMode.Single);
                     st["stage"] = "entering";
                     Save(st);
-                    Gv.Print($"  run {run + 1} of {check.Runs}: {plan.Scene}, {plan.Frames} frames, seed {plan.Seed}");
+                    Gv.Print($"  run {run + 1} of {check.Runs}: {plan.Scene}, {(plan.Frames < int.MaxValue ? plan.Frames + " frames, " : "")}seed {plan.Seed}");
                     EditorApplication.EnterPlaymode();
                 }
                 else if (stage == "entering" && EditorApplication.isPlaying && session == null)

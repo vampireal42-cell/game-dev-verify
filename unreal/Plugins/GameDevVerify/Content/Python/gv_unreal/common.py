@@ -27,8 +27,11 @@ def tools_dir():
 
 def core_dir():
     """GV_CORE (gv-unreal passes it), else the project's tools/core, else this checkout's core/."""
-    for d in (os.environ.get("GV_CORE", ""), os.path.join(project(), "tools", "core"), os.path.join(CHECKOUT, "core")):
-        if d and os.path.isfile(os.path.join(d, "report.py")):
+    given = os.environ.get("GV_CORE", "")
+    if given and os.path.isfile(os.path.join(given, "report.py")):
+        return given
+    for d in (os.path.join(project(), "tools", "core"), os.path.join(CHECKOUT, "core")):
+        if os.path.isfile(os.path.join(d, "report.py")):
             return d
     return ""
 

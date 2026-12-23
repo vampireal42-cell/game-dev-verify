@@ -636,6 +636,22 @@ def needs_tree_plugin(project, args):
         return False  # The editor reports invalid configs.
 
 
+def config_problem(project, command, args):
+    """Checks the config of a check that plays the game before any editor starts (core/unreal_config.py). None when it
+    can be played, else the exit code after writing the report."""
+    unreal_config = core_module("unreal_config")
+    plugin = plugin_dir(project)
+    if command not in unreal_config.CHECKS or not plugin:
+        return None
+    path = args[args.index("--config") + 1] if "--config" in args[:-1] else args[0] if args and not args[0].startswith("-") else ""
+    if not path:
+        print("usage: gv-unreal %s verify/%s.json" % (command, command), file=sys.stderr)
+        return 2
+    cfg, why = gv.read_config(project, path)
+    why = why or unreal_config.problem(os.path.join(plugin, "Content", "Python"), command, cfg)
+    return gv.refuse(project, command, args, why) if why else None
+
+
 def build_tree_plugin(unreal, project, timeout):
     return build_editor_plugin(unreal, project, timeout, "AI", "GVTree")
 
@@ -1016,7 +1032,9 @@ def cmd_build(project, args):
     import build_run
     config = {}
     if args and not args[0].startswith("-"):
-        config = json.load(open(os.path.join(project, args[0]), encoding="utf-8"))
+        config = gv.read_object(project, args[0])
+        if config is None:
+            return 2
     config.update(build_run.config_args(args))
     if not config.get("exe") and ("--make" in args or measure_stale(project)):
         ok, why = make_measure_build(project, 7200)
@@ -1286,6 +1304,9 @@ def main(argv):
         return 2
     if os.path.exists(marker):
         os.remove(marker)
+    refused = config_problem(project, command, args)
+    if refused is not None:
+        return finish(project, command, args, refused)
     unreal, note = find_unreal(project)
     if not unreal:
         print(note, file=sys.stderr)

@@ -1,0 +1,29 @@
+{
+  "scene": "res://examples/ai/arena.tscn",
+  "adapter": "res://examples/ai/guard_adapter.gd",
+  "enemy": "Guard",
+  "target": "Player",
+  "frames": 150,
+  "runs": [
+    {"name": "working guard", "checks": {
+      "state": {"key": "Guard:state", "value": "attack", "from_frame": 130},
+      "detection": {"key": "Guard:enemy", "value": "Player"},
+      "pathfinding": true,
+      "chase": {"min_progress_m": 5, "within_m": 1.5},
+      "attack": {"health": "Player:health", "min_damage": 15, "max_range_m": 1.5}}},
+    {"name": "stopped guard", "args": {"state": "off"}, "frames": 30,
+     "checks": {"state": {"key": "Guard:state", "value": "chase", "from_frame": 5}}},
+    {"name": "short sight", "args": {"sight": 1}, "frames": 60, "checks": {"detection": {"key": "Guard:enemy"}}},
+    {"name": "sealed pen", "args": {"pen": true, "sight": 5}, "frames": 60, "checks": {
+      "pathfinding": true,
+      "detection": {"key": "Guard:enemy", "expected": false},
+      "attack": {"health": "Player:health", "expected": false}}},
+    {"name": "frozen guard", "args": {"speed": 0}, "checks": {
+      "chase": {"min_progress_m": 3},
+      "attack": {"health": "Player:health", "expected": false}}},
+    {"name": "health that can't be read for a moment", "args": {"speed": 0, "blink": 10}, "frames": 30, "checks": {
+      "attack": {"health": "player_health", "expected": false}}},
+    {"name": "melee from across the room", "args": {"reach": 9}, "checks": {
+      "attack": {"health": "Player:health", "min_damage": 15, "max_range_m": 1.5}}}
+  ]
+}

@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Godot and Unity have the deeper play checks that only Unreal had: `gameplay`, `travel`, `ai`, `multiplayer` and
+  `dedicated`. The rules are written once (core/play_rules.py, core/net_rules.py) and every engine is held to them; each
+  engine's example has the same planted bugs. On Godot and Unity every network peer is its own process, and
+  `"network"` puts lag, jitter and packet loss between them. See docs/play-checks.md.
+
+- ai: missing data no longer passes. A "never hit" or "never seen" needs a reading on every frame, and a missing, empty,
+  NaN or infinite one fails with the key and the frame. Damage is measured from the moment before the game runs.
+
+- multiplayer: an `exclusive` RPC that reaches the wrong player for even one frame fails, on all three engines. Only the
+  last few frames were judged before. The one it's meant for may still get it late.
+
+- gv-unity builds the players for `multiplayer`, `dedicated` and `coop` again exactly when their contents changed. Before,
+  a deleted, renamed or reverted file, or a copy with an old date, left a stale player in use; `coop` never noticed at all.
+
+- Configs of the play checks are read before anything starts, on every engine: a mistake gives a report that names the
+  setting, exit code 2. At most 32 clients, late joiners included.
+
 - gv-unreal doctor names what would stop the checks, with the fix for each: engine, plugins, Visual Studio, Windows SDK,
   the project's build settings and disk space. It starts no editor.
 
@@ -29,7 +46,7 @@
 
 - audio (Unreal) reports a sound with no attenuation once per kind of actor, and only warns when it waits to be played.
 
-- nightly.py says what changed since the last report.
+- nightly.py says what changed since the last report, and on Windows runs Godot's steps in Git's bash, not WSL's.
 
 - load, health and map (Unreal) understand maps that save each placed actor in a file of its own (One File Per Actor,
   World Partition). load reported every such file as a broken asset: 1632 false failures on Epic's Stack'O'Bot. It now

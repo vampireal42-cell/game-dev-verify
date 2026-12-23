@@ -22,6 +22,14 @@ usage: gv-unity [--project DIR] COMMAND [args]
                          (record one in the editor: Tools > Game-Dev-Verify > Record a replay)
   bot CONFIG             play mode: walks to each goal with the real controls along a NavMesh baked in memory;
                          stuck, timed out, errors; the route saved as a replay
+  gameplay CONFIG        play mode: combat, damage, inventory, interaction and objectives: act, then measure
+  travel CONFIG          play mode: scene changes: the right scene and player, and progress that must survive
+  ai CONFIG              play mode: an enemy's state, detection, path, chase and attacks, frame by frame
+  multiplayer CONFIG [--build]
+                         a host and clients, each a built player (Netcode for GameObjects): replication, RPCs, server
+                         authority, player sync, desync; rebuilt when the game changed
+  dedicated CONFIG [--build]
+                         the same with a dedicated server: what late joiners and returning players see
   physics CONFIG         step each scene's physics: bodies falling out, exploding apart, never resting; thin walls
                          a fast ball goes through
   ui CONFIG              uGUI screens at several sizes: off-screen, cut text, overlaps, font size, contrast,
@@ -563,7 +571,9 @@ def cmd_install(target):
 
 DEMO = ["load", "export", "health", "rpc", "data verify/data.json", "pieces verify/pieces.json", "sheet verify/sheet.json", "level2d verify/level2d.json", "level2d verify/topdown2d.json", "tiles verify/tiles.json", "anim2d verify/anim2d.json", "brief verify/brief.md", "handheld", "level verify/level.json", "physics verify/physics.json", "physics verify/physics2d.json", "ui verify/ui.json", "input", "anim verify/anim.json", "fit verify/anim.json", "coop verify/coop.json", "coop verify/coop_net.json", "save verify/save.json", "shots verify/shots.json", "assets verify/assets.json",
         "audio verify/audio.json", "monkey verify/monkey.json", "determinism verify/determinism.json",
-        "replay verify/replay.json", "bot verify/bot.json", "bot verify/bot2d.json", "test"]
+        "replay verify/replay.json", "bot verify/bot.json", "bot verify/bot2d.json",
+        "gameplay verify/gameplay.json", "travel verify/travel.json", "ai verify/ai.json",
+        "multiplayer verify/multiplayer.json", "dedicated verify/dedicated.json", "test"]
 
 
 def presets_dir():
@@ -600,15 +610,23 @@ def cmd_init(project, preset):
 
 def cmd_coop(project, args):
     """The co-op smoke test: a host and N clients, each a built player (core/coop_run.py; the peer is
-    Runtime/Netcode/CoopPeer.cs). Builds the player from the config's "scenes" first when there's none yet, or
-    with --build."""
+    Runtime/Netcode/CoopPeer.cs). Builds the player from the config's "scenes" first when the game changed since, or
+    with --build. With an "exe" of the project's own, only when that file isn't there."""
     files = [a for a in args if not a.startswith("-")]
     if not files:
         print("usage: gv-unity coop verify/coop.json [--build]", file=sys.stderr)
         return 2
-    cfg = json.load(open(os.path.join(project, files[0]), encoding="utf-8"))
-    ext = {"win32": ".exe", "darwin": ".app"}.get(sys.platform, ".x86_64")
-    exe = os.path.join(project, cfg.get("exe") or os.path.join("builds", "gv-coop", "Coop" + ext))
+    cfg = gv.read_object(project, files[0])
+    if cfg is None:
+        return 2
+    import coop_run
+    if not cfg.get("exe"):
+        exe = built_player(project, os.path.join(project, "builds", "gv-coop"), "Coop", cfg.get("scenes", []), "--build" in args)
+        if not exe:
+            print("COOP NOT RUN: the player didn't build (see above)")
+            return 2
+        return coop_run.run(project, cfg, exe)
+    exe = os.path.join(project, cfg["exe"])  # a build of the project's own: used as it is
     if "--build" in args or not os.path.exists(exe):
         print("building the player for the co-op smoke (%s)..." % os.path.relpath(exe, project), flush=True)
         rc = main(["--project", project, "coopbuild", files[0], "--exe", exe])
@@ -617,8 +635,116 @@ def cmd_coop(project, args):
             return 2
     if sys.platform == "darwin":
         exe = os.path.join(exe, "Contents", "MacOS", os.path.splitext(os.path.basename(exe))[0])
-    import coop_run
     return coop_run.run(project, cfg, exe)
+
+
+PLAYED = {"gameplay", "travel", "ai"}  # Unity plays them (Editor/Play/ObserveCheck.cs), core/play_rules.py judges them
+NETWORKED = {"multiplayer", "dedicated"}  # every peer a built player (Runtime/Netcode/NetObserve.cs), core/net_run.py
+
+
+def cmd_played(project, command, args):
+    """gameplay, travel, ai: Unity plays the config and writes down what it saw; core/play_rules.py judges it."""
+    import play_rules
+    if not args or args[0].startswith("-"):
+        print("usage: gv-unity %s verify/%s.json" % (command, command), file=sys.stderr)
+        return 2
+    cfg, why = gv.read_config(project, args[0])
+    if why:
+        return gv.refuse(project, command, args, why)
+    folder = os.path.join(project, "reports", "gv")
+    os.makedirs(folder, exist_ok=True)
+
+    def play(todo):
+        unity, note = find_unity(project)
+        if note:
+            print("  " + note)
+        if not unity:
+            return None
+        plan, seen = (os.path.join(folder, "%s_%s.json" % (command, part)) for part in ("plan", "seen"))
+        if os.path.exists(seen):
+            os.remove(seen)
+        with open(plan, "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(todo, fh)
+        log = os.path.join(project, "Logs", "gv-unity-%s.log" % command)
+        os.makedirs(os.path.dirname(log), exist_ok=True)
+        rc, text = run_unity(unity, project, ["-executeMethod", "GameDevVerify.Gv.Run", "-gv", command, "--config", plan],
+                             int(os.environ.get("GV_TIMEOUT", "900")), log)
+        try:
+            with open(seen, encoding="utf-8") as fh:
+                return json.load(fh)
+        except (OSError, ValueError):
+            print("%s (Unity exit %d; log: %s)" % (explain(rc, text) or "Unity stopped before it wrote what it saw", rc, log), file=sys.stderr)
+            return None
+
+    return play_rules.run(command, project, cfg, play, gv.report_out(project, command, args), missing_scene(project))
+
+
+def built_player(project, folder, name, scenes, fresh):
+    """A player built from SCENES into FOLDER, built again only when it's no longer the game (core/build_cache.py).
+    What to start, or "" after saying why not."""
+    import platform
+    import build_cache
+    exe = os.path.join(folder, name + {"win32": ".exe", "darwin": ".app"}.get(sys.platform, ".x86_64"))
+    unity, _ = find_unity(project)
+    try:
+        made = os.stat(unity)
+        editor = [os.path.abspath(unity), made.st_size, int(made.st_mtime)]
+    except (OSError, TypeError):
+        editor = [unity, 0, 0]
+
+    def build():
+        config = os.path.join(project, "reports", "gv", os.path.basename(folder) + "_build.json")
+        os.makedirs(os.path.dirname(config), exist_ok=True)
+        with open(config, "w", encoding="utf-8", newline="\n") as fh:
+            json.dump({"scenes": scenes}, fh)
+        return main(["--project", project, "coopbuild", config, "--exe", exe]) == 0
+
+    facts = {"scenes": scenes, "the Unity editor": editor, "the platform": [sys.platform, platform.machine()]}
+    if not build_cache.ensure(project, folder, exe, facts, build, fresh, lambda text: print(text, flush=True)):
+        print("the player didn't build (see above)", file=sys.stderr)
+        return ""
+    return os.path.join(exe, "Contents", "MacOS", name) if sys.platform == "darwin" else exe
+
+
+def net_player(project, scenes, fresh):
+    # A security program may block or quarantine a player that was just built and talks to the network: the build then
+    # says "Access is denied", or a peer stops answering. Its owner decides about that; see docs/unity.md.
+    return built_player(project, os.path.join(project, "builds", "gv-net"), "Peer", scenes, fresh)
+
+
+def missing_scene(project):
+    def look(cfg, scenes):
+        for path in scenes:
+            if not path.startswith("Packages/") and not os.path.isfile(os.path.join(project, path)):
+                return "scene: there is no %s in the project (write it like Assets/Scenes/Arena.unity)" % path
+        return ""
+    return look
+
+
+def cmd_networked(project, command, args):
+    """multiplayer, dedicated: a server and clients on this PC, each its own process of a built player."""
+    import net_run
+    files = [a for a in args if not a.startswith("-")]
+    if not files:
+        print("usage: gv-unity %s verify/%s.json [--build]" % (command, command), file=sys.stderr)
+        return 2
+    cfg, why = gv.read_config(project, files[0])
+    if why:
+        return gv.refuse(project, command, args, why)
+    if isinstance(cfg, dict):  # net_run says so when it isn't
+        cfg.setdefault("players", True)  # the NetworkManager's player objects
+    built = {"exe": ""}
+
+    def ready():
+        built["exe"] = net_player(project, [cfg["scene"]] + [s for s in cfg.get("scenes", []) if s != cfg["scene"]], "--build" in args)
+        return bool(built["exe"])
+
+    def launch(peer):
+        return [built["exe"], "-batchmode", "-nographics", "-logFile", peer["log"], "-gv-net", peer["dir"], "-gv-label", peer["label"], "-gv-role", peer["role"],
+                "-gv-port", str(peer["connect_port"]), "-gv-first", str(peer["first"]), "-gv-adapter", cfg.get("adapter", ""),
+                "-gv-player-name", cfg.get("player_name", "")] + (["-gv-dedicated"] if peer["dedicated"] else [])
+
+    return net_run.run(command, project, cfg, launch, gv.report_out(project, command, args), missing_scene(project), ready)
 
 
 def cmd_build(project, args):
@@ -626,7 +752,9 @@ def cmd_build(project, args):
     import build_run
     config = {}
     if args and not args[0].startswith("-"):
-        config = json.load(open(os.path.join(project, args[0]), encoding="utf-8"))
+        config = gv.read_object(project, args[0])
+        if config is None:
+            return 2
     config.update(build_run.config_args(args))
     exe = build_run.find_exe(project, config)
     if not exe:
@@ -668,7 +796,7 @@ def cmd_build(project, args):
 
 def cmd_all(project, args):
     """Every check with a config in verify/, after load, in one warm editor; a table at the end."""
-    known = (COMMANDS - {"shots"}) | {"a11y", "l10n", "shots", "build", "export", "health", "data", "rpc", "handheld", "pieces", "sheet", "level2d", "tiles", "anim2d", "brief", "coop"}
+    known = (COMMANDS - {"shots"}) | {"a11y", "l10n", "shots", "build", "export", "health", "data", "rpc", "handheld", "pieces", "sheet", "level2d", "tiles", "anim2d", "brief", "coop"} | PLAYED | NETWORKED
     opened = not warm_pid(project) and main(["--project", project, "warm"]) == 0
     try:
         return gv.run_all(project, known, args, lambda spec: main(["--project", project] + spec))
@@ -749,6 +877,11 @@ def main(argv):
         return 2
     if command == "demo":
         return cmd_demo(args)
+    if command in PLAYED or command in NETWORKED or command in ("coop", "data", "build"):
+        # They can stop before writing a report: an old one must not be taken for theirs.
+        old = os.path.join(project, "reports", "gv", ".last")
+        if os.path.exists(old):
+            os.remove(old)
     if command == "init":
         return cmd_init(project, args[0] if args else "")
     if command == "install":
@@ -792,12 +925,13 @@ def main(argv):
         print("changed: %d file(s) since %s; loading them and what depends on them" % (count, ref), flush=True)
         return main(["--project", project, "load", "--only-file", listed] + [a for a in args if a.startswith("-")])
     if command == "data":  # read from the project's files: no editor
-        import json as _json
         import data_check
         if not args or args[0].startswith("-"):
             print("usage: gv-unity data verify/data.json  (sets of ScriptableObject assets and their rules)", file=sys.stderr)
             return 2
-        cfg = _json.load(open(os.path.join(project, args[0]), encoding="utf-8"))
+        cfg = gv.read_object(project, args[0])
+        if cfg is None:
+            return 2
         rc = data_check.finish(project, data_check.unity(project, cfg), cfg)
         gv.record_history(project, command, args, rc)
         import postrun as post
@@ -835,6 +969,11 @@ def main(argv):
         return post.main([project, str(rc)])
     if command == "coop":
         rc = cmd_coop(project, args)
+        gv.record_history(project, command, args, rc)
+        import postrun as post
+        return post.main([project, str(rc)])
+    if command in PLAYED or command in NETWORKED:
+        rc = (cmd_played if command in PLAYED else cmd_networked)(project, command, args)
         gv.record_history(project, command, args, rc)
         import postrun as post
         return post.main([project, str(rc)])

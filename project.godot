@@ -8,6 +8,10 @@ config/name="game-dev-verify tests"
 config/description="Self-tests for the game-dev-verify tools."
 config/features=PackedStringArray("4.7")
 
+[autoload]
+
+ExampleProgress="*res://examples/travel/progress.gd"
+
 [physics]
 
 3d/physics_engine="Jolt Physics"

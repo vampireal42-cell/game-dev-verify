@@ -29,6 +29,7 @@ Checks pick themselves by what changed. Running everything after every small edi
    | translations, new text in scenes or code | `tools/gv.sh l10n` |
    | touch screens; Steam Deck or handhelds | `/gv-ui` (touch, `tools/gv.sh handheld`) |
    | player controls or movement; "playtest it"; a bug after button mashing; replays or netcode drift apart | `/gv-playtest` |
+   | combat, inventory, objectives, scene changes, enemy AI, server authority or late joins; lost progress | `/gv-gameplay` |
    | physics bodies, colliders, projectiles | `tools/gv.sh physics verify/physics.json` |
    | the save system, or anything it saves (new fields, new persist nodes) | `tools/gv.sh save verify/save.json` |
    | input actions, or code that reads them | `tools/gv.sh input` |

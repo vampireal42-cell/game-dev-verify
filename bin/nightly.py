@@ -12,6 +12,7 @@ that ran passed, 1 otherwise.
 import datetime
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -20,10 +21,23 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PY = sys.executable
 
 
+def find_bash():
+    """Git's bash. On Windows a plain "bash" starts WSL's when that's installed: another system, without this Godot."""
+    if sys.platform != "win32":
+        return "bash"
+    git = shutil.which("git")
+    folder = os.path.dirname(os.path.realpath(git)) if git else ""
+    for up in ("..", os.path.join("..", "..")):  # Git/cmd/git.exe, or Git/mingw64/bin/git.exe
+        found = os.path.normpath(os.path.join(folder, up, "bin", "bash.exe"))
+        if git and os.path.isfile(found):
+            return found
+    return "Git's bash.exe (not found)"
+
+
 def steps(args):
-    out = []
+    out, bash = [], find_bash()
     if "--skip-godot" not in args:
-        out += [("godot: self-check", ["bash", "bin/gv.sh", "check"]), ("godot: planted bugs", ["bash", "bin/gv.sh", "demo"])]
+        out += [("godot: self-check", [bash, "bin/gv.sh", "check"]), ("godot: planted bugs", [bash, "bin/gv.sh", "demo"])]
     if "--skip-unity" not in args:
         out += [("unity: planted bugs", [PY, "bin/gv-unity.py", "demo"]), ("unity: example tests", [PY, "tests/unity/test_example.py"])]
     if "--skip-unreal" not in args:

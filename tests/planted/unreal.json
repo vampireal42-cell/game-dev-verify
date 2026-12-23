@@ -18,7 +18,7 @@
  {"exit": 0, "fails": {}, "run": "fit verify/anim.json", "warns": {}},
  {"exit": 1, "fails": {"coop_desync": 2}, "run": "coop verify/coop.json", "warns": {}},
  {"exit": 0, "fails": {}, "run": "coop verify/coop_net.json", "warns": {}},
- {"exit": 1, "fails": {"multiplayer_authority": 2, "multiplayer_desync": 1, "multiplayer_player_sync": 1, "multiplayer_replication": 1, "multiplayer_rpc": 1}, "run": "multiplayer verify/multiplayer.json", "warns": {}},
+ {"exit": 1, "fails": {"multiplayer_authority": 2, "multiplayer_desync": 1, "multiplayer_player_sync": 1, "multiplayer_replication": 1, "multiplayer_rpc": 2}, "run": "multiplayer verify/multiplayer.json", "warns": {}},
  {"exit": 1, "fails": {"dedicated_late_join": 1, "dedicated_reconnect": 1}, "run": "dedicated verify/dedicated.json", "warns": {}},
  {"exit": 1, "fails": {"gas_activation": 1, "gas_attribute": 1, "gas_cooldown": 1, "gas_stacks": 1, "gas_tag": 1}, "run": "gas verify/gas.json", "warns": {}},
  {"exit": 1, "fails": {"travel_persistence": 2}, "run": "travel verify/travel.json", "warns": {}},

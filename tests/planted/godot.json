@@ -21,5 +21,10 @@
  {"exit": 1, "fails": {"monkey_error": 2}, "run": "monkey res://examples/play/monkey.json", "warns": {}},
  {"exit": 1, "fails": {"determinism_split": 1}, "run": "determinism res://examples/play/determinism.json", "warns": {}},
  {"exit": 1, "fails": {"bot_no_effect": 1, "bot_stuck": 1}, "run": "bot res://examples/play/bot.json", "warns": {}},
+ {"exit": 1, "fails": {"gameplay_combat": 1, "gameplay_damage": 1, "gameplay_interaction": 1, "gameplay_inventory": 1, "gameplay_objective": 1}, "run": "gameplay res://examples/gameplay/gameplay.json", "warns": {}},
+ {"exit": 1, "fails": {"travel_persistence": 2}, "run": "travel res://examples/travel/travel.json", "warns": {}},
+ {"exit": 1, "fails": {"ai_attack": 2, "ai_chase": 1, "ai_detection": 1, "ai_pathfinding": 1, "ai_state": 1}, "run": "ai res://examples/ai/ai.json", "warns": {}},
+ {"exit": 1, "fails": {"multiplayer_authority": 2, "multiplayer_desync": 1, "multiplayer_player_sync": 1, "multiplayer_replication": 1, "multiplayer_rpc": 2}, "run": "multiplayer res://examples/multiplayer/multiplayer.json", "warns": {}},
+ {"exit": 1, "fails": {"dedicated_late_join": 1, "dedicated_reconnect": 1}, "run": "dedicated res://examples/multiplayer/dedicated.json", "warns": {}},
  {"exit": 1, "fails": {"brief_broken": 4, "brief_missing": 1}, "run": "brief res://examples/brief/brief.md", "warns": {"frame_baseline": 1}}
 ]

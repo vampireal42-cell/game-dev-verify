@@ -1,0 +1,21 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://examples/ai/arena.gd" id="1_arena"]
+[ext_resource type="Script" path="res://examples/ai/player.gd" id="2_player"]
+[ext_resource type="Script" path="res://examples/ai/guard.gd" id="3_guard"]
+
+[node name="Arena" type="Node3D"]
+script = ExtResource("1_arena")
+
+[node name="Floor" type="NavigationRegion3D" parent="."]
+
+[node name="Player" type="Node3D" parent="."]
+script = ExtResource("2_player")
+
+[node name="Guard" type="Node3D" parent="."]
+position = Vector3(-7, 0, 0)
+script = ExtResource("3_guard")
+
+[node name="Agent" type="NavigationAgent3D" parent="Guard"]
+path_desired_distance = 0.5
+target_desired_distance = 0.5

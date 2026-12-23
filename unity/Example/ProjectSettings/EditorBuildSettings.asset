@@ -11,4 +11,10 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Old.unity
     guid: 00000000000000000000000000000000
+  - enabled: 1
+    path: Assets/Scenes/Town.unity
+    guid: f0bc46ae0475106438814ea5ac31a526
+  - enabled: 1
+    path: Assets/Scenes/Cave.unity
+    guid: f28d0ffea7bc9df4eba1bd7f53e2d678
   m_configObjects: {}

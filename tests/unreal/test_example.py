@@ -282,17 +282,21 @@ class UnrealExample(unittest.TestCase):
                     "multiplayer_authority": "client writes protected flag", "multiplayer_player_sync": "remote pawn drift",
                     "multiplayer_desync": "stale box transform"}
         self.assertCountEqual([(f["check"], f["node"]) for f in found],
-                              list(expected.items()) + [("multiplayer_authority", "server accepts rename after roster lock")])
+                              list(expected.items()) + [("multiplayer_authority", "server accepts rename after roster lock"),
+                                                         ("multiplayer_rpc", "wrong player loses the HUD for a moment")])
         with open(os.path.join(EXAMPLE, "reports", "gv", "multiplayer.json"), encoding="utf-8") as fh:
             data = json.load(fh)
-        self.assertEqual(data["count"], 13)
+        self.assertEqual(data["count"], 15)
         self.assertEqual(len(set(data["player_ids"].values())), 3)
         steps = {s["step"]["name"]: s for s in data["steps"]}
-        for name in ("joined", "show box", "server owns box", "rename on server", "only owner loses HUD",
+        for name in ("joined", "show box", "server owns box", "rename on server", "its own player gets the HUD back", "only owner loses HUD",
                      "roster after rename", "box aligned"):
             self.assertTrue(steps[name]["passed"], steps[name])
         self.assertEqual(steps["rename on server"]["observed"]["host"], "RunnerOne")
         self.assertEqual(steps["only owner loses HUD"]["observed"], {"host": True, "client1": False, "client2": True})
+        leak = steps["wrong player loses the HUD for a moment"]
+        self.assertIn("client1 also changed has_hud", leak["reason"])
+        self.assertLess(leak["frame"], 20, "caught while it lasted, not in the last frames")
         self.assertEqual(steps["client writes protected flag"]["frame"], 0)
         self.assertEqual(steps["server accepts rename after roster lock"]["observed"]["host"]["value"], "AfterLock")
         self.assertIn("client2", steps["remote pawn drift"]["reason"])

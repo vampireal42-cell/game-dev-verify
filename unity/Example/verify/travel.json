@@ -1,0 +1,12 @@
+{
+  "scene": "Assets/Scenes/Town.unity",
+  "player": "tag:Player",
+  "change": {"Progress:gold": 250, "Chest:opened": true},
+  "steps": [
+    {"name": "leave town", "to": "Assets/Scenes/Cave.unity", "call": "Town:Leave",
+     "player_type": "Hero",
+     "expect": {"Progress:gold": 250, "Progress:visits": 1}},
+    {"name": "return to town", "to": "Assets/Scenes/Town.unity",
+     "preserve": ["Progress:gold", "Chest:opened"], "expect": {"Progress:visits": 2}}
+  ]
+}

@@ -1,5 +1,6 @@
 """AI verification regressions for CI without Unreal. The real guard runs in tests/unreal/test_example.py."""
 import importlib
+import os
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -7,6 +8,7 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
+os.environ.setdefault("GV_CORE", str(ROOT / "core"))  # the shared rules, without asking the engine where the project is
 
 
 def point(x):

@@ -21,6 +21,14 @@ class Changes(unittest.TestCase):
         self.assertEqual(nightly.changes(before, {"core tests": "passed", "unreal: planted bugs": "passed", "new": "FAILED"}),
                          ["- unreal: planted bugs: passed, was FAILED"])
 
+    def test_godot_runs_in_this_systems_bash(self):
+        """Not in WSL's, which Windows starts for a plain "bash"."""
+        import subprocess
+        import sys
+        bash = dict(nightly.steps([]))["godot: self-check"][0]
+        said = subprocess.run([bash, "-c", "uname -s"], capture_output=True, text=True).stdout
+        self.assertEqual("MINGW" in said, sys.platform == "win32", said)
+
 
 if __name__ == "__main__":
     unittest.main()

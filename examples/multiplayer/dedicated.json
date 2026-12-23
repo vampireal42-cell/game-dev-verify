@@ -1,0 +1,13 @@
+{
+  "scene": "res://examples/multiplayer/arena_dedicated.tscn",
+  "adapter": "res://examples/multiplayer/arena_adapter.gd",
+  "players": "group:players",
+  "player_owner": "peer",
+  "clients": 1,
+  "frames": 40,
+  "steps": [
+    {"name": "join after unlock", "kind": "late_join", "do": "unlock", "expect": {"open": true, "round": 1}},
+    {"name": "return after checkpoint", "kind": "reconnect", "client": "client2", "do": "advance",
+     "expect": {"door_x": 5, "round": 2}}
+  ]
+}

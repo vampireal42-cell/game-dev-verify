@@ -1,11 +1,13 @@
 """Dedicated PIE checks, including negative paths that a successful editor run cannot exercise."""
 import importlib
+import os
 from pathlib import Path
 import sys
 import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
+os.environ.setdefault("GV_CORE", str(ROOT / "core"))  # the shared rules, without asking the engine where the project is
 
 
 class Dedicated(unittest.TestCase):

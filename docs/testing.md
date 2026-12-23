@@ -25,8 +25,8 @@ ends by comparing every run with [tests/planted/](../tests/planted/): its exit c
 finding code, exactly. A planted bug it no longer finds fails the suite, and so does a finding nobody planted (a
 false alarm). Some example parts are clean on purpose, or are traps from real games (a mouse-only action, a
 fullscreen key with no gamepad button), so a false alarm shows up there too. After a change that should change
-what a demo finds, `demo --record` rewrites the file; read its diff before committing it. Godot: 23 runs, 63
-planted failures (run on every push). Unity: 32 runs, 96. Unreal: 37 runs, 98. The Unreal demo builds native helpers for [runtime tree identity](unreal.md#runtime-tree-identity), [GAS](unreal.md#gameplay-ability-system) and [dedicated sessions](unreal.md#dedicated-server) and requires Unreal’s C++ toolchain. The separate [packaged GAS integration test](unreal.md#packaged-development-sessions) uses `GV_GAS_EXE` and runs both planted and clean batches.
+what a demo finds, `demo --record` rewrites the file; read its diff before committing it. Godot: 28 runs, 85
+planted failures (run on every push). Unity: 37 runs, 118. Unreal: 37 runs, 99. The Unreal demo builds native helpers for [runtime tree identity](unreal.md#runtime-tree-identity), [GAS](unreal.md#gameplay-ability-system) and [dedicated sessions](unreal.md#dedicated-server) and requires Unreal’s C++ toolchain. The separate [packaged GAS integration test](unreal.md#packaged-development-sessions) uses `GV_GAS_EXE` and runs both planted and clean batches.
 
 ![The three engines' planted-bug suites side by side](images/engines.svg)
 
