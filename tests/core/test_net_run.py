@@ -9,6 +9,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "core"))
@@ -36,6 +37,10 @@ class Net(Played):
             {"name": "joined", "kind": "player_sync"}, {"name": "door", "kind": "replication", "do": {"host": "open"}, "key": "open", "value": True},
             {"name": "owner", "kind": "authority", "actor": "Door"}, {"name": "same", "kind": "desync", "key": "open"}], clients=2)
         self.assertEqual((rc, found), (0, []))
+
+    def test_a_slow_computer_changes_nothing(self):
+        door = {"name": "door", "kind": "replication", "do": {"host": "open"}, "key": "open", "value": True}
+        self.assertEqual(self.play("multiplayer", [door], broken="slow", clients=2), (0, []))
 
     def test_multiplayer_bugs(self):
         rc, found = self.play("multiplayer", [
@@ -152,12 +157,11 @@ class BrokenPeers(Played):
             self.assertIn(words, found[0][1])
 
     def test_a_player_that_is_not_there(self):
-        before = set(os.listdir(tempfile.gettempdir()))
-        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()) as said:
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(tempfile, "tempdir", folder), contextlib.redirect_stdout(io.StringIO()) as said:
             rc = net_run.run("multiplayer", folder, dict(BASE, steps=[self.STEP]), lambda p: [os.path.join(folder, "gone.exe")], os.path.join(folder, "r.md"))
+            self.assertEqual(len([n for n in os.listdir(folder) if n.startswith("gv-net-")]), 1, "its logs only")
         self.assertEqual(rc, 1)
         self.assertIn("host can't be started", said.getvalue())
-        self.assertLessEqual(len({n for n in set(os.listdir(tempfile.gettempdir())) - before if n.startswith("gv-net-")}), 1, "its logs only")
 
     def test_no_peer_outlives_a_failure(self):
         started = []

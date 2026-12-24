@@ -1,10 +1,13 @@
 """bin/gv.py: commands become the right Godot calls; a broken tool script or a hang stops the run."""
+import contextlib
+import io
 import json
 import os
 import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -182,4 +185,17 @@ class Install(unittest.TestCase):
         finally:
             shutil.rmtree(project)
 
+
+class Annotations(unittest.TestCase):
+    def said(self, on):
+        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": on}), contextlib.redirect_stdout(io.StringIO()) as out:
+            gv.annotate("Core: test_x", "FAIL: a\n100% wrong")
+        return out.getvalue()
+
+    def test_a_failure_is_one_line_on_the_runs_page(self):
+        self.assertEqual(self.said("true"), "::error title=Core: test_x::FAIL: a%0A100%25 wrong\n")
+        self.assertEqual(self.said(""), "")
+
+
+if __name__ == "__main__":
     unittest.main()

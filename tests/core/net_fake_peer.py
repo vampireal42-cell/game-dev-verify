@@ -74,6 +74,8 @@ while True:
         while not os.path.exists(os.path.join(folder, "go_%d" % step)):
             gone()
         action = todo["do"].get(label)
+        if broken == "slow" and action:
+            time.sleep(0.4)
         if action == "crash":
             sys.exit(3)
         if action == "open":
@@ -82,7 +84,10 @@ while True:
             own["open"] = True
         elif action == "drift":
             own["drift"] = 9
-        time.sleep(0.15)  # the others hear of it
+        if action:
+            put("acted_%d_%s" % (step, label), 1)
+        while not all(os.path.exists(os.path.join(folder, "acted_%d_%s" % (step, l))) for l in todo["do"]):
+            gone()  # the others hear of it, however slow this computer is
         rows, early = [], []
         for frame in range(todo["frames"] + 1):
             hits = [c for c in todo["args"].get("calls", []) if label in c["to"] and c["from"] <= frame < c.get("until", 10 ** 9)]
