@@ -48,6 +48,14 @@ class Cache(unittest.TestCase):
         if times:
             os.utime(full, ns=(times.st_atime_ns, times.st_mtime_ns))
 
+    @staticmethod
+    def parts(built):
+        """(the program, a file of its data) of what Unity builds: on a Mac both are inside a folder, Peer.app."""
+        name = os.path.splitext(built)[0]
+        if built.endswith(".app"):
+            return os.path.join(built, "Contents", "MacOS", os.path.basename(name)), os.path.join(built, "Contents", "Resources", "Data", "globalgamemanagers")
+        return built, os.path.join(name + "_Data", "globalgamemanagers")
+
     def fake_main(self, argv):
         self.assertIn("coopbuild", argv)
         self.builds += 1
@@ -55,9 +63,9 @@ class Cache(unittest.TestCase):
             self.assertEqual(json.load(fh)["scenes"], self.scenes)
         if self.touch_settings:  # Unity rewrites the project's settings as it builds
             self.write("ProjectSettings/ProjectSettings.asset", "a, build %d" % self.builds)
-        exe = argv[argv.index("--exe") + 1]
-        data = os.path.join(os.path.splitext(exe)[0] + "_Data", "globalgamemanagers")
-        os.makedirs(os.path.dirname(data))
+        exe, data = self.parts(argv[argv.index("--exe") + 1])
+        for made in (exe, data):
+            os.makedirs(os.path.dirname(made), exist_ok=True)
         if self.works in (True, "no exe"):
             with open(data, "w") as fh:
                 fh.write("data")
@@ -150,16 +158,17 @@ class Cache(unittest.TestCase):
 
     def test_an_incomplete_build(self):
         exe, _ = self.player()
-        data = os.path.join(os.path.splitext(exe)[0] + "_Data", "globalgamemanagers")
+        folder = self.path("builds/gv-net")
+        data = self.parts(os.path.join(folder, "Peer.app") if ".app" in exe else exe)[1]
         for spoil in (lambda: os.remove(exe), lambda: os.remove(data), lambda: open(data, "w").close(), lambda: shutil.rmtree(os.path.dirname(data))):
             spoil()
             self.rebuilds("incomplete")
-        shutil.rmtree(os.path.dirname(exe))
+        shutil.rmtree(folder)
         self.rebuilds("no finished build")
 
     def test_a_broken_record(self):
-        exe, _ = self.player()
-        record = os.path.join(os.path.dirname(exe), "built.json")
+        self.player()
+        record = self.path("builds/gv-net/built.json")
         for text in ("", "{", "[]", "null", "3", "{}", '{"facts": 1, "sources": {}, "output": {}}', '{"facts": {}, "sources": {}, "output": {}}', '{"scenes": ["old kind"], "game": 1.5}'):
             with open(record, "w") as fh:
                 fh.write(text)
@@ -220,6 +229,19 @@ class Cache(unittest.TestCase):
         except OSError:
             self.skipTest("this account can't make links")
         self.assertEqual(len(build_cache.files_in(self.path("Assets"))), 4)
+
+
+class CacheOnAMac(Cache):
+    """The same where a player is a folder, Peer.app."""
+
+    def setUp(self):
+        super().setUp()
+        patch = mock.patch.object(sys, "platform", "darwin")
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_the_program_inside_is_what_starts(self):
+        self.assertTrue(self.player()[0].replace(os.sep, "/").endswith("builds/gv-net/Peer.app/Contents/MacOS/Peer"))
 
 
 class CommandLine(unittest.TestCase):
