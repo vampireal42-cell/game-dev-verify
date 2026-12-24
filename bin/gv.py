@@ -673,14 +673,24 @@ def cmd_dashboard(project):
     return 0
 
 
+def annotate(title, text):
+    """On GitHub Actions, puts a failure on the run's own page: its log can only be read signed in."""
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        plain = text[-3000:].replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+        print("::error title=%s::%s" % (title, plain), flush=True)
+
+
 def cmd_check(runner, project, args):
     if runner.do_import():
+        annotate("Import", "Godot's import failed: see the log")
         return 1
     print("== Load everything ==", flush=True)
     if runner.godot([ADDON + "/load_check/load_all.tscn", "--"] + args):
+        annotate("Load everything", "something doesn't load: see the log")
         return 1
     print("== Tests ==", flush=True)
     if runner.godot([ADDON + "/load_check/run_tests.tscn"]):
+        annotate("Godot tests", "a GDScript test failed: see the log")
         return 1
     suites = []
     core_tests = os.path.join(project, "tests", "core")
@@ -702,6 +712,7 @@ def cmd_check(runner, project, args):
             start = next((i for i, l in enumerate(lines) if re.match(r"(FAIL|ERROR): ", l)), None)
             if start is not None:
                 print("\n".join(l for l in lines[start:] if l not in lines[-3:])[:6000], flush=True)
+            annotate(name, "\n".join(lines[start or 0:]))
             return 1
     return 0
 
